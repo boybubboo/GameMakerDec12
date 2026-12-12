@@ -1,0 +1,3307 @@
+{
+    "nigel": {
+        "Version": "1.30.1707.1",
+        "Scene": {
+            "Name": true,
+            "SupportShaderSelect": true
+        },
+        "Export Directory": "C:/Users/matt/Downloads",
+        "Object": {
+            "nigel": {
+                "Physics": {
+                    "Collision Shapes": {
+                        "pelvis": {
+                            "Capsule": {
+                                "Bone Active": true,
+                                "Bound Type": "Capsule",
+                                "Bound Axis": "Y",
+                                "Margin": 2.0,
+                                "Friction": 0.05000000074505806,
+                                "Elasticity": 0.5,
+                                "WorldTranslate": [
+                                    -3.1844820976257326,
+                                    -0.41131019592285159,
+                                    118.6922836303711
+                                ],
+                                "WorldRotationQ": [
+                                    0.8121438026428223,
+                                    0.07486693561077118,
+                                    -0.10691450536251068,
+                                    0.568670928478241
+                                ],
+                                "WorldScale": [
+                                    0.9999999403953552,
+                                    1.0000001192092896,
+                                    1.0000001192092896
+                                ],
+                                "Radius": 19.119522094726564,
+                                "Capsule Length": 39.810699462890628
+                            },
+                            "Capsule(0)": {
+                                "Bone Active": true,
+                                "Bound Type": "Capsule",
+                                "Bound Axis": "Y",
+                                "Margin": 2.0,
+                                "Friction": 0.05000000074505806,
+                                "Elasticity": 0.5,
+                                "WorldTranslate": [
+                                    3.0660061836242677,
+                                    -0.5835399627685547,
+                                    119.14947509765625
+                                ],
+                                "WorldRotationQ": [
+                                    0.8121432662010193,
+                                    -0.0748663917183876,
+                                    0.10692723840475083,
+                                    0.568669319152832
+                                ],
+                                "WorldScale": [
+                                    1.0,
+                                    1.0,
+                                    1.000000238418579
+                                ],
+                                "Radius": 19.119522094726564,
+                                "Capsule Length": 38.620399475097659
+                            }
+                        },
+                        "thigh_l": {
+                            "Capsule": {
+                                "Bone Active": true,
+                                "Bound Type": "Capsule",
+                                "Bound Axis": "Y",
+                                "Margin": 0.800000011920929,
+                                "Friction": 0.05000000074505806,
+                                "Elasticity": 0.5,
+                                "WorldTranslate": [
+                                    17.932373046875,
+                                    2.0887393951416017,
+                                    83.15579223632813
+                                ],
+                                "WorldRotationQ": [
+                                    -0.031591784209012988,
+                                    0.7150073051452637,
+                                    -0.6974455118179321,
+                                    -0.03655567020177841
+                                ],
+                                "WorldScale": [
+                                    1.0,
+                                    1.0,
+                                    1.0
+                                ],
+                                "Radius": 14.221946716308594,
+                                "Capsule Length": 20.92186737060547
+                            }
+                        },
+                        "thigh_twist_01_l": {},
+                        "calf_l": {
+                            "Capsule": {
+                                "Bone Active": true,
+                                "Bound Type": "Capsule",
+                                "Bound Axis": "Y",
+                                "Margin": 0.800000011920929,
+                                "Friction": 0.05000000074505806,
+                                "Elasticity": 0.5,
+                                "WorldTranslate": [
+                                    15.14743709564209,
+                                    6.413444519042969,
+                                    33.07859802246094
+                                ],
+                                "WorldRotationQ": [
+                                    -0.026260856539011,
+                                    0.7580017447471619,
+                                    -0.6511461734771729,
+                                    -0.027431117370724679
+                                ],
+                                "WorldScale": [
+                                    0.9999998807907105,
+                                    0.9999999403953552,
+                                    1.0000001192092896
+                                ],
+                                "Radius": 11.378179550170899,
+                                "Capsule Length": 24.621788024902345
+                            }
+                        },
+                        "calf_twist_01_l": {},
+                        "foot_l": {},
+                        "ball_l": {},
+                        "thigh_r": {
+                            "Capsule": {
+                                "Bone Active": true,
+                                "Bound Type": "Capsule",
+                                "Bound Axis": "Y",
+                                "Margin": 0.800000011920929,
+                                "Friction": 0.05000000074505806,
+                                "Elasticity": 0.5,
+                                "WorldTranslate": [
+                                    -17.706275939941408,
+                                    2.1482136249542238,
+                                    80.82889556884766
+                                ],
+                                "WorldRotationQ": [
+                                    0.03156111389398575,
+                                    0.7150025963783264,
+                                    -0.6974530816078186,
+                                    0.03653041645884514
+                                ],
+                                "WorldScale": [
+                                    1.0000003576278687,
+                                    1.0000004768371583,
+                                    1.0000001192092896
+                                ],
+                                "Radius": 14.287930488586426,
+                                "Capsule Length": 25.49797248840332
+                            }
+                        },
+                        "thigh_twist_01_r": {},
+                        "calf_r": {
+                            "Capsule": {
+                                "Bone Active": true,
+                                "Bound Type": "Capsule",
+                                "Bound Axis": "Y",
+                                "Margin": 0.800000011920929,
+                                "Friction": 0.05000000074505806,
+                                "Elasticity": 0.5,
+                                "WorldTranslate": [
+                                    -15.149907112121582,
+                                    6.409489154815674,
+                                    33.07865905761719
+                                ],
+                                "WorldRotationQ": [
+                                    0.02626379393041134,
+                                    0.7579575777053833,
+                                    -0.6511970162391663,
+                                    0.027440223842859269
+                                ],
+                                "WorldScale": [
+                                    1.000000238418579,
+                                    1.000000238418579,
+                                    1.000000238418579
+                                ],
+                                "Radius": 11.376504898071289,
+                                "Capsule Length": 24.6171875
+                            }
+                        },
+                        "calf_twist_01_r": {},
+                        "foot_r": {},
+                        "ball_r": {},
+                        "spine_01": {},
+                        "spine_02": {
+                            "Capsule": {
+                                "Bone Active": true,
+                                "Bound Type": "Capsule",
+                                "Bound Axis": "Z",
+                                "Margin": 2.0,
+                                "Friction": 0.05000000074505806,
+                                "Elasticity": 0.5,
+                                "WorldTranslate": [
+                                    0.001120111090131104,
+                                    -2.632526397705078,
+                                    152.38775634765626
+                                ],
+                                "WorldRotationQ": [
+                                    0.48402267694473269,
+                                    0.5154823660850525,
+                                    0.4840233027935028,
+                                    0.5154817700386047
+                                ],
+                                "WorldScale": [
+                                    0.9999999403953552,
+                                    0.9999999403953552,
+                                    1.0
+                                ],
+                                "Radius": 24.828847885131837,
+                                "Capsule Length": 23.978832244873048
+                            }
+                        },
+                        "spine_03": {},
+                        "clavicle_l": {},
+                        "upperarm_l": {
+                            "Capsule": {
+                                "Bone Active": true,
+                                "Bound Type": "Capsule",
+                                "Bound Axis": "Y",
+                                "Margin": 0.800000011920929,
+                                "Friction": 0.05000000074505806,
+                                "Elasticity": 0.5,
+                                "WorldTranslate": [
+                                    32.810203552246097,
+                                    0.4008524417877197,
+                                    187.3769073486328
+                                ],
+                                "WorldRotationQ": [
+                                    0.5850610136985779,
+                                    0.40478554368019106,
+                                    -0.4506615102291107,
+                                    0.5392183661460877
+                                ],
+                                "WorldScale": [
+                                    1.000000238418579,
+                                    1.0000003576278687,
+                                    1.0000001192092896
+                                ],
+                                "Radius": 9.276883125305176,
+                                "Capsule Length": 15.276071548461914
+                            }
+                        },
+                        "upperarm_twist_01_l": {},
+                        "lowerarm_l": {
+                            "Capsule": {
+                                "Bone Active": true,
+                                "Bound Type": "Capsule",
+                                "Bound Axis": "Y",
+                                "Margin": 0.800000011920929,
+                                "Friction": 0.05000000074505806,
+                                "Elasticity": 0.5,
+                                "WorldTranslate": [
+                                    64.41670227050781,
+                                    -2.0598602294921877,
+                                    198.07730102539063
+                                ],
+                                "WorldRotationQ": [
+                                    0.574566662311554,
+                                    0.4139735996723175,
+                                    -0.42333894968032839,
+                                    0.5650514960289002
+                                ],
+                                "WorldScale": [
+                                    1.0000001192092896,
+                                    1.0000004768371583,
+                                    1.000000238418579
+                                ],
+                                "Radius": 8.52917194366455,
+                                "Capsule Length": 20.854402542114259
+                            }
+                        },
+                        "lowerarm_twist_01_l": {},
+                        "hand_l": {},
+                        "middle_01_l": {},
+                        "middle_02_l": {},
+                        "middle_03_l": {},
+                        "index_01_l": {},
+                        "index_02_l": {},
+                        "index_03_l": {},
+                        "ring_01_l": {},
+                        "ring_02_l": {},
+                        "ring_03_l": {},
+                        "pinky_01_l": {},
+                        "pinky_02_l": {},
+                        "pinky_03_l": {},
+                        "thumb_01_l": {},
+                        "thumb_02_l": {},
+                        "thumb_03_l": {},
+                        "clavicle_r": {},
+                        "upperarm_r": {
+                            "Capsule": {
+                                "Bone Active": true,
+                                "Bound Type": "Capsule",
+                                "Bound Axis": "Y",
+                                "Margin": 0.800000011920929,
+                                "Friction": 0.05000000074505806,
+                                "Elasticity": 0.5,
+                                "WorldTranslate": [
+                                    -32.81214141845703,
+                                    0.3980463743209839,
+                                    187.37619018554688
+                                ],
+                                "WorldRotationQ": [
+                                    0.5851216316223145,
+                                    -0.4047071933746338,
+                                    0.4506884217262268,
+                                    0.5391889810562134
+                                ],
+                                "WorldScale": [
+                                    1.0000001192092896,
+                                    0.9999998807907105,
+                                    1.0
+                                ],
+                                "Radius": 9.274486541748047,
+                                "Capsule Length": 15.284980773925782
+                            },
+                            "Capsule(0)": {
+                                "Bone Active": true,
+                                "Bound Type": "Capsule",
+                                "Bound Axis": "Y",
+                                "Margin": 0.800000011920929,
+                                "Friction": 0.05000000074505806,
+                                "Elasticity": 0.5,
+                                "WorldTranslate": [
+                                    -35.13893127441406,
+                                    -0.40416932106018069,
+                                    189.3353729248047
+                                ],
+                                "WorldRotationQ": [
+                                    0.5851216316223145,
+                                    -0.4047071933746338,
+                                    0.4506884217262268,
+                                    0.5391889810562134
+                                ],
+                                "WorldScale": [
+                                    1.0000001192092896,
+                                    0.9999998807907105,
+                                    1.0
+                                ],
+                                "Radius": 8.393409729003907,
+                                "Capsule Length": 18.725109100341798
+                            }
+                        },
+                        "upperarm_twist_01_r": {},
+                        "lowerarm_r": {},
+                        "lowerarm_twist_01_r": {},
+                        "hand_r": {},
+                        "middle_01_r": {},
+                        "middle_02_r": {},
+                        "middle_03_r": {},
+                        "ring_01_r": {},
+                        "ring_02_r": {},
+                        "ring_03_r": {},
+                        "thumb_01_r": {},
+                        "thumb_02_r": {},
+                        "thumb_03_r": {},
+                        "index_01_r": {},
+                        "index_02_r": {},
+                        "index_03_r": {},
+                        "pinky_01_r": {},
+                        "pinky_02_r": {},
+                        "pinky_03_r": {},
+                        "CC_Base_R_RibsTwist": {},
+                        "CC_Base_L_RibsTwist": {},
+                        "neck_01": {
+                            "Capsule": {
+                                "Bone Active": true,
+                                "Bound Type": "Capsule",
+                                "Bound Axis": "Y",
+                                "Margin": 0.800000011920929,
+                                "Friction": 0.05000000074505806,
+                                "Elasticity": 0.5,
+                                "WorldTranslate": [
+                                    0.0008534559747204185,
+                                    4.3298139572143559,
+                                    215.23155212402345
+                                ],
+                                "WorldRotationQ": [
+                                    0.6930432915687561,
+                                    3.785002320455533e-7,
+                                    3.795068437284499e-7,
+                                    0.7208960652351379
+                                ],
+                                "WorldScale": [
+                                    1.0,
+                                    1.0000001192092896,
+                                    1.0000001192092896
+                                ],
+                                "Radius": 13.475593566894532,
+                                "Capsule Length": 17.74419403076172
+                            },
+                            "Capsule(0)": {
+                                "Bone Active": true,
+                                "Bound Type": "Capsule",
+                                "Bound Axis": "Z",
+                                "Margin": 0.800000011920929,
+                                "Friction": 0.05000000074505806,
+                                "Elasticity": 0.5,
+                                "WorldTranslate": [
+                                    0.0009357153321616352,
+                                    0.9515610337257385,
+                                    208.30812072753907
+                                ],
+                                "WorldRotationQ": [
+                                    0.49005526304244997,
+                                    0.5097507238388062,
+                                    0.49005579948425295,
+                                    0.509750247001648
+                                ],
+                                "WorldScale": [
+                                    1.0,
+                                    1.0000001192092896,
+                                    0.9999999403953552
+                                ],
+                                "Radius": 30.410118103027345,
+                                "Capsule Length": 14.457229614257813
+                            },
+                            "Capsule(1)": {
+                                "Bone Active": true,
+                                "Bound Type": "Capsule",
+                                "Bound Axis": "Y",
+                                "Margin": 0.800000011920929,
+                                "Friction": 0.05000000074505806,
+                                "Elasticity": 0.5,
+                                "WorldTranslate": [
+                                    -6.999120235443115,
+                                    17.070070266723634,
+                                    198.0887908935547
+                                ],
+                                "WorldRotationQ": [
+                                    0.17034558951854707,
+                                    0.6862815618515015,
+                                    0.17034627497196198,
+                                    0.6862814426422119
+                                ],
+                                "WorldScale": [
+                                    1.0,
+                                    1.0000001192092896,
+                                    0.9999999403953552
+                                ],
+                                "Radius": 18.587026596069337,
+                                "Capsule Length": 41.224544525146487
+                            },
+                            "Capsule(2)": {
+                                "Bone Active": true,
+                                "Bound Type": "Capsule",
+                                "Bound Axis": "Y",
+                                "Margin": 0.800000011920929,
+                                "Friction": 0.05000000074505806,
+                                "Elasticity": 0.5,
+                                "WorldTranslate": [
+                                    7.000879764556885,
+                                    17.070085525512697,
+                                    198.0887908935547
+                                ],
+                                "WorldRotationQ": [
+                                    0.17034558951854707,
+                                    0.6862815618515015,
+                                    0.17034627497196198,
+                                    0.6862814426422119
+                                ],
+                                "WorldScale": [
+                                    1.0,
+                                    1.0000001192092896,
+                                    0.9999999403953552
+                                ],
+                                "Radius": 18.587026596069337,
+                                "Capsule Length": 41.224544525146487
+                            }
+                        },
+                        "head": {
+                            "Capsule": {
+                                "Bone Active": true,
+                                "Bound Type": "Capsule",
+                                "Bound Axis": "Y",
+                                "Margin": 0.800000011920929,
+                                "Friction": 0.05000000074505806,
+                                "Elasticity": 0.5,
+                                "WorldTranslate": [
+                                    0.0008524220320396125,
+                                    2.014495372772217,
+                                    239.9156494140625
+                                ],
+                                "WorldRotationQ": [
+                                    0.7071055173873901,
+                                    3.869068336825876e-7,
+                                    3.869069189477159e-7,
+                                    0.7071080207824707
+                                ],
+                                "WorldScale": [
+                                    1.0,
+                                    1.0000001192092896,
+                                    1.0000001192092896
+                                ],
+                                "Radius": 31.599796295166017,
+                                "Capsule Length": 34.229209899902347
+                            }
+                        },
+                        "CC_Base_FacialBone": {},
+                        "CC_Base_JawRoot": {},
+                        "CC_Base_Tongue01": {},
+                        "CC_Base_Tongue02": {},
+                        "CC_Base_Tongue03": {},
+                        "CC_Base_Teeth02": {},
+                        "CC_Base_R_Eye": {},
+                        "CC_Base_L_Eye": {},
+                        "CC_Base_UpperJaw": {},
+                        "CC_Base_Teeth01": {}
+                    }
+                },
+                "Type": "Avatar",
+                "Generation": "RL_CharacterCreator_Base_Game_G1_One_UV",
+                "ExpressionSet": "6",
+                "Expression": {
+                    "V_None": {
+                        "Bones": {}
+                    },
+                    "V_Open": {
+                        "Bones": {
+                            "CC_Base_JawRoot": {
+                                "Translate": [
+                                    0.0000021457672119140627,
+                                    0.0000152587890625,
+                                    -3.8766302168369295e-7
+                                ],
+                                "Rotation": [
+                                    5.343463271856308e-8,
+                                    -5.5259761211345906e-8,
+                                    0.1391904354095459,
+                                    0.9902656674385071
+                                ]
+                            }
+                        }
+                    },
+                    "V_Explosive": {
+                        "Bones": {}
+                    },
+                    "V_Dental_Lip": {
+                        "Bones": {}
+                    },
+                    "V_Tight_O": {
+                        "Bones": {}
+                    },
+                    "V_Tight": {
+                        "Bones": {}
+                    },
+                    "V_Wide": {
+                        "Bones": {}
+                    },
+                    "V_Affricate": {
+                        "Bones": {}
+                    },
+                    "V_Lip_Open": {
+                        "Bones": {}
+                    },
+                    "V_Tongue_up": {
+                        "Bones": {}
+                    },
+                    "V_Tongue_Raise": {
+                        "Bones": {}
+                    },
+                    "V_Tongue_Out": {
+                        "Bones": {}
+                    },
+                    "V_Tongue_Narrow": {
+                        "Bones": {}
+                    },
+                    "V_Tongue_Lower": {
+                        "Bones": {}
+                    },
+                    "V_Tongue_Curl_U": {
+                        "Bones": {}
+                    },
+                    "V_Tongue_Curl_D": {
+                        "Bones": {}
+                    },
+                    "Brow_Down_L": {
+                        "Bones": {}
+                    },
+                    "Brow_Down_R": {
+                        "Bones": {}
+                    },
+                    "Brow_Lateral_L": {
+                        "Bones": {}
+                    },
+                    "Brow_Lateral_R": {
+                        "Bones": {}
+                    },
+                    "Brow_Raise_In_L": {
+                        "Bones": {}
+                    },
+                    "Brow_Raise_In_R": {
+                        "Bones": {}
+                    },
+                    "Brow_Raise_Outer_L": {
+                        "Bones": {}
+                    },
+                    "Brow_Raise_Outer_R": {
+                        "Bones": {}
+                    },
+                    "Eye_Blink_L": {
+                        "Bones": {
+                            "CC_Base_L_Eye": {
+                                "Translate": [
+                                    0.06176185607910156,
+                                    0.00091552734375,
+                                    0.000064849853515625
+                                ],
+                                "Rotation": [
+                                    5.960464477539063e-8,
+                                    -5.960464477539063e-8,
+                                    0.0,
+                                    1.0
+                                ]
+                            }
+                        }
+                    },
+                    "Eye_Blink_R": {
+                        "Bones": {
+                            "CC_Base_R_Eye": {
+                                "Translate": [
+                                    0.06175804138183594,
+                                    0.0010986328125,
+                                    0.0000591278076171875
+                                ],
+                                "Rotation": [
+                                    5.960464477539063e-8,
+                                    1.1920928955078126e-7,
+                                    2.9802322387695315e-8,
+                                    1.0
+                                ]
+                            }
+                        }
+                    },
+                    "Eye_Widen_L": {
+                        "Bones": {
+                            "CC_Base_Tongue01": {
+                                "Translate": [
+                                    -0.0000095367431640625,
+                                    0.000030517578125,
+                                    -0.0000013485550880432129
+                                ],
+                                "Rotation": [
+                                    -0.0001291964144911617,
+                                    -0.002832684200257063,
+                                    -0.00006698852666886523,
+                                    0.9999959468841553
+                                ]
+                            }
+                        }
+                    },
+                    "Eye_Widen_R": {
+                        "Bones": {
+                            "CC_Base_Tongue01": {
+                                "Translate": [
+                                    -0.0000095367431640625,
+                                    0.000030517578125,
+                                    -0.0000013485550880432129
+                                ],
+                                "Rotation": [
+                                    0.0001290595973841846,
+                                    0.002832737984135747,
+                                    -0.00006155634036986157,
+                                    0.9999959468841553
+                                ]
+                            }
+                        }
+                    },
+                    "Eye_Squint_Inner_L": {
+                        "Bones": {}
+                    },
+                    "Eye_Squint_Inner_R": {
+                        "Bones": {}
+                    },
+                    "Eye_Cheek_Raise_L": {
+                        "Bones": {}
+                    },
+                    "Eye_Cheek_Raise_R": {
+                        "Bones": {}
+                    },
+                    "Eye_Face_Scrunch_L": {
+                        "Bones": {}
+                    },
+                    "Eye_Face_Scrunch_R": {
+                        "Bones": {}
+                    },
+                    "Eye_LowerLid_Down_L": {
+                        "Bones": {}
+                    },
+                    "Eye_LowerLid_Down_R": {
+                        "Bones": {}
+                    },
+                    "Eye_LowerLid_Up_L": {
+                        "Bones": {}
+                    },
+                    "Eye_LowerLid_Up_R": {
+                        "Bones": {}
+                    },
+                    "Eye_Relax_L": {
+                        "Bones": {}
+                    },
+                    "Eye_Relax_R": {
+                        "Bones": {}
+                    },
+                    "Eye_UpperLid_Up_L": {
+                        "Bones": {}
+                    },
+                    "Eye_UpperLid_Up_R": {
+                        "Bones": {}
+                    },
+                    "Eye_Lid_Press_L": {
+                        "Bones": {}
+                    },
+                    "Eye_Lid_Press_R": {
+                        "Bones": {}
+                    },
+                    "Eye_Look_Up_L": {
+                        "Bones": {
+                            "CC_Base_L_Eye": {
+                                "Translate": [
+                                    0.02020263671875,
+                                    -0.19732666015625,
+                                    0.10331535339355469
+                                ],
+                                "Rotation": [
+                                    0.28555864095687868,
+                                    0.000041484832763671878,
+                                    -0.00003695487976074219,
+                                    -0.9583612680435181
+                                ]
+                            }
+                        }
+                    },
+                    "Eye_Look_Up_R": {
+                        "Bones": {
+                            "CC_Base_R_Eye": {
+                                "Translate": [
+                                    0.02041339874267578,
+                                    -0.1972503662109375,
+                                    -0.10336589813232422
+                                ],
+                                "Rotation": [
+                                    0.2855585813522339,
+                                    -0.0000413358211517334,
+                                    0.0000368654727935791,
+                                    -0.9583612680435181
+                                ]
+                            }
+                        }
+                    },
+                    "Eye_Look_Down_L": {
+                        "Bones": {
+                            "CC_Base_L_Eye": {
+                                "Translate": [
+                                    -0.0966176986694336,
+                                    0.40838623046875,
+                                    -0.000004291534423828125
+                                ],
+                                "Rotation": [
+                                    0.4010007977485657,
+                                    0.00005821883678436279,
+                                    -0.00005218386650085449,
+                                    0.9160776734352112
+                                ]
+                            }
+                        }
+                    },
+                    "Eye_Look_Down_R": {
+                        "Bones": {
+                            "CC_Base_R_Eye": {
+                                "Translate": [
+                                    -0.09662818908691406,
+                                    0.40850830078125,
+                                    -0.00001049041748046875
+                                ],
+                                "Rotation": [
+                                    0.4010010361671448,
+                                    -0.000057950615882873538,
+                                    0.000052094459533691409,
+                                    0.9160775542259216
+                                ]
+                            }
+                        }
+                    },
+                    "Eye_Look_Left_L": {
+                        "Bones": {
+                            "CC_Base_L_Eye": {
+                                "Translate": [
+                                    0.1285104751586914,
+                                    0.001708984375,
+                                    -0.0792231559753418
+                                ],
+                                "Rotation": [
+                                    0.0000453069806098938,
+                                    -0.0000037029385566711427,
+                                    0.45346951484680178,
+                                    0.8912718296051025
+                                ]
+                            }
+                        }
+                    },
+                    "Eye_Look_Left_R": {
+                        "Bones": {
+                            "CC_Base_R_Eye": {
+                                "Translate": [
+                                    0.0000057220458984375,
+                                    0.0,
+                                    0.0
+                                ],
+                                "Rotation": [
+                                    -5.960464477539063e-8,
+                                    -2.5331974029541018e-7,
+                                    0.38413476943969729,
+                                    0.9232770204544067
+                                ]
+                            }
+                        }
+                    },
+                    "Eye_Look_Right_L": {
+                        "Bones": {
+                            "CC_Base_L_Eye": {
+                                "Translate": [
+                                    0.00000762939453125,
+                                    -0.000030517578125,
+                                    -0.000001430511474609375
+                                ],
+                                "Rotation": [
+                                    0.0,
+                                    2.086162567138672e-7,
+                                    0.38413476943969729,
+                                    -0.9232770204544067
+                                ]
+                            }
+                        }
+                    },
+                    "Eye_Look_Right_R": {
+                        "Bones": {
+                            "CC_Base_R_Eye": {
+                                "Translate": [
+                                    0.12834930419921876,
+                                    0.001708984375,
+                                    0.0794820785522461
+                                ],
+                                "Rotation": [
+                                    -0.0000451505184173584,
+                                    -0.000003546476364135742,
+                                    0.453469455242157,
+                                    -0.8912718296051025
+                                ]
+                            }
+                        }
+                    },
+                    "Eye_Parallel_Look_Direction": {
+                        "Bones": {
+                            "CC_Base_R_Eye": {
+                                "Translate": [
+                                    0.0000057220458984375,
+                                    0.0,
+                                    0.0
+                                ],
+                                "Rotation": [
+                                    8.940696716308594e-8,
+                                    2.9802322387695315e-8,
+                                    0.010296985507011414,
+                                    0.9999470114707947
+                                ]
+                            },
+                            "CC_Base_L_Eye": {
+                                "Translate": [
+                                    0.00000762939453125,
+                                    -0.000030517578125,
+                                    -0.000001430511474609375
+                                ],
+                                "Rotation": [
+                                    0.0000026226043701171877,
+                                    5.960464477539063e-8,
+                                    0.020762979984283448,
+                                    -0.9997844696044922
+                                ]
+                            }
+                        }
+                    },
+                    "Eye_Pupil_Narrow_L": {
+                        "Bones": {}
+                    },
+                    "Eye_Pupil_Narrow_R": {
+                        "Bones": {}
+                    },
+                    "Eye_Pupil_Wide_L": {
+                        "Bones": {}
+                    },
+                    "Eye_Pupil_Wide_R": {
+                        "Bones": {}
+                    },
+                    "Eyelashes_Down_IN_L": {
+                        "Bones": {}
+                    },
+                    "Eyelashes_Down_OUT_L": {
+                        "Bones": {}
+                    },
+                    "Eyelashes_Down_IN_R": {
+                        "Bones": {}
+                    },
+                    "Eyelashes_Down_OUT_R": {
+                        "Bones": {}
+                    },
+                    "Eyelashes_Up_IN_L": {
+                        "Bones": {}
+                    },
+                    "Eyelashes_Up_OUT_L": {
+                        "Bones": {}
+                    },
+                    "Eyelashes_Up_IN_R": {
+                        "Bones": {}
+                    },
+                    "Eyelashes_Up_OUT_R": {
+                        "Bones": {}
+                    },
+                    "Ear_Up_L": {
+                        "Bones": {}
+                    },
+                    "Ear_Up_R": {
+                        "Bones": {}
+                    },
+                    "Nose_Wrinkle_L": {
+                        "Bones": {}
+                    },
+                    "Nose_Wrinkle_R": {
+                        "Bones": {}
+                    },
+                    "Nose_Nostril_Depress_L": {
+                        "Bones": {}
+                    },
+                    "Nose_Nostril_Depress_R": {
+                        "Bones": {}
+                    },
+                    "Nose_Nostril_Dilate_L": {
+                        "Bones": {}
+                    },
+                    "Nose_Nostril_Dilate_R": {
+                        "Bones": {}
+                    },
+                    "Nose_Nostril_Compress_L": {
+                        "Bones": {}
+                    },
+                    "Nose_Nostril_Compress_R": {
+                        "Bones": {}
+                    },
+                    "Nose_Nasolabial_Deepen_L": {
+                        "Bones": {}
+                    },
+                    "Nose_Nasolabial_Deepen_R": {
+                        "Bones": {}
+                    },
+                    "Nose_Wrinkle_Upper_L": {
+                        "Bones": {}
+                    },
+                    "Nose_Wrinkle_Upper_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Cheek_Suck_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_Cheek_Suck_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Cheek_Blow_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_Cheek_Blow_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_UpperLip_Raise_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_UpperLip_Raise_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_LowerLip_Depress_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_LowerLip_Depress_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Pull_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Pull_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Stretch_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_Stretch_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Dimple_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_Dimple_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Depress_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Depress_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_SharpCorner_Pull_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_SharpCorner_Pull_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Left": {
+                        "Bones": {}
+                    },
+                    "Mouth_Right": {
+                        "Bones": {}
+                    },
+                    "Mouth_Up": {
+                        "Bones": {}
+                    },
+                    "Mouth_Down": {
+                        "Bones": {}
+                    },
+                    "Mouth_StretchLips_Close_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_StretchLips_Close_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Purse_UL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Purse_UR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Purse_DL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Purse_DR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Towards_UL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Towards_UR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Towards_DL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Towards_DR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Funnel_UL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Funnel_UR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Funnel_DL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Funnel_DR": {
+                        "Bones": {}
+                    },
+                    "Mouth_UpperLip_Bite_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_UpperLip_Bite_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_LowerLip_Bite_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_LowerLip_Bite_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Tighten_UL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Tighten_UR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Tighten_DL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Tighten_DR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Press_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Press_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Mouth_Press_UL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Mouth_Press_UR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Mouth_Press_DL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Mouth_Press_DR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Blow_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Blow_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Together_UL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Together_UR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Together_DL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Together_DR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Push_UL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Push_UR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Push_DL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Push_DR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Pull_UL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Pull_UR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Pull_DL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Pull_DR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Thin_UL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Thin_UR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Thin_DL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Thin_DR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Thick_UL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Thick_UR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Thick_DL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Thick_DR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Thin_Inward_UL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Thin_Inward_UR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Thin_Inward_DL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Thin_Inward_DR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Thick_Inward_UL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Thick_Inward_UR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Thick_Inward_DL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Thick_Inward_DR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Sharpen_UL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Sharpen_UR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Sharpen_DL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Sharpen_DR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Rounder_UL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Rounder_UR": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Rounder_DL": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Rounder_DR": {
+                        "Bones": {}
+                    },
+                    "Mouth_UpperLip_Shift_Left": {
+                        "Bones": {}
+                    },
+                    "Mouth_UpperLip_Shift_Right": {
+                        "Bones": {}
+                    },
+                    "Mouth_LowerLip_Shift_Left": {
+                        "Bones": {}
+                    },
+                    "Mouth_LowerLip_Shift_Right": {
+                        "Bones": {}
+                    },
+                    "Mouth_UpperLip_RollIn_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_UpperLip_RollIn_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_UpperLip_Roll_Out_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_UpperLip_Roll_Out_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_LowerLip_RollIn_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_LowerLip_RollIn_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_LowerLip_Roll_Out_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_LowerLip_Roll_Out_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Up_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Up_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Down_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Down_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Wide_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Wide_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Narrow_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_Corner_Narrow_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_UpperLip_Towards_Teeth_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_UpperLip_Towards_Teeth_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_LowerLip_Towards_Teeth_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_LowerLip_Towards_Teeth_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Sticky_UC": {
+                        "Bones": {}
+                    },
+                    "Mouth_Sticky_U_IN_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_Sticky_U_IN_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Sticky_U_OUT_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_Sticky_U_OUT_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Sticky_DC": {
+                        "Bones": {}
+                    },
+                    "Mouth_Sticky_D_IN_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_Sticky_D_IN_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Sticky_D_OUT_L": {
+                        "Bones": {}
+                    },
+                    "Mouth_Sticky_D_OUT_R": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Sticky_L_Ph1": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Sticky_L_Ph2": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Sticky_L_Ph3": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Sticky_R_Ph1": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Sticky_R_Ph2": {
+                        "Bones": {}
+                    },
+                    "Mouth_Lips_Sticky_R_Ph3": {
+                        "Bones": {}
+                    },
+                    "Teeth_Back_D": {
+                        "Bones": {
+                            "CC_Base_Tongue01": {
+                                "Translate": [
+                                    -2.2418622970581056,
+                                    0.1514892578125,
+                                    0.001361871138215065
+                                ],
+                                "Rotation": [
+                                    -2.2168705982039684e-8,
+                                    1.9632516057299655e-8,
+                                    4.470462755534754e-8,
+                                    1.0
+                                ]
+                            }
+                        }
+                    },
+                    "Teeth_Back_U": {
+                        "Bones": {}
+                    },
+                    "Teeth_Down_D": {
+                        "Bones": {
+                            "CC_Base_Tongue01": {
+                                "Translate": [
+                                    0.1820049285888672,
+                                    2.477996826171875,
+                                    -0.0025574471801519396
+                                ],
+                                "Rotation": [
+                                    -2.2168705982039684e-8,
+                                    1.9632516057299655e-8,
+                                    4.470462755534754e-8,
+                                    1.0
+                                ]
+                            }
+                        }
+                    },
+                    "Teeth_Down_U": {
+                        "Bones": {}
+                    },
+                    "Teeth_Fwd_D": {
+                        "Bones": {
+                            "CC_Base_Tongue01": {
+                                "Translate": [
+                                    2.2418460845947267,
+                                    -0.151458740234375,
+                                    -0.0013645756989717484
+                                ],
+                                "Rotation": [
+                                    -2.2168705982039684e-8,
+                                    1.9632516057299655e-8,
+                                    4.470462755534754e-8,
+                                    1.0
+                                ]
+                            }
+                        }
+                    },
+                    "Teeth_Fwd_U": {
+                        "Bones": {}
+                    },
+                    "Teeth_Left_D": {
+                        "Bones": {
+                            "CC_Base_Tongue01": {
+                                "Translate": [
+                                    0.0026760101318359377,
+                                    -0.0000457763671875,
+                                    2.459393262863159
+                                ],
+                                "Rotation": [
+                                    -2.2168705982039684e-8,
+                                    1.9632516057299655e-8,
+                                    4.470462755534754e-8,
+                                    1.0
+                                ]
+                            }
+                        }
+                    },
+                    "Teeth_Left_U": {
+                        "Bones": {}
+                    },
+                    "Teeth_Right_D": {
+                        "Bones": {
+                            "CC_Base_Tongue01": {
+                                "Translate": [
+                                    -0.00269317626953125,
+                                    0.0000762939453125,
+                                    -2.4593961238861086
+                                ],
+                                "Rotation": [
+                                    -2.2168705982039684e-8,
+                                    1.9632516057299655e-8,
+                                    4.470462755534754e-8,
+                                    1.0
+                                ]
+                            }
+                        }
+                    },
+                    "Teeth_Right_U": {
+                        "Bones": {}
+                    },
+                    "Teeth_Up_D": {
+                        "Bones": {
+                            "CC_Base_Tongue01": {
+                                "Translate": [
+                                    -0.1820220947265625,
+                                    -2.47796630859375,
+                                    0.002554740756750107
+                                ],
+                                "Rotation": [
+                                    -2.2168705982039684e-8,
+                                    1.9632516057299655e-8,
+                                    4.470462755534754e-8,
+                                    1.0
+                                ]
+                            }
+                        }
+                    },
+                    "Teeth_Up_U": {
+                        "Bones": {}
+                    },
+                    "Tongue_Out": {
+                        "Bones": {}
+                    },
+                    "Tongue_In": {
+                        "Bones": {}
+                    },
+                    "Tongue_Up": {
+                        "Bones": {}
+                    },
+                    "Tongue_Down": {
+                        "Bones": {}
+                    },
+                    "Tongue_Bend_Down": {
+                        "Bones": {}
+                    },
+                    "Tongue_Tip_Up": {
+                        "Bones": {}
+                    },
+                    "Tongue_Tip_Down": {
+                        "Bones": {}
+                    },
+                    "Tongue_Narrow": {
+                        "Bones": {}
+                    },
+                    "Tongue_Wide": {
+                        "Bones": {}
+                    },
+                    "Tongue_Roll": {
+                        "Bones": {}
+                    },
+                    "Tongue_Left": {
+                        "Bones": {}
+                    },
+                    "Tongue_Right": {
+                        "Bones": {}
+                    },
+                    "Tongue_Tip_Left": {
+                        "Bones": {}
+                    },
+                    "Tongue_Tip_Right": {
+                        "Bones": {}
+                    },
+                    "Tongue_Twist_Left": {
+                        "Bones": {}
+                    },
+                    "Tongue_Twist_Right": {
+                        "Bones": {}
+                    },
+                    "Tongue_Bend_Up": {
+                        "Bones": {}
+                    },
+                    "Tongue_Press": {
+                        "Bones": {}
+                    },
+                    "Tongue_Thick": {
+                        "Bones": {}
+                    },
+                    "Tongue_Thin": {
+                        "Bones": {}
+                    },
+                    "Jaw_Open": {
+                        "Bones": {
+                            "CC_Base_JawRoot": {
+                                "Translate": [
+                                    0.7098767757415772,
+                                    -1.58331298828125,
+                                    0.0003606413956731558
+                                ],
+                                "Rotation": [
+                                    -0.000005344125383999199,
+                                    -0.000034379176213406029,
+                                    0.2389742136001587,
+                                    0.9710259437561035
+                                ]
+                            }
+                        }
+                    },
+                    "Jaw_Left": {
+                        "Bones": {
+                            "CC_Base_JawRoot": {
+                                "Translate": [
+                                    0.009129524230957032,
+                                    -0.0160369873046875,
+                                    1.7834935188293458
+                                ],
+                                "Rotation": [
+                                    5.2168616093695167e-8,
+                                    2.1445885067805649e-8,
+                                    -7.481681940646468e-9,
+                                    1.0
+                                ]
+                            }
+                        }
+                    },
+                    "Jaw_Right": {
+                        "Bones": {
+                            "CC_Base_JawRoot": {
+                                "Translate": [
+                                    0.012742280960083008,
+                                    -0.015228271484375,
+                                    -1.7834789752960206
+                                ],
+                                "Rotation": [
+                                    5.2168616093695167e-8,
+                                    2.1445885067805649e-8,
+                                    -7.481681940646468e-9,
+                                    1.0
+                                ]
+                            }
+                        }
+                    },
+                    "Jaw_Fwd": {
+                        "Bones": {
+                            "CC_Base_JawRoot": {
+                                "Translate": [
+                                    -1.6881725788116456,
+                                    -0.02496337890625,
+                                    -0.0017161837313324214
+                                ],
+                                "Rotation": [
+                                    5.2168616093695167e-8,
+                                    2.1445885067805649e-8,
+                                    -7.481681940646468e-9,
+                                    1.0
+                                ]
+                            }
+                        }
+                    },
+                    "Jaw_Back": {
+                        "Bones": {
+                            "CC_Base_JawRoot": {
+                                "Translate": [
+                                    1.1254515647888184,
+                                    0.0166473388671875,
+                                    0.0011434918269515038
+                                ],
+                                "Rotation": [
+                                    5.2168616093695167e-8,
+                                    2.1445885067805649e-8,
+                                    -7.481681940646468e-9,
+                                    1.0
+                                ]
+                            }
+                        }
+                    },
+                    "Jaw_Chin_Raise_DL": {
+                        "Bones": {}
+                    },
+                    "Jaw_Chin_Raise_DR": {
+                        "Bones": {}
+                    },
+                    "Jaw_Chin_Raise_UL": {
+                        "Bones": {}
+                    },
+                    "Jaw_Chin_Raise_UR": {
+                        "Bones": {}
+                    },
+                    "Jaw_Chin_Compress_L": {
+                        "Bones": {}
+                    },
+                    "Jaw_Chin_Compress_R": {
+                        "Bones": {}
+                    },
+                    "Jaw_Clench_L": {
+                        "Bones": {}
+                    },
+                    "Jaw_Clench_R": {
+                        "Bones": {}
+                    },
+                    "Jaw_Open_Extreme": {
+                        "Bones": {
+                            "CC_Base_JawRoot": {
+                                "Translate": [
+                                    0.2484595775604248,
+                                    -0.5541534423828125,
+                                    0.00012597255408763885
+                                ],
+                                "Rotation": [
+                                    -0.0000018957362044602633,
+                                    -0.000012139625141571742,
+                                    0.08435797691345215,
+                                    0.9964355826377869
+                                ]
+                            }
+                        }
+                    },
+                    "Neck_Throat_Up": {
+                        "Bones": {}
+                    },
+                    "Neck_Throat_Down": {
+                        "Bones": {}
+                    },
+                    "Neck_Stretch_L": {
+                        "Bones": {}
+                    },
+                    "Neck_Stretch_R": {
+                        "Bones": {}
+                    },
+                    "Neck_Swallow_Ph1": {
+                        "Bones": {}
+                    },
+                    "Neck_Swallow_Ph2": {
+                        "Bones": {}
+                    },
+                    "Neck_Swallow_Ph3": {
+                        "Bones": {}
+                    },
+                    "Neck_Swallow_Ph4": {
+                        "Bones": {}
+                    },
+                    "Neck_Throat_Exhale": {
+                        "Bones": {}
+                    },
+                    "Neck_Throat_Inhale": {
+                        "Bones": {}
+                    },
+                    "Neck_Digastric_Down": {
+                        "Bones": {}
+                    },
+                    "Neck_Digastric_Up": {
+                        "Bones": {}
+                    },
+                    "Neck_Mastoid_Contract_L": {
+                        "Bones": {}
+                    },
+                    "Neck_Mastoid_Contract_R": {
+                        "Bones": {}
+                    },
+                    "Neck_Swallow_Ph5": {
+                        "Bones": {}
+                    },
+                    "Head_Turn_Up": {
+                        "Bones": {
+                            "head": {
+                                "Translate": [
+                                    0.000001684296876192093,
+                                    0.0000152587890625,
+                                    0.000013113021850585938
+                                ],
+                                "Rotation": [
+                                    -0.3040325939655304,
+                                    0.0,
+                                    0.0,
+                                    0.9526615142822266
+                                ]
+                            }
+                        }
+                    },
+                    "Head_Turn_Down": {
+                        "Bones": {
+                            "head": {
+                                "Translate": [
+                                    0.000001684296876192093,
+                                    0.0000152587890625,
+                                    0.000013113021850585938
+                                ],
+                                "Rotation": [
+                                    0.18429481983184815,
+                                    0.0,
+                                    0.0,
+                                    0.9828709363937378
+                                ]
+                            }
+                        }
+                    },
+                    "Head_Turn_L": {
+                        "Bones": {
+                            "head": {
+                                "Translate": [
+                                    11.985977172851563,
+                                    -0.0210723876953125,
+                                    0.0025451183319091799
+                                ],
+                                "Rotation": [
+                                    -0.0017934832721948624,
+                                    0.5013561844825745,
+                                    -0.003760435152798891,
+                                    0.8652308583259583
+                                ]
+                            }
+                        }
+                    },
+                    "Head_Turn_R": {
+                        "Bones": {
+                            "head": {
+                                "Translate": [
+                                    -11.985971450805664,
+                                    -0.0151214599609375,
+                                    0.001875162124633789
+                                ],
+                                "Rotation": [
+                                    -0.0017933016642928124,
+                                    -0.5013560652732849,
+                                    0.0037603513337671758,
+                                    0.865230917930603
+                                ]
+                            }
+                        }
+                    },
+                    "Head_Tilt_L": {
+                        "Bones": {
+                            "head": {
+                                "Translate": [
+                                    4.566093444824219,
+                                    -0.00201416015625,
+                                    0.0009486675262451172
+                                ],
+                                "Rotation": [
+                                    5.122274160385132e-7,
+                                    1.2014061212539674e-7,
+                                    -0.2386351078748703,
+                                    0.9711092710494995
+                                ]
+                            }
+                        }
+                    },
+                    "Head_Tilt_R": {
+                        "Bones": {
+                            "head": {
+                                "Translate": [
+                                    -4.566082954406738,
+                                    0.0002593994140625,
+                                    0.0007011890411376953
+                                ],
+                                "Rotation": [
+                                    5.21540641784668e-7,
+                                    -1.2526288628578187e-7,
+                                    0.23863516747951508,
+                                    0.9711092710494995
+                                ]
+                            }
+                        }
+                    },
+                    "Head_L": {
+                        "Bones": {
+                            "head": {
+                                "Translate": [
+                                    14.269027709960938,
+                                    -0.0738983154296875,
+                                    -0.007498025894165039
+                                ],
+                                "Rotation": [
+                                    8.381903171539307e-8,
+                                    0.0,
+                                    0.0,
+                                    0.9999999403953552
+                                ]
+                            }
+                        }
+                    },
+                    "Head_R": {
+                        "Bones": {
+                            "head": {
+                                "Translate": [
+                                    -14.269030570983887,
+                                    0.0038604736328125,
+                                    0.0005276203155517578
+                                ],
+                                "Rotation": [
+                                    8.381903171539307e-8,
+                                    0.0,
+                                    0.0,
+                                    0.9999999403953552
+                                ]
+                            }
+                        }
+                    },
+                    "Head_Forward": {
+                        "Bones": {
+                            "head": {
+                                "Translate": [
+                                    -0.0009599999757483602,
+                                    -11.645523071289063,
+                                    20.278472900390626
+                                ],
+                                "Rotation": [
+                                    8.381903171539307e-8,
+                                    0.0,
+                                    0.0,
+                                    0.9999999403953552
+                                ]
+                            }
+                        }
+                    },
+                    "Head_Backward": {
+                        "Bones": {
+                            "head": {
+                                "Translate": [
+                                    0.0008556821849197149,
+                                    10.291976928710938,
+                                    -17.826622009277345
+                                ],
+                                "Rotation": [
+                                    8.381903171539307e-8,
+                                    0.0,
+                                    0.0,
+                                    0.9999999403953552
+                                ]
+                            }
+                        }
+                    },
+                    "Whistle": {
+                        "Bones": {
+                            "CC_Base_JawRoot": {
+                                "Translate": [
+                                    -0.09583210945129395,
+                                    0.2137603759765625,
+                                    -0.000049130525439977649
+                                ],
+                                "Rotation": [
+                                    7.272610673680902e-7,
+                                    0.000004665350843424676,
+                                    -0.02104060910642147,
+                                    0.9997786283493042
+                                ]
+                            },
+                            "CC_Base_R_Eye": {
+                                "Translate": [
+                                    0.06175708770751953,
+                                    0.00115966796875,
+                                    0.000056743621826171878
+                                ],
+                                "Rotation": [
+                                    5.960464477539063e-8,
+                                    1.1920928955078126e-7,
+                                    2.9802322387695315e-8,
+                                    1.0
+                                ]
+                            },
+                            "CC_Base_L_Eye": {
+                                "Translate": [
+                                    0.06175994873046875,
+                                    0.0009765625,
+                                    0.0000667572021484375
+                                ],
+                                "Rotation": [
+                                    5.960464477539063e-8,
+                                    -5.960464477539063e-8,
+                                    0.0,
+                                    1.0
+                                ]
+                            }
+                        }
+                    }
+                },
+                "Constraint": {},
+                "Meshes": {
+                    "CC_Game_Tongue": {
+                        "SubD Level": 0,
+                        "Materials": {
+                            "Ga_Skin_Body": {
+                                "Material Type": "Pbr",
+                                "MultiUV Index": 0,
+                                "Two Side": true,
+                                "Diffuse Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Ambient Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Specular Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Opacity": 1.0,
+                                "Self Illumination": 0.0,
+                                "Textures": {
+                                    "Metallic": {
+                                        "Texture Path": "./textures/nigel/nigel/CC_Game_Body/Ga_Skin_Body/Ga_Skin_Body_metallic.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Base Color": {
+                                        "Texture Path": "Ga_Skin_Body_Diffuse.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Roughness": {
+                                        "Texture Path": "./textures/nigel/nigel/CC_Game_Body/Ga_Skin_Body/Ga_Skin_Body_roughness.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Opacity": {
+                                        "Texture Path": "Ga_Skin_Body_Opacity.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Normal": {
+                                        "Texture Path": "Ga_Skin_Body_Normal.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "AO": {
+                                        "Texture Path": "./textures/nigel/nigel/CC_Game_Body/Ga_Skin_Body/Ga_Skin_Body_ao.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    }
+                                },
+                                "Resource Textures": {}
+                            }
+                        }
+                    },
+                    "CC_Game_Body": {
+                        "SubD Level": 0,
+                        "Materials": {
+                            "Ga_Skin_Body": {
+                                "Material Type": "Pbr",
+                                "MultiUV Index": 0,
+                                "Two Side": true,
+                                "Diffuse Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Ambient Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Specular Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Opacity": 1.0,
+                                "Self Illumination": 0.0,
+                                "Textures": {
+                                    "Metallic": {
+                                        "Texture Path": "./textures/nigel/nigel/CC_Game_Body/Ga_Skin_Body/Ga_Skin_Body_metallic.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Base Color": {
+                                        "Texture Path": "Ga_Skin_Body_Diffuse.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Roughness": {
+                                        "Texture Path": "./textures/nigel/nigel/CC_Game_Body/Ga_Skin_Body/Ga_Skin_Body_roughness.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Opacity": {
+                                        "Texture Path": "Ga_Skin_Body_Opacity.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Normal": {
+                                        "Texture Path": "Ga_Skin_Body_Normal.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "AO": {
+                                        "Texture Path": "./textures/nigel/nigel/CC_Game_Body/Ga_Skin_Body/Ga_Skin_Body_ao.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    }
+                                },
+                                "Resource Textures": {}
+                            }
+                        }
+                    },
+                    "Eyebrows": {
+                        "SubD Level": 0,
+                        "Materials": {
+                            "Eyebrows_Transparency": {
+                                "Material Type": "Pbr",
+                                "MultiUV Index": 0,
+                                "Node Type": "Brow",
+                                "Two Side": false,
+                                "Diffuse Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Ambient Color": [
+                                    51.0,
+                                    51.0,
+                                    51.0
+                                ],
+                                "Specular Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Opacity": 1.0,
+                                "Self Illumination": 0.0,
+                                "Textures": {
+                                    "Metallic": {
+                                        "Texture Path": "./textures/nigel/Eyebrows/Eyebrows/Eyebrows_Transparency/Eyebrows_Transparency_metallic.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Base Color": {
+                                        "Texture Path": "Eyebrows_Transparency_Diffuse.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Roughness": {
+                                        "Texture Path": "./textures/nigel/Eyebrows/Eyebrows/Eyebrows_Transparency/Eyebrows_Transparency_roughness.tga",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Normal": {
+                                        "Texture Path": "Eyebrows_Transparency_Normal.png",
+                                        "Strength": 51.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            0.5,
+                                            0.800000011920929
+                                        ]
+                                    }
+                                },
+                                "Resource Textures": {}
+                            }
+                        }
+                    },
+                    "CC_Base_Eye": {
+                        "SubD Level": 0,
+                        "Materials": {
+                            "Std_Eye_R": {
+                                "Material Type": "Pbr",
+                                "MultiUV Index": 0,
+                                "Two Side": false,
+                                "Diffuse Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Ambient Color": [
+                                    50.000003814697269,
+                                    50.000003814697269,
+                                    50.000003814697269
+                                ],
+                                "Specular Color": [
+                                    229.00001525878907,
+                                    229.00001525878907,
+                                    229.00001525878907
+                                ],
+                                "Opacity": 1.0,
+                                "Self Illumination": 0.0,
+                                "Textures": {
+                                    "Metallic": {
+                                        "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Eye_R/Std_Eye_R_metallic.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Base Color": {
+                                        "Texture Path": "Std_Eye_R_Diffuse.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Roughness": {
+                                        "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Eye_R/Std_Eye_R_roughness.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Opacity": {
+                                        "Texture Path": "Std_Eye_R_Opacity.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    }
+                                },
+                                "Resource Textures": {}
+                            },
+                            "Std_Cornea_R": {
+                                "Material Type": "Pbr",
+                                "MultiUV Index": 0,
+                                "Two Side": false,
+                                "Diffuse Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Ambient Color": [
+                                    50.000003814697269,
+                                    50.000003814697269,
+                                    50.000003814697269
+                                ],
+                                "Specular Color": [
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "Opacity": 0.800000011920929,
+                                "Self Illumination": 0.0,
+                                "Textures": {
+                                    "Metallic": {
+                                        "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_R/Std_Cornea_R_metallic.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Base Color": {
+                                        "Texture Path": "Std_Cornea_R_Diffuse.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Roughness": {
+                                        "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_R/Std_Cornea_R_roughness.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Opacity": {
+                                        "Texture Path": "Std_Cornea_R_Opacity.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "AO": {
+                                        "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_R/Std_Cornea_R_ao.jpg",
+                                        "Strength": 50.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    }
+                                },
+                                "Resource Textures": {},
+                                "Custom Shader": {
+                                    "Shader Name": "RLEye",
+                                    "Image": {
+                                        "Iris Normal": {
+                                            "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_R/Std_Cornea_R_IrisN.png"
+                                        },
+                                        "Sclera Normal": {
+                                            "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_R/Std_Cornea_R_ScleraN.png"
+                                        },
+                                        "EyeBlendMap2": {
+                                            "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_R/Std_Cornea_R_BCBMap.jpg"
+                                        },
+                                        "Inner Iris Mask": {
+                                            "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_R/Std_Cornea_R_IrisMask.png"
+                                        },
+                                        "Sclera": {
+                                            "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_R/Std_Cornea_R_Sclera.png"
+                                        }
+                                    },
+                                    "Variable": {
+                                        "BlendMap2 Strength": 0.0,
+                                        "Shadow Radius": 0.5699999928474426,
+                                        "Shadow Hardness": 0.30000001192092898,
+                                        "Specular Scale": 0.800000011920929,
+                                        "Is Left Eye": 0.0,
+                                        "Eye Corner Darkness Color": [
+                                            134.4615020751953,
+                                            121.50749969482422,
+                                            109.5479965209961
+                                        ],
+                                        "Iris Depth Scale": 2.5,
+                                        "_Iris Roughness": 0.44200000166893008,
+                                        "Iris Color Brightness": 1.0,
+                                        "Pupil Scale": 0.9620000123977661,
+                                        "_IoR": 1.399999976158142,
+                                        "Iris Cloudy Color": [
+                                            0.0,
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Iris Inner Color": [
+                                            255.0,
+                                            222.99749755859376,
+                                            125.00100708007813
+                                        ],
+                                        "Iris Inner Scale": 0.0,
+                                        "Iris UV Radius": 0.1469999998807907,
+                                        "Iris UV Scale": 1.0,
+                                        "padding Last": 0.0,
+                                        "padding Last2": 0.0,
+                                        "padding Last3": 0.0,
+                                        "Iris Color": [
+                                            255.0,
+                                            255.0,
+                                            255.0
+                                        ],
+                                        "Limbus UV Width Color": 0.054999999701976779,
+                                        "Limbus Dark Scale": 5.0,
+                                        "ScleraBrightness": 0.8569999933242798,
+                                        "Sclera Roughness": 0.36899998784065249,
+                                        "Sclera Flatten Normal": 1.0,
+                                        "Sclera Normal UV Scale": 2.0,
+                                        "Sclera UV Radius": 0.9300000071525574,
+                                        "replaecIrisDisplacementMap": 1.0
+                                    }
+                                },
+                                "Subsurface Scatter": {
+                                    "Falloff": [
+                                        255.0,
+                                        255.0,
+                                        255.0
+                                    ],
+                                    "Radius": 1.0,
+                                    "Distribution": 0.9300000071525574,
+                                    "IOR": 1.5499999523162842,
+                                    "DecayScale": 0.15000000596046449,
+                                    "Lerp": 0.8500000238418579
+                                }
+                            },
+                            "Std_Eye_L": {
+                                "Material Type": "Pbr",
+                                "MultiUV Index": 0,
+                                "Two Side": false,
+                                "Diffuse Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Ambient Color": [
+                                    50.000003814697269,
+                                    50.000003814697269,
+                                    50.000003814697269
+                                ],
+                                "Specular Color": [
+                                    229.00001525878907,
+                                    229.00001525878907,
+                                    229.00001525878907
+                                ],
+                                "Opacity": 1.0,
+                                "Self Illumination": 0.0,
+                                "Textures": {
+                                    "Metallic": {
+                                        "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Eye_L/Std_Eye_L_metallic.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Base Color": {
+                                        "Texture Path": "Std_Eye_L_Diffuse.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Roughness": {
+                                        "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Eye_L/Std_Eye_L_roughness.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Opacity": {
+                                        "Texture Path": "Std_Eye_L_Opacity.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    }
+                                },
+                                "Resource Textures": {}
+                            },
+                            "Std_Cornea_L": {
+                                "Material Type": "Pbr",
+                                "MultiUV Index": 0,
+                                "Two Side": false,
+                                "Diffuse Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Ambient Color": [
+                                    50.000003814697269,
+                                    50.000003814697269,
+                                    50.000003814697269
+                                ],
+                                "Specular Color": [
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "Opacity": 0.800000011920929,
+                                "Self Illumination": 0.0,
+                                "Textures": {
+                                    "Metallic": {
+                                        "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_L/Std_Cornea_L_metallic.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Base Color": {
+                                        "Texture Path": "Std_Cornea_L_Diffuse.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Roughness": {
+                                        "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_L/Std_Cornea_L_roughness.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Opacity": {
+                                        "Texture Path": "Std_Cornea_L_Opacity.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "AO": {
+                                        "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_L/Std_Cornea_L_ao.jpg",
+                                        "Strength": 50.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    }
+                                },
+                                "Resource Textures": {},
+                                "Custom Shader": {
+                                    "Shader Name": "RLEye",
+                                    "Image": {
+                                        "Iris Normal": {
+                                            "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_R/Std_Cornea_R_IrisN.png"
+                                        },
+                                        "Sclera Normal": {
+                                            "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_R/Std_Cornea_R_ScleraN.png"
+                                        },
+                                        "EyeBlendMap2": {
+                                            "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_R/Std_Cornea_R_BCBMap.jpg"
+                                        },
+                                        "Inner Iris Mask": {
+                                            "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_R/Std_Cornea_R_IrisMask.png"
+                                        },
+                                        "Sclera": {
+                                            "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_L/Std_Cornea_L_Sclera.png"
+                                        }
+                                    },
+                                    "Variable": {
+                                        "BlendMap2 Strength": 0.0,
+                                        "Shadow Radius": 0.5699999928474426,
+                                        "Shadow Hardness": 0.30000001192092898,
+                                        "Specular Scale": 0.800000011920929,
+                                        "Is Left Eye": 1.0,
+                                        "Eye Corner Darkness Color": [
+                                            134.4615020751953,
+                                            121.50749969482422,
+                                            109.5479965209961
+                                        ],
+                                        "Iris Depth Scale": 2.5,
+                                        "_Iris Roughness": 0.44200000166893008,
+                                        "Iris Color Brightness": 1.0,
+                                        "Pupil Scale": 0.9620000123977661,
+                                        "_IoR": 1.399999976158142,
+                                        "Iris Cloudy Color": [
+                                            0.0,
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Iris Inner Color": [
+                                            255.0,
+                                            222.99749755859376,
+                                            125.00100708007813
+                                        ],
+                                        "Iris Inner Scale": 0.0,
+                                        "Iris UV Radius": 0.1469999998807907,
+                                        "Iris UV Scale": 1.0,
+                                        "padding Last": 0.0,
+                                        "padding Last2": 0.0,
+                                        "padding Last3": 0.0,
+                                        "Iris Color": [
+                                            255.0,
+                                            255.0,
+                                            255.0
+                                        ],
+                                        "Limbus UV Width Color": 0.054999999701976779,
+                                        "Limbus Dark Scale": 5.0,
+                                        "ScleraBrightness": 0.8569999933242798,
+                                        "Sclera Roughness": 0.36899998784065249,
+                                        "Sclera Flatten Normal": 1.0,
+                                        "Sclera Normal UV Scale": 2.0,
+                                        "Sclera UV Radius": 0.9300000071525574,
+                                        "replaecIrisDisplacementMap": 1.0
+                                    }
+                                },
+                                "Subsurface Scatter": {
+                                    "Falloff": [
+                                        255.0,
+                                        255.0,
+                                        255.0
+                                    ],
+                                    "Radius": 1.0,
+                                    "Distribution": 0.9300000071525574,
+                                    "IOR": 1.5499999523162842,
+                                    "DecayScale": 0.15000000596046449,
+                                    "Lerp": 0.8500000238418579
+                                }
+                            }
+                        }
+                    },
+                    "CC_Base_Teeth": {
+                        "SubD Level": 0,
+                        "Materials": {
+                            "Std_Upper_Teeth": {
+                                "Material Type": "Pbr",
+                                "MultiUV Index": 0,
+                                "Two Side": false,
+                                "Diffuse Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Ambient Color": [
+                                    125.00000762939453,
+                                    125.00000762939453,
+                                    125.00000762939453
+                                ],
+                                "Specular Color": [
+                                    229.5,
+                                    229.5,
+                                    229.5
+                                ],
+                                "Opacity": 1.0,
+                                "Self Illumination": 0.0,
+                                "Textures": {
+                                    "Metallic": {
+                                        "Texture Path": "./textures/nigel/CC_Base_Teeth/CC_Base_Teeth/Std_Upper_Teeth/Std_Upper_Teeth_metallic.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Base Color": {
+                                        "Texture Path": "Std_Upper_Teeth_Diffuse.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Roughness": {
+                                        "Texture Path": "./textures/nigel/CC_Base_Teeth/CC_Base_Teeth/Std_Upper_Teeth/Std_Upper_Teeth_roughness.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "AO": {
+                                        "Texture Path": "./textures/nigel/CC_Base_Teeth/CC_Base_Teeth/Std_Upper_Teeth/Std_Upper_Teeth_ao.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    }
+                                },
+                                "Resource Textures": {},
+                                "Custom Shader": {
+                                    "Shader Name": "RLTeethGum",
+                                    "Image": {
+                                        "MicroNormal": {
+                                            "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_R/Std_Cornea_R_ScleraN.png"
+                                        },
+                                        "Gradient AO": {
+                                            "Texture Path": "./textures/nigel/CC_Base_Teeth/CC_Base_Teeth/Std_Lower_Teeth/Std_Lower_Teeth_GradAO.jpg"
+                                        },
+                                        "Gums Mask": {
+                                            "Texture Path": "./textures/nigel/CC_Base_Teeth/CC_Base_Teeth/Std_Lower_Teeth/Std_Lower_Teeth_GumsMask.jpg"
+                                        }
+                                    },
+                                    "Variable": {
+                                        "Flip MicroNormal Y": 1.0,
+                                        "Teeth MicroNormal Tiling": 10.0,
+                                        "Teeth MicroNormal Strength": 0.30000001192092898,
+                                        "Gums MicroNormal Tiling": 10.0,
+                                        "Gums MicroNormal Strength": 0.30000001192092898,
+                                        "Teeth Edge Color": [
+                                            80.0,
+                                            30.0,
+                                            20.0
+                                        ],
+                                        "Is Upper Teeth": 1.0,
+                                        "Teeth Brightness": 0.6449999809265137,
+                                        "Teeth Desaturation": -0.21299999952316285,
+                                        "Gums Brightness": 0.6159999966621399,
+                                        "Gums Desaturation": -0.01899999938905239,
+                                        "Front Roughness": 0.44999998807907107,
+                                        "Front Specular": 0.20800000429153443,
+                                        "Front AO": 1.5,
+                                        "Back AO": 1.5,
+                                        "Back Roughness": 0.0,
+                                        "Back Specular": 0.0,
+                                        "Gums Scatter": 0.5,
+                                        "Teeth Scatter": 0.6499999761581421
+                                    }
+                                },
+                                "Subsurface Scatter": {
+                                    "Falloff": [
+                                        166.0,
+                                        123.0,
+                                        101.0
+                                    ],
+                                    "Radius": 1.5,
+                                    "Distribution": 0.9300000071525574,
+                                    "IOR": 1.5,
+                                    "DecayScale": 1.0,
+                                    "Lerp": 0.8999999761581421
+                                }
+                            },
+                            "Std_Lower_Teeth": {
+                                "Material Type": "Pbr",
+                                "MultiUV Index": 0,
+                                "Two Side": false,
+                                "Diffuse Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Ambient Color": [
+                                    125.00000762939453,
+                                    125.00000762939453,
+                                    125.00000762939453
+                                ],
+                                "Specular Color": [
+                                    229.5,
+                                    229.5,
+                                    229.5
+                                ],
+                                "Opacity": 1.0,
+                                "Self Illumination": 0.0,
+                                "Textures": {
+                                    "Metallic": {
+                                        "Texture Path": "./textures/nigel/CC_Base_Teeth/CC_Base_Teeth/Std_Lower_Teeth/Std_Lower_Teeth_metallic.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Base Color": {
+                                        "Texture Path": "Std_Lower_Teeth_Diffuse.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Roughness": {
+                                        "Texture Path": "./textures/nigel/CC_Base_Teeth/CC_Base_Teeth/Std_Lower_Teeth/Std_Lower_Teeth_roughness.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "AO": {
+                                        "Texture Path": "./textures/nigel/CC_Base_Teeth/CC_Base_Teeth/Std_Lower_Teeth/Std_Lower_Teeth_ao.jpg",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    }
+                                },
+                                "Resource Textures": {},
+                                "Custom Shader": {
+                                    "Shader Name": "RLTeethGum",
+                                    "Image": {
+                                        "MicroNormal": {
+                                            "Texture Path": "./textures/nigel/CC_Base_Eye/CC_Base_Eye/Std_Cornea_R/Std_Cornea_R_ScleraN.png"
+                                        },
+                                        "Gradient AO": {
+                                            "Texture Path": "./textures/nigel/CC_Base_Teeth/CC_Base_Teeth/Std_Lower_Teeth/Std_Lower_Teeth_GradAO.jpg"
+                                        },
+                                        "Gums Mask": {
+                                            "Texture Path": "./textures/nigel/CC_Base_Teeth/CC_Base_Teeth/Std_Lower_Teeth/Std_Lower_Teeth_GumsMask.jpg"
+                                        }
+                                    },
+                                    "Variable": {
+                                        "Flip MicroNormal Y": 1.0,
+                                        "Teeth MicroNormal Tiling": 10.0,
+                                        "Teeth MicroNormal Strength": 0.30000001192092898,
+                                        "Gums MicroNormal Tiling": 10.0,
+                                        "Gums MicroNormal Strength": 0.30000001192092898,
+                                        "Teeth Edge Color": [
+                                            80.0,
+                                            30.0,
+                                            20.0
+                                        ],
+                                        "Is Upper Teeth": 1.0,
+                                        "Teeth Brightness": 0.6549999713897705,
+                                        "Teeth Desaturation": -0.21299999952316285,
+                                        "Gums Brightness": 0.6159999966621399,
+                                        "Gums Desaturation": -0.01899999938905239,
+                                        "Front Roughness": 0.765999972820282,
+                                        "Front Specular": 0.30000001192092898,
+                                        "Front AO": 1.5,
+                                        "Back AO": 1.5,
+                                        "Back Roughness": 0.0,
+                                        "Back Specular": 0.0,
+                                        "Gums Scatter": 0.5,
+                                        "Teeth Scatter": 0.6499999761581421
+                                    }
+                                },
+                                "Subsurface Scatter": {
+                                    "Falloff": [
+                                        165.0,
+                                        121.0,
+                                        101.0
+                                    ],
+                                    "Radius": 1.5,
+                                    "Distribution": 0.9300000071525574,
+                                    "IOR": 1.5,
+                                    "DecayScale": 1.0,
+                                    "Lerp": 0.8999999761581421
+                                }
+                            }
+                        }
+                    },
+                    "Back_Mane_Upper": {
+                        "SubD Level": 0,
+                        "Materials": {
+                            "__Transparency": {
+                                "Material Type": "Pbr",
+                                "MultiUV Index": 0,
+                                "Node Type": "Hair",
+                                "Two Side": false,
+                                "Diffuse Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Ambient Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Specular Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Opacity": 1.0,
+                                "Self Illumination": 0.0,
+                                "Textures": {
+                                    "Metallic": {
+                                        "Texture Path": "./textures/nigel/Back_Mane_Upper/Back_Mane_Upper/__Transparency/__Transparency_metallic.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Base Color": {
+                                        "Texture Path": "__Transparency_Diffuse.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Roughness": {
+                                        "Texture Path": "./textures/nigel/Back_Mane_Upper/Back_Mane_Upper/__Transparency/__Transparency_roughness.tga",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Normal": {
+                                        "Texture Path": "__Transparency_Normal.png",
+                                        "Strength": 200.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "AO": {
+                                        "Texture Path": "./textures/nigel/Back_Mane_Upper/Back_Mane_Upper/__Transparency/__Transparency_ao.tga",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    }
+                                },
+                                "Resource Textures": {}
+                            }
+                        }
+                    },
+                    "Back_Mane_Lower": {
+                        "SubD Level": 0,
+                        "Materials": {
+                            "_1_Transparency": {
+                                "Material Type": "Pbr",
+                                "MultiUV Index": 0,
+                                "Node Type": "Hair",
+                                "Two Side": false,
+                                "Diffuse Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Ambient Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Specular Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Opacity": 1.0,
+                                "Self Illumination": 0.0,
+                                "Textures": {
+                                    "Metallic": {
+                                        "Texture Path": "./textures/nigel/Back_Mane_Lower/Back_Mane_Lower/_1_Transparency/_1_Transparency_metallic.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Base Color": {
+                                        "Texture Path": "_1_Transparency_Diffuse.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Roughness": {
+                                        "Texture Path": "./textures/nigel/Back_Mane_Lower/Back_Mane_Lower/_1_Transparency/_1_Transparency_roughness.tga",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Normal": {
+                                        "Texture Path": "_1_Transparency_Normal.png",
+                                        "Strength": 200.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "AO": {
+                                        "Texture Path": "./textures/nigel/Back_Mane_Lower/Back_Mane_Lower/_1_Transparency/_1_Transparency_ao.tga",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    }
+                                },
+                                "Resource Textures": {}
+                            }
+                        }
+                    },
+                    "Top_Mane": {
+                        "SubD Level": 0,
+                        "Materials": {
+                            "Hair_Acc_Transparency": {
+                                "Material Type": "Pbr",
+                                "MultiUV Index": 0,
+                                "Node Type": "Hair",
+                                "Two Side": true,
+                                "Diffuse Color": [
+                                    149.94000244140626,
+                                    149.94000244140626,
+                                    149.94000244140626
+                                ],
+                                "Ambient Color": [
+                                    149.94000244140626,
+                                    149.94000244140626,
+                                    149.94000244140626
+                                ],
+                                "Specular Color": [
+                                    229.5,
+                                    229.5,
+                                    229.5
+                                ],
+                                "Opacity": 1.0,
+                                "Self Illumination": 0.0,
+                                "Textures": {
+                                    "Metallic": {
+                                        "Texture Path": "./textures/nigel/Top_Mane/Top_Mane/Hair_Acc_Transparency/Hair_Acc_Transparency_metallic.tga",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Base Color": {
+                                        "Texture Path": "Hair_Acc_Transparency_Diffuse.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Roughness": {
+                                        "Texture Path": "./textures/nigel/Top_Mane/Top_Mane/Hair_Acc_Transparency/Hair_Acc_Transparency_roughness.tga",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Opacity": {
+                                        "Texture Path": "Hair_Acc_Transparency_Opacity.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Normal": {
+                                        "Texture Path": "Hair_Acc_Transparency_Normal.png",
+                                        "Strength": 200.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            2.0,
+                                            3.200000047683716
+                                        ]
+                                    },
+                                    "AO": {
+                                        "Texture Path": "./textures/nigel/Top_Mane/Top_Mane/Hair_Acc_Transparency/Hair_Acc_Transparency_ao.tga",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    }
+                                },
+                                "Resource Textures": {}
+                            }
+                        }
+                    },
+                    "hair_B": {
+                        "SubD Level": 0,
+                        "Materials": {
+                            "hair_B": {
+                                "Material Type": "Pbr",
+                                "MultiUV Index": 0,
+                                "Two Side": true,
+                                "Diffuse Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Ambient Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Specular Color": [
+                                    255.0,
+                                    255.0,
+                                    255.0
+                                ],
+                                "Opacity": 1.0,
+                                "Self Illumination": 0.0,
+                                "Textures": {
+                                    "Metallic": {
+                                        "Texture Path": "./textures/nigel/hair_B_1/hair_B/hair_B/hair_B_metallic.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Base Color": {
+                                        "Texture Path": "hair_B_Diffuse.png",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.600000023841858
+                                        ]
+                                    },
+                                    "Roughness": {
+                                        "Texture Path": "./textures/nigel/hair_B_1/hair_B/hair_B/hair_B_roughness.tga",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "Normal": {
+                                        "Texture Path": "hair_B_Normal.png",
+                                        "Strength": 200.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    },
+                                    "AO": {
+                                        "Texture Path": "./textures/nigel/hair_B_1/hair_B/hair_B/hair_B_ao.tga",
+                                        "Strength": 100.0,
+                                        "Offset": [
+                                            0.0,
+                                            0.0
+                                        ],
+                                        "Tiling": [
+                                            1.0,
+                                            1.0
+                                        ]
+                                    }
+                                },
+                                "Resource Textures": {}
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

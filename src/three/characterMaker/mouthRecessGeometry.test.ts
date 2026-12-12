@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as THREE from 'three';
+import type { CharacterMouthTeethMode, CharacterMouthTongueStyle } from '../../types/maker';
+import {
+  buildCharacterRigAndMesh,
+  createCharacterPresetDoc,
+  createDefaultMouthRecessConfig,
+  createDefaultMouthTeethConfig,
+  createDefaultMouthTongueConfig,
+} from '../characterMakerBuilder';
+import { MOUTH_CAVITY_SEAM_ZONE } from './mouthRecessGeometry';
+
+function assertClosedIndexedGeometry(geo: THREE.BufferGeometry, label: string, checkSkin = false): void {
+  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+  const norm = geo.getAttribute('normal') as THREE.BufferAttribute;
+  const skinW = geo.getAttribute('skinWeight') as THREE.BufferAttribute | undefined;
+  const idx = geo.getIndex();
+  assert.ok(idx, `${label}: geometry must be indexed`);
+  assert.ok(pos && norm, `${label}: geometry must have positions & normals`);
+
+  for (let i = 0; i < pos.count; i++) {
+    assert.ok(Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)), `${label}: NaN position at ${i}`);
+    assert.ok(Number.isFinite(norm.getX(i)) && Number.isFinite(norm.getY(i)) && Number.isFinite(norm.getZ(i)), `${label}: NaN normal at ${i}`);
+    const nl = Math.hypot(norm.getX(i), norm.getY(i), norm.getZ(i));
+    assert.ok(nl > 0.85 && nl < 1.15, `${label}: non-unit normal (${nl}) at ${i}`);
+    if (checkSkin && skinW) {
+      const wSum = skinW.getX(i) + skinW.getY(i) + skinW.getZ(i) + skinW.getW(i);
+      assert.ok(Math.abs(wSum - 1) < 0.02, `${label}: skin weight sum ${wSum} at ${i}`);
+    }
+  }
+
+  const directed = new Set<string>();
+  const triCount = Math.floor(idx.count / 3);
+  for (let t = 0; t < triCount; t++) {
+    const a = idx.getX(t * 3);
+    const b = idx.getX(t * 3 + 1);
+    const c = idx.getX(t * 3 + 2);
+    assert.ok(a !== b && b !== c && a !== c, `${label}: degenerate tri at ${t}`);
+    directed.add(`${a}_${b}`);
+    directed.add(`${b}_${c}`);
+    directed.add(`${c}_${a}`);
+  }
+
+  let openHalfEdges = 0;
+  directed.forEach((k) => {
+    const sep = k.indexOf('_');
+    const a = k.slice(0, sep);
+    const b = k.slice(sep + 1);
+    if (!directed.has(`${b}_${a}`)) {
+      openHalfEdges++;
+    }
+  });
+  assert.equal(openHalfEdges, 0, `${label}: expected 0 open boundary edges (100% watertight), got ${openHalfEdges}`);
+}
+
+test('3D smiling semi-circle mouth recess carves watertight cavity on human & animal characters at res 32 and 56', () => {
+  const cases = [
+    { preset: 'adventurer' as const, res: 32 },
+    { preset: 'adventurer' as const, res: 56 },
+    { preset: 'storyHorse' as const, res: 36 },
+    { preset: 'storyRabbit' as const, res: 36 },
+    { preset: 'storyFox' as const, res: 36 },
+  ];
+
+  for (const c of cases) {
+    const doc = createCharacterPresetDoc(c.preset);
+    doc.mouthRecess = {
+      ...createDefaultMouthRecessConfig(),
+      enabled: true,
+      width: 0.048,
+      height: 0.036,
+      depth: 0.044,
+      smileCurve: 0.007,
+    };
+
+    const built = buildCharacterRigAndMesh(doc, c.res, true);
+    const label = `${c.preset}@${c.res}`;
+    assertClosedIndexedGeometry(built.skinnedMesh.geometry, label, true);
+
+    assert.ok(built.partWeights && built.partWeights.length === built.vertexCount * 15, `${label}: partWeights size mismatch`);
+    assert.ok(built.seamZones && built.seamZones.length === built.vertexCount, `${label}: seamZones size mismatch`);
+    assert.ok(built.seamGaps && built.seamGaps.length === built.vertexCount, `${label}: seamGaps size mismatch`);
+
+    const pos = built.skinnedMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    let cavityCount = 0;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (let i = 0; i < built.vertexCount; i++) {
+      if (built.seamZones![i] === MOUTH_CAVITY_SEAM_ZONE) {
+        cavityCount++;
+        const z = pos.getZ(i);
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+    assert.ok(cavityCount >= 200, `${label}: expected >=200 sculpted cavity vertices, got ${cavityCount}`);
+    const hollowDepth = maxZ - minZ;
+    assert.ok(hollowDepth >= 0.015, `${label}: expected genuine hollowed depth >= 1.5cm, got ${(hollowDepth * 100).toFixed(2)}cm`);
+
+    // Legacy 2D CharMouth should NOT be attached when 3D recess is active
+    let foundCharMouth = false;
+    built.root.traverse((obj) => {
+      if (obj.name === 'CharMouth') foundCharMouth = true;
+    });
+    assert.equal(foundCharMouth, false, `${label}: CharMouth 2D sticker should be suppressed`);
+  }
+});
+
+test('3D Tongue and Teeth build watertight geometries across all shape styles and respond to size & placement controls', () => {
+  const tongueStyles: CharacterMouthTongueStyle[] = ['rounded', 'pointed', 'wideFlat', 'cleft', 'longBlep'];
+  const teethStyles: CharacterMouthTeethMode[] = ['roundedTeeth', 'smoothArch', 'pointedTeeth', 'buck', 'fangs', 'tusks'];
+
+  for (let i = 0; i < Math.max(tongueStyles.length, teethStyles.length); i++) {
+    const tStyle = tongueStyles[i % tongueStyles.length];
+    const kStyle = teethStyles[i % teethStyles.length];
+    const doc = createCharacterPresetDoc(i % 2 === 0 ? 'adventurer' : 'storyFox');
+    doc.mouthRecess = {
+      ...createDefaultMouthRecessConfig(),
+      enabled: true,
+      tongue: {
+        ...createDefaultMouthTongueConfig(),
+        enabled: true,
+        style: tStyle,
+        width: 0.9,
+        length: 1.05,
+        thickness: 1.1,
+      },
+      teeth: {
+        ...createDefaultMouthTeethConfig(),
+        enabled: true,
+        style: kStyle,
+        archMode: 'both',
+        toothCount: 6,
+      },
+    };
+
+    const built = buildCharacterRigAndMesh(doc, 32, false);
+    const contents = built.bonesByName.Head.getObjectByName('Mouth3DCavityContents');
+    assert.ok(contents, `${tStyle}/${kStyle}: expected Mouth3DCavityContents under Head bone`);
+
+    const tongueMesh = contents.getObjectByName('Mouth3DTongue') as THREE.Mesh | undefined;
+    assert.ok(tongueMesh, `${tStyle}: expected Mouth3DTongue mesh`);
+    assertClosedIndexedGeometry(tongueMesh.geometry, `tongue-${tStyle}`);
+
+    const upperTeeth = contents.getObjectByName('Mouth3DUpperTeeth') as THREE.Mesh | undefined;
+    const lowerTeeth = contents.getObjectByName('Mouth3DLowerTeeth') as THREE.Mesh | undefined;
+    assert.ok(upperTeeth, `${kStyle}: expected Mouth3DUpperTeeth mesh`);
+    assert.ok(lowerTeeth, `${kStyle}: expected Mouth3DLowerTeeth mesh`);
+    assertClosedIndexedGeometry(upperTeeth.geometry, `upperTeeth-${kStyle}`);
+    assertClosedIndexedGeometry(lowerTeeth.geometry, `lowerTeeth-${kStyle}`);
+  }
+
+  // Verify size, placement, and jawGap changes measurably transform Tongue & Teeth
+  const baseDoc = createCharacterPresetDoc('adventurer');
+  baseDoc.mouthRecess = {
+    ...createDefaultMouthRecessConfig(),
+    enabled: true,
+    tongue: { ...createDefaultMouthTongueConfig(), enabled: true, width: 0.6, offsetZ: 0, offsetX: 0 },
+    teeth: { ...createDefaultMouthTeethConfig(), enabled: true, archMode: 'both', heightScale: 0.7, jawGap: 0, offsetZ: 0 },
+  };
+  const movedDoc = createCharacterPresetDoc('adventurer');
+  movedDoc.mouthRecess = {
+    ...createDefaultMouthRecessConfig(),
+    enabled: true,
+    tongue: { ...createDefaultMouthTongueConfig(), enabled: true, width: 1.25, offsetZ: 0.025, offsetX: 0.014 },
+    teeth: { ...createDefaultMouthTeethConfig(), enabled: true, archMode: 'both', heightScale: 1.5, jawGap: 0.016, offsetZ: 0.012 },
+  };
+
+  const baseBuilt = buildCharacterRigAndMesh(baseDoc, 32, false);
+  const movedBuilt = buildCharacterRigAndMesh(movedDoc, 32, false);
+
+  const baseTongue = baseBuilt.bonesByName.Head.getObjectByName('Mouth3DTongue') as THREE.Mesh;
+  const movedTongue = movedBuilt.bonesByName.Head.getObjectByName('Mouth3DTongue') as THREE.Mesh;
+  const baseTongueBox = baseTongue.geometry.boundingBox!;
+  const movedTongueBox = movedTongue.geometry.boundingBox!;
+  assert.ok(
+    movedTongueBox.max.x - movedTongueBox.min.x > (baseTongueBox.max.x - baseTongueBox.min.x) * 1.6,
+    'Tongue width slider must widen 3D tongue mesh'
+  );
+  assert.ok(movedTongue.position.x > baseTongue.position.x + 0.01, 'Tongue offsetX must move tongue');
+  assert.ok(movedTongue.position.z > baseTongue.position.z + 0.02, 'Tongue offsetZ must push tongue outward');
+
+  const baseTeethGroup = baseBuilt.bonesByName.Head.getObjectByName('Mouth3DTeeth')!;
+  const movedTeethGroup = movedBuilt.bonesByName.Head.getObjectByName('Mouth3DTeeth')!;
+  assert.ok(movedTeethGroup.position.z > baseTeethGroup.position.z + 0.01, 'Teeth offsetZ must shift teeth depth');
+
+  const baseUpper = baseTeethGroup.getObjectByName('Mouth3DUpperTeeth') as THREE.Mesh;
+  const movedUpper = movedTeethGroup.getObjectByName('Mouth3DUpperTeeth') as THREE.Mesh;
+  assert.ok(movedUpper.position.y > baseUpper.position.y + 0.005, 'Teeth jawGap must separate upper/lower rows');
+  const baseUpperH = baseUpper.geometry.boundingBox!.max.y - baseUpper.geometry.boundingBox!.min.y;
+  const movedUpperH = movedUpper.geometry.boundingBox!.max.y - movedUpper.geometry.boundingBox!.min.y;
+  assert.ok(movedUpperH > baseUpperH * 1.6, 'Teeth heightScale must lengthen 3D teeth crowns');
+});
+

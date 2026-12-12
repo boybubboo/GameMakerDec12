@@ -136,7 +136,7 @@ test('planGibberishUtterance orders pitches by archetype and maps vowels and que
   );
 });
 
-test('3D sculpted mouth generates 6 localized relative morph targets and synchronizes teeth & tongue during speech', () => {
+test('3D sculpted mouth generates 7 localized relative morph targets and synchronizes teeth & tongue during speech', () => {
   const doc = createCharacterPresetDoc('standardHumanoid');
   doc.mouthStyle = 'smile';
   doc.mouthOpenAmount = 0.25;
@@ -164,7 +164,7 @@ test('3D sculpted mouth generates 6 localized relative morph targets and synchro
   assert.equal(
     geo.morphAttributes.position.length,
     MOUTH_MORPH_TARGET_NAMES.length,
-    'Should generate all 6 mouth morph targets',
+    'Should generate all 7 mouth morph targets',
   );
 
   for (const name of MOUTH_MORPH_TARGET_NAMES) {
@@ -296,6 +296,78 @@ test('3D sculpted mouth generates 6 localized relative morph targets and synchro
     Math.abs(targets.lowerTeeth!.position.y - restLowerY) < 0.001,
     'Lower teeth should return to rest Y',
   );
+
+  // Verify O/W viseme: roundOo + independent upperMouthCurve & upperTeethCurve (side-locked inverted smile)
+  for (let i = 0; i < 12; i++) {
+    applySpeechVisemeToMouth(
+      targets,
+      {
+        openAh: 0.45,
+        roundOo: 0.9,
+        wideEe: 0,
+        close: 0,
+        smile: 0,
+        snarl: 0,
+        upperMouthCurve: 0.95,
+        upperTeethCurve: 0.65,
+        energy: 0.85,
+        headBob: 0,
+        headTilt: 0,
+        isSpeaking: true,
+        mood: 'friendly',
+      },
+      0.032,
+    );
+  }
+  const upperDict = upperMesh.morphTargetDictionary!;
+  const lowerDict = lowerMesh.morphTargetDictionary!;
+  assert.ok(upperInfl[upperDict.mouthRoundOo] > 0.5, 'Upper teeth mouthRoundOo should track roundOo phoneme');
+  assert.ok(lowerInfl[lowerDict.mouthRoundOo] > 0.5, 'Lower teeth mouthRoundOo should track roundOo phoneme');
+  assert.ok(
+    infl[dict.mouthUpperCurve] > 0.75,
+    `Body mouthUpperCurve should track upperMouthCurve (${infl[dict.mouthUpperCurve]})`,
+  );
+  assert.ok(
+    upperInfl[upperDict.mouthUpperCurve] > 0.45 && upperInfl[upperDict.mouthUpperCurve] < 0.8,
+    `Upper teeth mouthUpperCurve should independently track upperTeethCurve (${upperInfl[upperDict.mouthUpperCurve]})`,
+  );
+  assert.equal(
+    lowerInfl[lowerDict.mouthUpperCurve],
+    0,
+    'Lower teeth mouthUpperCurve should stay 0',
+  );
+
+  // Verify geometry side-locking on mouthUpperCurve: center arches UP (+Y), sides lock at 0
+  const metrics = geo.userData.mouthMetrics as { halfWidth: number };
+  const bodyCurveAttr = geo.morphAttributes.position[dict.mouthUpperCurve] as THREE.BufferAttribute;
+  let maxCenterLift = 0;
+  let maxSideDelta = 0;
+  for (let i = 0; i < posAttr.count; i++) {
+    const absX = Math.abs(posAttr.getX(i));
+    const dy = bodyCurveAttr.getY(i);
+    if (absX < metrics.halfWidth * 0.2 && dy > maxCenterLift) maxCenterLift = dy;
+    if (absX >= metrics.halfWidth * 0.93) maxSideDelta = Math.max(maxSideDelta, Math.abs(dy));
+  }
+  assert.ok(maxCenterLift > 0.005, `Upper lip center must arch up in mouthUpperCurve (got ${maxCenterLift})`);
+  assert.equal(maxSideDelta, 0, 'Mouth corners/sides must lock at 0 in mouthUpperCurve');
+
+  const teethPosAttr = upperMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+  assert.ok(Array.isArray(upperMesh.geometry.morphAttributes.position));
+  const teethCurveAttr = upperMesh.geometry.morphAttributes.position[upperDict.mouthUpperCurve] as THREE.BufferAttribute;
+  let teethCenterLift = 0;
+  let teethEdgeDelta = 0;
+  let maxTeethX = 0;
+  for (let i = 0; i < teethPosAttr.count; i++) {
+    maxTeethX = Math.max(maxTeethX, Math.abs(teethPosAttr.getX(i)));
+  }
+  for (let i = 0; i < teethPosAttr.count; i++) {
+    const absX = Math.abs(teethPosAttr.getX(i));
+    const dy = teethCurveAttr.getY(i);
+    if (absX < maxTeethX * 0.25 && dy > teethCenterLift) teethCenterLift = dy;
+    if (absX >= maxTeethX * 0.985) teethEdgeDelta = Math.max(teethEdgeDelta, Math.abs(dy));
+  }
+  assert.ok(teethCenterLift > 0.005, `Upper teeth center must arch up in mouthUpperCurve (got ${teethCenterLift})`);
+  assert.equal(teethEdgeDelta, 0, 'Outermost upper teeth sides must lock at 0 in mouthUpperCurve');
 });
 
 test('ProceduralRigController integrates with SpeechVisemeBus for live lip-sync and head bob', () => {

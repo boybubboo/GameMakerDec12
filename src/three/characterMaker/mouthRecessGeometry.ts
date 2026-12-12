@@ -15,6 +15,7 @@ export const MOUTH_MORPH_TARGET_NAMES = [
   'mouthWideEe',
   'mouthSmile',
   'mouthSnarl',
+  'mouthUpperCurve',
 ] as const;
 
 export type MouthMorphTargetName = (typeof MOUTH_MORPH_TARGET_NAMES)[number];
@@ -1314,7 +1315,7 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
   geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(buf.skinWeights, 4));
   geo.setIndex(keptTris);
 
-  // 9b. Generate 6 smooth, localized relative GPU morph targets for real-time speech lip-sync
+  // 9b. Generate 7 smooth, localized relative GPU morph targets for real-time speech lip-sync
   const finalVertCount = buf.positions.length / 3;
   const dClose = new Float32Array(finalVertCount * 3);
   const dOpenAh = new Float32Array(finalVertCount * 3);
@@ -1322,6 +1323,7 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
   const dWideEe = new Float32Array(finalVertCount * 3);
   const dSmile = new Float32Array(finalVertCount * 3);
   const dSnarl = new Float32Array(finalVertCount * 3);
+  const dUpperCurve = new Float32Array(finalVertCount * 3);
 
   const openTravel = THREE.MathUtils.clamp(Math.max(dropH * 1.15, 0.024), 0.018, 0.056);
   const closeTravel = dropH * 0.96;
@@ -1464,6 +1466,15 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
     const snarlDn = snarlFlareW * 0.0065;
     const snarlDu = signU * cornerMask * lipSpanU * 0.08;
     writeDelta(dSnarl, idx3, snarlDu, snarlDv, snarlDn);
+
+    // 7. mouthUpperCurve: side-locked inverted-smile arch for O / W visemes (negative curves down)
+    // Locks the mouth corners (|u| >= 0.92 * lipSpanU) and arches the upper lip center upward.
+    const sideArchNorm = Math.min(1, absU / (lipSpanU * 0.92));
+    const sideLockedDome = Math.pow(Math.max(0, 1 - sideArchNorm * sideArchNorm), 0.85);
+    const upperCurveLift = loop.effSmile + Math.max(lipSpanV * 0.72, openTravel * 0.56);
+    const upperCurveDv = upperSide * upperVertFade * frontMask * sideLockedDome * upperCurveLift;
+    const upperCurveDn = upperSide * upperVertFade * ooFrontSurface * sideLockedDome * (ooPuckerAmt * 0.35);
+    writeDelta(dUpperCurve, idx3, 0, upperCurveDv, upperCurveDn);
   }
 
   const morphBuffers: Array<[MouthMorphTargetName, Float32Array]> = [
@@ -1473,6 +1484,7 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
     ['mouthWideEe', dWideEe],
     ['mouthSmile', dSmile],
     ['mouthSnarl', dSnarl],
+    ['mouthUpperCurve', dUpperCurve],
   ];
   geo.morphAttributes.position = morphBuffers.map(([name, arr]) => {
     const attr = new THREE.Float32BufferAttribute(arr, 3);

@@ -774,7 +774,7 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
   );
   const [savedPresetId, setSavedPresetId] = useState<string | null>(null);
   const [playhead, setPlayhead] = useState<number>(0);
-  const [isPlaying, setIsPlaying] = useState<boolean>(true);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [timelineSpeed, setTimelineSpeed] = useState<number>(1);
   const [workingBones, setWorkingBones] = useState<Record<string, BonePoseAngles>>({});
   const [workingHipsY, setWorkingHipsY] = useState<number>(0);
@@ -802,7 +802,7 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
     activeIndex: 0,
     stepElapsed: 0,
   });
-  const [chainPlaying, setChainPlaying] = useState<boolean>(true);
+  const [chainPlaying, setChainPlaying] = useState<boolean>(false);
   const [chainSpeed, setChainSpeed] = useState<number>(1);
   const [addChainSlot, setAddChainSlot] = useState<CustomClipSlot>('walk');
   const [addChainPresetId, setAddChainPresetId] = useState<string>('');
@@ -910,7 +910,7 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
       setWorkingBones(startSample.bones);
       setWorkingHipsY(startSample.hipsOffsetY);
       setWorkingHandPoses(startSample.handPoses ? { ...startSample.handPoses } : {});
-      setIsPlaying(initialSlot === 'idle' && cloned.keyframes.length >= 2);
+      setIsPlaying(false);
       const rec =
         cloned.propPlacement?.heldObjectId ||
         cloned.category === 'custom' ||
@@ -941,7 +941,7 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
       setWorkingBones(startSample.bones);
       setWorkingHipsY(startSample.hipsOffsetY);
       setWorkingHandPoses(startSample.handPoses ? { ...startSample.handPoses } : {});
-      setIsPlaying(initialSlot === 'idle' && template.keyframes.length >= 2);
+      setIsPlaying(false);
       const rec = getRecommendedPropsForSlot(initialSlot);
       setContextProps((p) => ({
         ...p,
@@ -2989,7 +2989,7 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                 setIsPlaying(false);
                 setCompareOriginal(false);
                 setStudioMode('chain');
-                setChainPlaying(true);
+                setChainPlaying(false);
                 if (chainSteps.some((s) => s.slot === 'drink')) {
                   setContextProps((p) => ({
                     ...p,

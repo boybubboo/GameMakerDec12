@@ -17,6 +17,8 @@ export interface SpeechVisemeFrame {
   close: number;
   smile: number;
   snarl: number;
+  upperMouthCurve?: number;
+  upperTeethCurve?: number;
   teeth?: number;
   pursed?: number;
   upperTeeth?: number;
@@ -52,6 +54,8 @@ export function createNeutralSpeechVisemeFrame(): SpeechVisemeFrame {
     close: 0,
     smile: 0,
     snarl: 0,
+    upperMouthCurve: 0,
+    upperTeethCurve: 0,
     energy: 0,
     headBob: 0,
     headTilt: 0,
@@ -1037,6 +1041,8 @@ class SpeechVisemeBusImpl {
       out.close = 0;
       out.smile = 0;
       out.snarl = 0;
+      out.upperMouthCurve = 0;
+      out.upperTeethCurve = 0;
       out.energy = 0;
       out.headBob = 0;
       out.headTilt = 0;
@@ -1064,6 +1070,8 @@ class SpeechVisemeBusImpl {
       out.roundOo = Math.min(1, energy * Math.max(0, -vowelWave) * 0.65 * expr);
       out.wideEe = Math.min(1, energy * Math.max(0, Math.cos(t * 7.4)) * 0.42 * expr);
       out.close = energy < 0.08 ? 0.55 : 0;
+      out.upperMouthCurve = 0;
+      out.upperTeethCurve = 0;
       applyMoodCorners(track.mood, expr, out);
       out.energy = energy;
       out.headBob = energy * Math.sin(t * 6.5) * 0.7 * expr;
@@ -1088,6 +1096,8 @@ class SpeechVisemeBusImpl {
       out.close = 0;
       out.smile = 0;
       out.snarl = 0;
+      out.upperMouthCurve = 0;
+      out.upperTeethCurve = 0;
       out.energy = 0;
       out.headBob = 0;
       out.headTilt = 0;
@@ -1115,6 +1125,8 @@ class SpeechVisemeBusImpl {
       out.roundOo = 0;
       out.wideEe = 0;
       out.close = 0.68;
+      out.upperMouthCurve = 0;
+      out.upperTeethCurve = 0;
       out.energy = 0.08;
       out.headBob = 0;
       out.headTilt = Math.sin(elapsed * 2.6) * 0.18 * expr;
@@ -1131,12 +1143,16 @@ class SpeechVisemeBusImpl {
     out.openAh = 0;
     out.roundOo = 0;
     out.wideEe = 0;
+    out.upperMouthCurve = 0;
+    out.upperTeethCurve = 0;
 
     if (active.vowel === 'ah') {
       out.openAh = openStrength;
     } else if (active.vowel === 'oo') {
       out.roundOo = openStrength;
       out.openAh = openStrength * 0.36;
+      out.upperMouthCurve = openStrength * 0.42;
+      out.upperTeethCurve = openStrength * 0.42;
     } else if (active.vowel === 'ee') {
       out.wideEe = openStrength;
       out.openAh = openStrength * 0.28;

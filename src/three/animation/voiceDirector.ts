@@ -9,6 +9,10 @@ export interface MouthShape {
   close: number;
   smile: number;
   snarl: number;
+  /** Side-locked upper lip arch: -1 curves center down, +1 arches center up into an O/W shape while locking sides */
+  upperMouthCurve?: number;
+  /** Side-locked upper teeth arch: -1 curves down, +1 arches center upper teeth up while locking outer sides */
+  upperTeethCurve?: number;
   /** Teeth reveal only; moves teeth without bending the lips */
   teeth: number;
   /** Tiny circle lips, like whistling or saying "wow" (0..1) */
@@ -59,9 +63,11 @@ export const MOUTH_SHAPE_KEYS: MouthSliderDef[] = [
   { key: 'pursed', label: 'Pursed lips', hint: 'Top and bottom lips small and curled in to a tiny circle, like whistling or wow', group: 'Lips and jaw', min: 0, max: 1 },
   { key: 'wideEe', label: 'Wide lips', hint: 'Stretch sideways, like ee', group: 'Lips and jaw', min: 0, max: 1.4 },
   { key: 'smile', label: 'Smile corners', hint: 'Pull the corners up', group: 'Lips and jaw', min: 0, max: 1.4 },
-  { key: 'snarl', label: 'Upper lip curve', hint: 'Left: curls in and down, for a big O. Right: lifts and flares, like f and v', group: 'Lips and jaw', min: -1, max: 1, lo: 'Curl down', hi: 'Lift up' },
+  { key: 'upperMouthCurve', label: 'Upper mouth curve', hint: 'Locks the mouth sides and curves the top lip up into an inverted-smile arch for O and W shapes (left curves down)', group: 'Lips and jaw', min: -1, max: 1.25, lo: 'Smile down', hi: 'Arch up (O)' },
+  { key: 'snarl', label: 'Snarl / lip flare', hint: 'Left: pulls corners down. Right: lifts and flares canines, like f and v', group: 'Lips and jaw', min: -1, max: 1, lo: 'Curl down', hi: 'Flare up' },
   { key: 'teeth', label: 'Part the teeth', hint: 'Opens the teeth only. The lips stay put', group: 'Teeth', min: 0, max: 1.4 },
   { key: 'upperTeeth', label: 'Upper teeth', hint: 'Slide the top teeth up to hide them, or down to show them', group: 'Teeth', min: -1, max: 1, lo: 'Hidden', hi: 'Dropped' },
+  { key: 'upperTeethCurve', label: 'Upper teeth curve', hint: 'Locks the outer teeth at the sides and curves the top center teeth up to follow the upper lip in O and W shapes', group: 'Teeth', min: -1, max: 1.25, lo: 'Curve down', hi: 'Arch up (O)' },
   { key: 'lowerTeeth', label: 'Lower teeth', hint: 'Slide the bottom teeth down to hide them, or up to show them', group: 'Teeth', min: -1, max: 1, lo: 'Hidden', hi: 'Raised' },
   { key: 'upperTeethDepth', label: 'Upper teeth depth', hint: 'Push the top teeth back inside the mouth or forward past the lip', group: 'Teeth', min: -1, max: 1, lo: 'Back', hi: 'Forward' },
   { key: 'lowerTeethDepth', label: 'Lower teeth depth', hint: 'Push the bottom teeth back inside the mouth or forward past the lip', group: 'Teeth', min: -1, max: 1, lo: 'Back', hi: 'Forward' },
@@ -80,6 +86,8 @@ export const NEUTRAL_MOUTH: MouthShape = {
   close: 0,
   smile: 0,
   snarl: 0,
+  upperMouthCurve: 0,
+  upperTeethCurve: 0,
   teeth: 0,
   pursed: 0,
   upperTeeth: 0,
@@ -108,11 +116,11 @@ export const PHONEME_LIBRARY: Phoneme[] = [
   { id: 'ai', label: 'A I', sounds: 'cat, bike, ah', shape: { ...NEUTRAL_MOUTH, openAh: 0.95, roundOo: 0, wideEe: 0.15, close: 0, smile: 0, snarl: 0, teeth: 0 } },
   { id: 'e', label: 'E', sounds: 'bed, yes, eh', shape: { ...NEUTRAL_MOUTH, openAh: 0.5, roundOo: 0, wideEe: 0.55, close: 0, smile: 0.1, snarl: 0, teeth: 0 } },
   { id: 'ee', label: 'EE', sounds: 'feet, me, see', shape: { ...NEUTRAL_MOUTH, openAh: 0.2, roundOo: 0, wideEe: 0.95, close: 0, smile: 0.35, snarl: 0, teeth: 0 } },
-  { id: 'o', label: 'O', sounds: 'go, hot, saw', shape: { ...NEUTRAL_MOUTH, openAh: 0.6, roundOo: 0.8, wideEe: 0, close: 0, smile: 0, snarl: 0, teeth: 0 } },
-  { id: 'oh', label: 'Open O', sounds: 'oh, open, wow', shape: { ...NEUTRAL_MOUTH, openAh: 1.2, roundOo: 1.2, snarl: -1, upperTeeth: -1 } },
-  { id: 'pur', label: 'Pursed', sounds: 'whistle, when, who', shape: { ...NEUTRAL_MOUTH, pursed: 1, roundOo: 0.7 } },
-  { id: 'u', label: 'U / OO', sounds: 'you, boot, moon', shape: { ...NEUTRAL_MOUTH, openAh: 0.2, roundOo: 1, wideEe: 0, close: 0, smile: 0, snarl: 0, teeth: 0 } },
-  { id: 'wq', label: 'W Q', sounds: 'we, queen, wow', shape: { ...NEUTRAL_MOUTH, openAh: 0.15, roundOo: 0.9, wideEe: 0, close: 0.1, smile: 0, snarl: 0, teeth: 0 } },
+  { id: 'o', label: 'O', sounds: 'go, hot, saw', shape: { ...NEUTRAL_MOUTH, openAh: 0.6, roundOo: 0.8, wideEe: 0, close: 0, smile: 0, snarl: 0, upperMouthCurve: 0.72, upperTeethCurve: 0.72, teeth: 0 } },
+  { id: 'oh', label: 'Open O', sounds: 'oh, open, wow', shape: { ...NEUTRAL_MOUTH, openAh: 1.2, roundOo: 1.2, upperMouthCurve: 0.95, upperTeethCurve: 0.95, upperTeeth: -0.35 } },
+  { id: 'pur', label: 'Pursed', sounds: 'whistle, when, who', shape: { ...NEUTRAL_MOUTH, pursed: 1, roundOo: 0.7, upperMouthCurve: 0.55, upperTeethCurve: 0.55 } },
+  { id: 'u', label: 'U / OO', sounds: 'you, boot, moon', shape: { ...NEUTRAL_MOUTH, openAh: 0.2, roundOo: 1, wideEe: 0, close: 0, smile: 0, snarl: 0, upperMouthCurve: 0.62, upperTeethCurve: 0.62, teeth: 0 } },
+  { id: 'wq', label: 'W Q', sounds: 'we, queen, wow', shape: { ...NEUTRAL_MOUTH, openAh: 0.15, roundOo: 0.9, wideEe: 0, close: 0.1, smile: 0, snarl: 0, upperMouthCurve: 0.65, upperTeethCurve: 0.65, teeth: 0 } },
   { id: 'fv', label: 'F V', sounds: 'fish, very', shape: { ...NEUTRAL_MOUTH, openAh: 0.12, roundOo: 0, wideEe: 0.1, close: 0.3, smile: 0, snarl: 0, teeth: 0.7 } },
   { id: 'lth', label: 'L TH', sounds: 'lull, think, the', shape: { ...NEUTRAL_MOUTH, openAh: 0.4, roundOo: 0, wideEe: 0.25, close: 0, smile: 0, snarl: 0, teeth: 0.2 } },
   { id: 'sh', label: 'SH CH J', sounds: 'ship, chop, jam', shape: { ...NEUTRAL_MOUTH, openAh: 0.28, roundOo: 0.55, wideEe: 0, close: 0, smile: 0, snarl: 0, teeth: 0.15 } },
@@ -268,6 +276,7 @@ export function seedDirectMorphsFromAutoShape(
   const wideEe = THREE.MathUtils.clamp(shape.wideEe ?? 0, 0, 1.4) * openFade * (1 - pursed);
   const smile = THREE.MathUtils.clamp(shape.smile ?? 0, 0, 1.4) * (1 - pursed * 0.8);
   const snarl = THREE.MathUtils.clamp(shape.snarl ?? 0, -1, 1) * openFade;
+  const upperMouthCurve = THREE.MathUtils.clamp(shape.upperMouthCurve ?? 0, -1, 1.35) * openFade;
   const teeth = THREE.MathUtils.clamp(shape.teeth ?? 0, 0, 1.4) * openFade;
 
   const rawOpenVal = openAh * 0.92 + roundOo * 0.32 + wideEe * 0.22 + teeth * 0.25 - close * 0.65;
@@ -278,8 +287,8 @@ export function seedDirectMorphsFromAutoShape(
   put('pucker', Math.max(pursed, roundOo * 0.6));
   put('wide', wideEe);
   put('smile', smile);
-  put('snarlUp', Math.max(0, snarl) + teeth * 0.35);
-  put('snarlDown', Math.max(0, -snarl));
+  put('snarlUp', Math.max(0, snarl) + Math.max(0, upperMouthCurve) * 0.75 + teeth * 0.35);
+  put('snarlDown', Math.max(0, -snarl) + Math.max(0, -upperMouthCurve) * 0.55);
   put('lowerDrop', teeth * 0.45 + openAh * 0.18);
   put('dental', teeth * 0.85);
 

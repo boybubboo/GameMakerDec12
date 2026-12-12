@@ -89,16 +89,19 @@ const MouthIcon: React.FC<{ shape: MouthShape }> = ({ shape }) => {
   const w = Math.max(3, 10 + shape.wideEe * 12 - shape.roundOo * 5 + shape.smile * 2 - pur * 5);
   const h = Math.max(0.6, 1.5 + shape.openAh * 12 + shape.roundOo * 3 - shape.close * 1.2 + pur * 2);
   const curve = shape.smile * 5;
+  const upperCurve = shape.upperMouthCurve ?? 0;
+  const topArchY = -h * 0.7 + 1 - upperCurve * 4.5;
+  const teethCurve = shape.upperTeethCurve ?? 0;
   return (
     <svg viewBox="-16 -12 32 24" className="h-9 w-12" aria-hidden="true">
       <path
-        d={`M ${-w} ${-curve} Q 0 ${h * 1.1 + curve} ${w} ${-curve} Q 0 ${-h * 0.7 + 1} ${-w} ${-curve} Z`}
+        d={`M ${-w} ${-curve} Q 0 ${h * 1.1 + curve} ${w} ${-curve} Q 0 ${topArchY} ${-w} ${-curve} Z`}
         fill="#2b0f12"
         stroke="#f3ead3"
         strokeWidth="1.4"
       />
       {shape.teeth > 0.3 && (shape.upperTeeth ?? 0) > -0.5 && (
-        <rect x={-w * 0.55} y={-1.5} width={w * 1.1} height={2.2} fill="#f3ead3" />
+        <rect x={-w * 0.55} y={-1.5 - teethCurve * 1.6} width={w * 1.1} height={2.2} fill="#f3ead3" />
       )}
     </svg>
   );
@@ -501,6 +504,10 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
       return;
     }
     setRecError('');
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setRecError('Microphone recording is not supported in this browser.');
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const rec = new MediaRecorder(stream);
@@ -518,8 +525,15 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
       setPlaying(false);
       rec.start();
       setRecording(true);
-    } catch {
-      setRecError('Microphone unavailable. Allow mic access and try again.');
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : '';
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        setRecError('No microphone detected. Connect a mic and try again.');
+      } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+        setRecError('Microphone is busy in another app. Close it and try again.');
+      } else {
+        setRecError('Microphone blocked. Allow mic access in your browser site settings (address bar icon) and try again.');
+      }
     }
   }, [loadAudio]);
 
@@ -552,15 +566,34 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
       let mouth: MouthShape = NEUTRAL_MOUTH;
       let speaking = false;
       let energy = 0;
-      if (L.playing) {
-        // Look slightly ahead so the mouth arrives on the sound instead of trailing it
-        const r = resolveMouthAt(L.words, t + 0.04, L.library);
-        mouth = r.shape;
-        speaking = r.speaking;
-        if (L.env && speaking) {
-          const i = Math.min(L.env.length - 1, Math.floor(t * 100));
+      const useTimeline =
+        L.playing ||
+        scrubbingRef.current ||
+        (previewSourceRef.current === 'timeline' && (L.words.length > 0 || Boolean(L.env)));
+      if (useTimeline) {
+        const sampleTime = L.playing ? t + 0.04 : t;
+        if (L.words.length > 0) {
+          // Look slightly ahead during playback so the mouth arrives on the sound instead of trailing it;
+          // during scrubbing or paused timeline inspection, sample the exact playhead position.
+          const r = resolveMouthAt(L.words, sampleTime, L.library);
+          mouth = r.shape;
+          speaking = r.speaking;
+          if (L.env && speaking) {
+            const i = Math.min(L.env.length - 1, Math.max(0, Math.floor(t * 100)));
+            energy = Math.min(1, (L.env[i] ?? 0) / ENVELOPE_PEAK);
+          } else if (speaking) energy = 0.6;
+        } else if (L.env) {
+          const i = Math.min(L.env.length - 1, Math.max(0, Math.floor(t * 100)));
           energy = Math.min(1, (L.env[i] ?? 0) / ENVELOPE_PEAK);
-        } else if (speaking) energy = 0.6;
+          speaking = energy > 0.04;
+          mouth = speaking
+            ? {
+                ...NEUTRAL_MOUTH,
+                openAh: Math.min(1.1, energy * 0.9),
+                roundOo: Math.min(0.4, energy * 0.15),
+              }
+            : NEUTRAL_MOUTH;
+        }
       } else if (L.selChipShape) {
         mouth = L.selChipShape;
         speaking = true;
@@ -624,13 +657,16 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
   const seek = (t: number) => {
     const c = Math.max(0, Math.min(duration || t, t));
     if (audioRef.current) audioRef.current.currentTime = c;
+    live.current.time = c;
     setTime(c);
   };
 
   const scrubbingRef = useRef(false);
+  const previewSourceRef = useRef<'timeline' | 'phoneme'>('phoneme');
   const scrubTimer = useRef<number | null>(null);
   // Jump to a time and let a short burst of audio play so the user hears where they are
   const scrubTo = (t: number) => {
+    previewSourceRef.current = 'timeline';
     seek(t);
     const a = audioRef.current;
     if (!a || live.current.playing) return;
@@ -878,6 +914,7 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
 
   const lastAssignRef = useRef<{ wordId: string; chipId: string; prev: string } | null>(null);
   const pickPhoneme = (id: string) => {
+    previewSourceRef.current = 'phoneme';
     setActivePhonemeId(id);
     if (selWord && selChip) {
       lastAssignRef.current = { wordId: selWord.id, chipId: selChip.id, prev: selChip.phoneme };
@@ -886,6 +923,7 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
   };
 
   const insertPhonemeAtPlayhead = (phoneme: string) => {
+    previewSourceRef.current = 'phoneme';
     const undo = lastAssignRef.current;
     lastAssignRef.current = null;
     const chipId = makeId('c');
@@ -931,7 +969,8 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
     setMultiSel([]);
   };
 
-  const setLibShape = (key: keyof MouthShape, v: number) =>
+  const setLibShape = (key: keyof MouthShape, v: number) => {
+    previewSourceRef.current = 'phoneme';
     setLibrary((lib) =>
       lib.map((p) =>
         p.id === activePhonemeId
@@ -939,8 +978,10 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
           : p
       )
     );
+  };
 
   const setDirectMorphKeys = (keysToSet: string[], v: number) => {
+    previewSourceRef.current = 'phoneme';
     const clean = Math.round(Math.max(0, Math.min(1.25, v)) * 100) / 100;
     setLibrary((lib) =>
       lib.map((p) => {
@@ -963,6 +1004,7 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
   };
 
   const setDirectJawAmount = (v: number) => {
+    previewSourceRef.current = 'phoneme';
     const clean = Math.round(Math.max(0, Math.min(1.25, v)) * 100) / 100;
     setLibrary((lib) =>
       lib.map((p) =>
@@ -985,6 +1027,7 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
     key: 'upperTeeth' | 'upperTeethDepth' | 'lowerTeeth' | 'lowerTeethDepth',
     v: number
   ) => {
+    previewSourceRef.current = 'phoneme';
     const clean = Math.round(Math.max(-1, Math.min(1, v)) * 100) / 100;
     setLibrary((lib) =>
       lib.map((p) =>
@@ -1003,6 +1046,7 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
 
   const startSculptFromAuto = () => {
     if (!rigReport) return;
+    previewSourceRef.current = 'phoneme';
     const seeded = seedDirectMorphsFromAutoShape(selShape, rigReport.matchedMouthChannels, mouthIntensity);
     setLibrary((lib) =>
       lib.map((p) =>
@@ -1024,6 +1068,7 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
   };
 
   const zeroDirectSculpt = () => {
+    previewSourceRef.current = 'phoneme';
     setLibrary((lib) =>
       lib.map((p) =>
         p.id === activePhonemeId
@@ -1034,6 +1079,8 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
                 useDirectMorphs: true,
                 morphOverrides: {},
                 jawBoneAmount: 0,
+                upperMouthCurve: 0,
+                upperTeethCurve: 0,
                 upperTeeth: 0,
                 upperTeethDepth: 0,
                 lowerTeeth: 0,
@@ -1046,6 +1093,7 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
   };
 
   const switchVisemeBackToAuto = () => {
+    previewSourceRef.current = 'phoneme';
     setLibrary((lib) =>
       lib.map((p) =>
         p.id === activePhonemeId
@@ -1064,6 +1112,7 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
   };
 
   const resetPhoneme = () => {
+    previewSourceRef.current = 'phoneme';
     const factory = PHONEME_LIBRARY.find((p) => p.id === activePhonemeId);
     setLibrary((lib) =>
       lib.map((p) => (p.id === activePhonemeId ? { ...p, shape: factory ? { ...factory.shape } : { ...NEUTRAL_MOUTH } } : p))
@@ -2336,7 +2385,15 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
               </button>
             </div>
           )}
-          <button type="button" className={btn} disabled={!audioUrl || recording} onClick={() => setPlaying((p) => !p)}>
+          <button
+            type="button"
+            className={btn}
+            disabled={!audioUrl || recording}
+            onClick={() => {
+              previewSourceRef.current = 'timeline';
+              setPlaying((p) => !p);
+            }}
+          >
             {playing ? <Pause className="size-3.5" aria-hidden="true" /> : <Play className="size-3.5" aria-hidden="true" />}
             {playing ? 'Pause' : 'Play'}
           </button>
@@ -2424,10 +2481,12 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
                   type="button"
                   aria-pressed={c.id === selChip?.id}
                   onClick={() => {
+                    previewSourceRef.current = 'phoneme';
                     setSelChipId(c.id);
                     setActivePhonemeId(c.phoneme);
                   }}
                   onDoubleClick={() => {
+                    previewSourceRef.current = 'phoneme';
                     setSelChipId(c.id);
                     setActivePhonemeId(c.phoneme);
                     setToolboxOpen(true);
@@ -2543,6 +2602,7 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
                   setMultiSel((m) =>
                     e.shiftKey ? (m.includes(w.id) ? m.filter((x) => x !== w.id) : [...m, w.id]) : keepGroup ? m : [w.id]
                   );
+                  previewSourceRef.current = 'timeline';
                   seek(w.start);
                   if (!e.shiftKey) dragWords(e, keepGroup ? multiSel : [w.id]);
                 }}
@@ -2570,6 +2630,7 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
                       onPointerDown={(e) => {
                         if (marqueeMode) return;
                         e.stopPropagation();
+                        previewSourceRef.current = 'phoneme';
                         setSelWordId(w.id);
                         setSelChipId(c.id);
                         setMultiSel([w.id]);

@@ -2620,6 +2620,8 @@ export class ProceduralRigController {
       this.speechVisemeFrame.close = m.close;
       this.speechVisemeFrame.smile = Math.max(m.smile, vf.face.smile);
       this.speechVisemeFrame.snarl = m.snarl;
+      this.speechVisemeFrame.upperMouthCurve = m.upperMouthCurve ?? 0;
+      this.speechVisemeFrame.upperTeethCurve = m.upperTeethCurve ?? 0;
       this.speechVisemeFrame.teeth = m.teeth ?? 0;
       this.speechVisemeFrame.pursed = m.pursed ?? 0;
       this.speechVisemeFrame.upperTeeth = m.upperTeeth ?? 0;
@@ -2666,6 +2668,8 @@ export class ProceduralRigController {
       if (this.hadVoiceOverride) {
         resetVoiceFace(this.charRoot);
         this.hadVoiceOverride = false;
+        this.speechVisemeFrame.upperMouthCurve = 0;
+        this.speechVisemeFrame.upperTeethCurve = 0;
         this.speechVisemeFrame.teeth = 0;
         this.speechVisemeFrame.pursed = 0;
         this.speechVisemeFrame.upperTeeth = 0;

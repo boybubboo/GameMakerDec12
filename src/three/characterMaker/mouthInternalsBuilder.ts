@@ -725,10 +725,10 @@ function build3DTeethRowGeometry(
 }
 
 /**
- * Generates the 6 relative GPU morph targets (`mouthClose`, `mouthOpenAh`, `mouthRoundOo`,
- * `mouthWideEe`, `mouthSmile`, `mouthSnarl`) directly on a 3D teeth row geometry so that
+ * Generates the 7 relative GPU morph targets (`mouthClose`, `mouthOpenAh`, `mouthRoundOo`,
+ * `mouthWideEe`, `mouthSmile`, `mouthSnarl`, `mouthUpperCurve`) directly on a 3D teeth row geometry so that
  * upper and lower teeth arches follow the non-rigid lip curvature, width narrowing/widening,
- * corner smile/snarl lift, and lip closure in lockstep with `OrganicBodyMesh`.
+ * corner smile/snarl lift, side-locked upper curve arch, and lip closure in lockstep with `OrganicBodyMesh`.
  */
 export function attachTeethSpeechMorphTargets(
   geo: THREE.BufferGeometry,
@@ -745,6 +745,7 @@ export function attachTeethSpeechMorphTargets(
   const dWideEe = new Float32Array(vCount * 3);
   const dSmile = new Float32Array(vCount * 3);
   const dSnarl = new Float32Array(vCount * 3);
+  const dUpperCurve = new Float32Array(vCount * 3);
 
   const lipSpanU = Math.max(0.014, metrics.halfWidth);
   const lipSpanV = Math.max(0.012, metrics.dropHeight);
@@ -756,6 +757,14 @@ export function attachTeethSpeechMorphTargets(
   const ooPuckerAmt = Math.min(0.012, Math.max(0.006, lipSpanU * 0.19));
   const smileLift = Math.min(0.018, Math.max(0.0085, lipSpanU * 0.26));
   const snarlDrop = Math.min(0.016, Math.max(0.008, lipSpanU * 0.22));
+  const teethCurveLift = effSmile + Math.max(lipSpanV * 0.72, openTravel * 0.56);
+
+  let maxTeethAbsX = 0;
+  for (let i = 0; i < vCount; i++) {
+    const ax = Math.abs(posAttr.getX(i));
+    if (ax > maxTeethAbsX) maxTeethAbsX = ax;
+  }
+  const teethSideSpan = maxTeethAbsX > lipSpanU * 0.38 ? maxTeethAbsX * 0.98 : lipSpanU * 0.72;
 
   for (let i = 0; i < vCount; i++) {
     const x = posAttr.getX(i);
@@ -799,11 +808,11 @@ export function attachTeethSpeechMorphTargets(
       dOpenAh[idx3 + 1] = uMaskLip * openTravel * (0.18 * archCenter) + vOffset * 0.1;
       dOpenAh[idx3 + 2] = archCenter * 0.0008;
 
-      // 3. mouthRoundOo: narrow dental arch by 34% with puckering lips, push forward, and tuck outer crowns
+      // 3. mouthRoundOo: narrow dental arch by 34% with puckering lips, push slightly forward, and tuck outer crowns
       dRoundOo[idx3] = -u * 0.34 * uMaskBroad;
       dRoundOo[idx3 + 1] =
         0.12 * openTravel * archCenter * uMaskLip - vOffset * 0.22 * (1 - archCenter * 0.5);
-      dRoundOo[idx3 + 2] = ooPuckerAmt * (0.22 + 0.45 * archCenter) * uMaskLip;
+      dRoundOo[idx3 + 2] = ooPuckerAmt * (0.15 + 0.32 * archCenter) * uMaskLip;
 
       // 4. mouthWideEe: stretch dental arch wider horizontally & lift with upper lip
       dWideEe[idx3] = signU * cornerU * lipSpanU * 0.24 + u * 0.12 * (1 - cornerU);
@@ -819,6 +828,13 @@ export function attachTeethSpeechMorphTargets(
       dSnarl[idx3] = signU * cornerU * lipSpanU * 0.08;
       dSnarl[idx3 + 1] = -cornerU * snarlDrop * 0.72 + canineU * (openTravel * 0.31);
       dSnarl[idx3 + 2] = canineU * 0.0055;
+
+      // 7. mouthUpperCurve: side-locked inverted-smile arch matching upper lip for O / W shapes
+      const teethArchNorm = Math.min(1, absU / teethSideSpan);
+      const teethLockedDome = Math.pow(Math.max(0, 1 - teethArchNorm * teethArchNorm), 0.85);
+      dUpperCurve[idx3] = 0;
+      dUpperCurve[idx3 + 1] = teethLockedDome * teethCurveLift;
+      dUpperCurve[idx3 + 2] = 0;
     } else {
       // LOWER TEETH: paired with rigid transform in mouthAnimator.ts so total root displacement = 100% of lower lip
       // 1. mouthClose: rise with lower lip & tuck upward crown down as lips seal
@@ -861,6 +877,7 @@ export function attachTeethSpeechMorphTargets(
     ['mouthWideEe', dWideEe],
     ['mouthSmile', dSmile],
     ['mouthSnarl', dSnarl],
+    ['mouthUpperCurve', dUpperCurve],
   ];
   geo.morphAttributes.position = morphBuffers.map(([name, arr]) => {
     const attr = new THREE.Float32BufferAttribute(arr, 3);
@@ -888,6 +905,7 @@ export function attachTongueSpeechMorphTargets(
   const dWideEe = new Float32Array(vCount * 3);
   const dSmile = new Float32Array(vCount * 3);
   const dSnarl = new Float32Array(vCount * 3);
+  const dUpperCurve = new Float32Array(vCount * 3);
 
   const lipSpanU = Math.max(0.014, metrics.halfWidth);
 
@@ -936,6 +954,7 @@ export function attachTongueSpeechMorphTargets(
     ['mouthWideEe', dWideEe],
     ['mouthSmile', dSmile],
     ['mouthSnarl', dSnarl],
+    ['mouthUpperCurve', dUpperCurve],
   ];
   geo.morphAttributes.position = morphBuffers.map(([name, arr]) => {
     const attr = new THREE.Float32BufferAttribute(arr, 3);

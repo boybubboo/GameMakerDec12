@@ -1353,6 +1353,9 @@ export function resolveMonsterBlueprint(raw: MonsterBlueprint): ResolvedMonsterB
     spikes,
     surfaceCoat,
     vertexPaintStrokes: raw.vertexPaintStrokes ?? [],
+    customAnatomicalLobes: Array.isArray(raw.customAnatomicalLobes)
+      ? raw.customAnatomicalLobes
+      : [],
     primaryAttack,
     secondaryAttack,
     specialAbility: raw.specialAbility ?? defaultAbilityForStyle(raw),

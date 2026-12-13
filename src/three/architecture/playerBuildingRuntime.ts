@@ -768,13 +768,25 @@ export class PlayerBuildingRuntime {
     this.moveOutline = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
       new THREE.LineBasicMaterial({
-        color: '#4FD1C5',
+        color: '#FACC15',
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.96,
         depthTest: false,
         depthWrite: false,
       })
     );
+    const yellowFill = new THREE.Mesh(
+      new THREE.BoxGeometry(1.01, 1.01, 1.01),
+      new THREE.MeshBasicMaterial({
+        color: '#FACC15',
+        transparent: true,
+        opacity: 0.16,
+        depthTest: false,
+        depthWrite: false,
+      })
+    );
+    yellowFill.renderOrder = 997;
+    this.moveOutline.add(yellowFill);
     this.moveOutline.renderOrder = 998;
     this.moveGizmoGroup.add(this.moveOutline);
 
@@ -1069,6 +1081,69 @@ export class PlayerBuildingRuntime {
     const out: PlayerBuiltPiece[] = [];
     this.entries.forEach((e) => out.push({ ...e.piece }));
     return out;
+  }
+
+  public sampleGroundY(x: number, z: number): number {
+    return this.cb.sampleGroundY(x, z);
+  }
+
+  /**
+   * Returns true if world point (x, y, z) is sheltered underneath any placed roof piece
+   * (used to prevent rain/snow particles from falling inside roofed buildings).
+   */
+  public isPointUnderRoof(x: number, y: number, z: number): boolean {
+    let sheltered = false;
+    this.entries.forEach((entry) => {
+      if (sheltered) return;
+      const p = entry.piece;
+      const def = COTTAGE_PIECE_BY_ID[p.pieceId];
+      if (!def?.isRoof) return;
+      const s = Math.max(0.25, p.scale || 1);
+      const rw = (p.customDimensions?.width ?? def.footprint[0]) * s;
+      const rl = (p.customDimensions?.length ?? def.footprint[2]) * s;
+      const rh = (p.customDimensions?.height ?? def.footprint[1]) * s;
+      if (y > p.worldPos[1] + rh + 0.5 || y < p.worldPos[1] - 9.0) return;
+      const dx = x - p.worldPos[0];
+      const dz = z - p.worldPos[2];
+      const rad = -((p.rotationDeg || 0) * Math.PI) / 180;
+      const lx = dx * Math.cos(rad) - dz * Math.sin(rad);
+      const lz = dx * Math.sin(rad) + dz * Math.cos(rad);
+      if (Math.abs(lx) <= rw * 0.52 && Math.abs(lz) <= rl * 0.52) {
+        sheltered = true;
+      }
+    });
+    return sheltered;
+  }
+
+  /**
+   * Replaces or appends a batch of handcrafted PlayerBuiltPiece elements (from Building Maker AI)
+   * piece-by-piece into the live scene, cleanly removing previous AI pieces when !keepExisting
+   * so old walls never overlap new doorways.
+   */
+  public appendBuiltPieces(pieces: PlayerBuiltPiece[], keepExisting = true): number {
+    if (!keepExisting) {
+      const oldAiIds: string[] = [];
+      this.entries.forEach((_, id) => {
+        if (id.startsWith('ai_bldg_')) oldAiIds.push(id);
+      });
+      for (const id of oldAiIds) {
+        this.removePieceInternal(id, false, false);
+      }
+    }
+    let added = 0;
+    for (const p of pieces) {
+      if (!COTTAGE_PIECE_BY_ID[p.pieceId]) continue;
+      this.spawnPieceEntry({ ...p }, false);
+      added++;
+    }
+    if (added > 0 || !keepExisting) {
+      this.saveAll();
+      this.recomputeClusters(true);
+      this.rebuildIndexCaches();
+      this.rebuildStaticBatch();
+      this.emitHud();
+    }
+    return added;
   }
 
   public getClusters(): PlayerCottageCluster[] {
@@ -2941,6 +3016,85 @@ export class PlayerBuildingRuntime {
     this.saveAll();
     this.recomputeClusters(false);
     this.emitHud();
+  }
+
+  public rotateSelectedMove(deltaDeg: number): void {
+    if (!this.selectedMoveId) return;
+    const entry = this.entries.get(this.selectedMoveId);
+    if (!entry) return;
+    const snapBefore: PlayerBuiltPiece = {
+      ...entry.piece,
+      worldPos: [...entry.piece.worldPos],
+    };
+    entry.piece.rotationDeg = ((entry.piece.rotationDeg + deltaDeg) % 360 + 360) % 360;
+    entry.mesh.rotation.y = (entry.piece.rotationDeg * Math.PI) / 180;
+    entry.proxy.rotation.y = entry.mesh.rotation.y;
+    this.undoStack.push({ type: 'modify', piece: snapBefore });
+    if (this.undoStack.length > 40) this.undoStack.shift();
+    this.indexCachesDirty = true;
+    this.staticBatchDirty = true;
+    this.updateMoveGizmo();
+    this.saveAll();
+    this.recomputeClusters(false);
+    this.emitHud();
+  }
+
+  public scaleSelectedMove(nextScale: number): void {
+    if (!this.selectedMoveId) return;
+    const entry = this.entries.get(this.selectedMoveId);
+    if (!entry) return;
+    const clamped = Number(THREE.MathUtils.clamp(nextScale, 0.35, 3.0).toFixed(2));
+    const snapBefore: PlayerBuiltPiece = {
+      ...entry.piece,
+      worldPos: [...entry.piece.worldPos],
+    };
+    entry.piece.scale = clamped;
+    entry.mesh.scale.setScalar(clamped);
+    entry.proxy.scale.setScalar(clamped);
+    this.undoStack.push({ type: 'modify', piece: snapBefore });
+    if (this.undoStack.length > 40) this.undoStack.shift();
+    this.indexCachesDirty = true;
+    this.staticBatchDirty = true;
+    this.updateMoveGizmo();
+    this.saveAll();
+    this.recomputeClusters(false);
+    this.emitHud();
+  }
+
+  public snapSelectedMoveDownToSupport(): void {
+    if (!this.selectedMoveId) return;
+    const entry = this.entries.get(this.selectedMoveId);
+    if (!entry) return;
+    const p = entry.piece;
+    const def = COTTAGE_PIECE_BY_ID[p.pieceId];
+    const s = Math.max(0.25, p.scale || 1);
+    const pw = (p.customDimensions?.width ?? def?.footprint[0] ?? 2.0) * s;
+    const pd = (p.customDimensions?.length ?? def?.footprint[2] ?? 2.0) * s;
+    const halfW = Math.max(pw, pd) * 0.5;
+
+    let bestTopY: number | null = null;
+    this.entries.forEach((other, oid) => {
+      if (oid === p.id) return;
+      const op = other.piece;
+      const odef = COTTAGE_PIECE_BY_ID[op.pieceId];
+      const os = Math.max(0.25, op.scale || 1);
+      const ow = (op.customDimensions?.width ?? odef?.footprint[0] ?? 2.0) * os;
+      const oh = (op.customDimensions?.height ?? odef?.footprint[1] ?? 2.0) * os;
+      const od = (op.customDimensions?.length ?? odef?.footprint[2] ?? 2.0) * os;
+      const oTop = op.worldPos[1] + oh;
+      if (oTop > p.worldPos[1] + 0.15) return;
+      const distX = Math.abs(op.worldPos[0] - p.worldPos[0]);
+      const distZ = Math.abs(op.worldPos[2] - p.worldPos[2]);
+      if (distX <= halfW + Math.max(ow, od) * 0.5 && distZ <= halfW + Math.max(ow, od) * 0.5) {
+        if (bestTopY === null || oTop > bestTopY) bestTopY = oTop;
+      }
+    });
+
+    const targetY =
+      bestTopY !== null
+        ? bestTopY - 0.03
+        : this.cb.sampleGroundY(p.worldPos[0], p.worldPos[2]);
+    this.nudgeSelectedMovePos({ y: targetY });
   }
 
   public getEffectiveInteractAction(piece: PlayerBuiltPiece): CottageInteractAction {
@@ -9152,6 +9306,7 @@ export class PlayerBuildingRuntime {
       selectedMoveLabel: selMoveLabel,
       selectedMovePos: selMoveEntry ? [...selMoveEntry.piece.worldPos] : null,
       selectedMoveRotDeg: selMoveEntry ? Math.round(selMoveEntry.piece.rotationDeg) : null,
+      selectedMoveScale: selMoveEntry ? Number((selMoveEntry.piece.scale || 1).toFixed(2)) : null,
       selectedActionTargetId: selActionEntry ? selActionEntry.piece.id : null,
       selectedActionTargetLabel: selActionLabel,
       selectedPieceAction: selActionEntry ? this.getEffectiveInteractAction(selActionEntry.piece) : null,

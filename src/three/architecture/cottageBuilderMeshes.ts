@@ -253,7 +253,7 @@ function createTransparentWindowGlassMaterial(): THREE.MeshStandardMaterial {
         roughness: 0.08,
         metalness: 0.22,
         transparent: true,
-        opacity: 0.34,
+        opacity: 0.38,
         depthWrite: false,
         side: THREE.DoubleSide,
       })
@@ -903,77 +903,78 @@ export function buildCottagePieceMesh(piece: PlayerBuiltPiece): THREE.Group {
     case 'archedDoorway':
     case 'hobbitDoor': {
       const isHobbit = piece.pieceId === 'hobbitDoor';
-      // Taller masonry piers & arch crown so tall heroes walk upright through every front door cleanly
-      const pierH = isHobbit ? 2.52 : 2.58;
-      const pierW = isHobbit ? 0.36 : 0.38;
+      // Generously tall & wide all-wood arched doorway (clear peak ~2.68m, clear width ~1.40m)
+      // so characters walk through cleanly with ample headroom and zero stone cutting off the top!
+      const pierH = 2.82;
+      const pierW = 0.3;
       const jambL = new THREE.Mesh(
-        createOrganicStoneBoxGeometry(pierW, pierH, 0.48, 1, 1, 1, 0.3, seed + 1, 0.03),
+        createOrganicStoneBoxGeometry(pierW, pierH, 0.48, 1, 1, 1, 0.3, seed + 1, 0.025),
         mat
       );
       jambL.position.set(-1.0 + pierW * 0.5, pierH * 0.5, 0);
       jambL.userData.noUvNormalize = true;
       const jambR = new THREE.Mesh(
-        createOrganicStoneBoxGeometry(pierW, pierH, 0.48, 1, 1, 1, 0.3, seed + 2, 0.03),
+        createOrganicStoneBoxGeometry(pierW, pierH, 0.48, 1, 1, 1, 0.3, seed + 2, 0.025),
         mat
       );
       jambR.position.set(1.0 - pierW * 0.5, pierH * 0.5, 0);
       jambR.userData.noUvNormalize = true;
       group.add(jambL, jambR);
 
-      // Solid masonry lintel/spandrel block bridging upper corners smoothly above the door arch
-      const lintelH = 0.28;
-      const lintel = new THREE.Mesh(
-        createOrganicStoneBoxGeometry(2.0, lintelH, 0.48, 1, 1, 1, 0.25, seed + 9, 0.024),
-        mat
-      );
-      lintel.position.set(0, pierH - lintelH * 0.5 + 0.06, 0);
-      lintel.userData.noUvNormalize = true;
-      group.add(lintel);
-
-      // Voussoir stone/brick arch ring framing the raised doorway
-      const archRingMat = isHobbit
-        ? createSubtleTintedMaterial('masonryBrick', seed + 17, 0.06)
-        : stoneAccentMat;
-      const voussoirCount = isHobbit ? 11 : 9;
-      for (let i = 0; i < voussoirCount; i++) {
-        const theta = Math.PI * 0.05 + (i / (voussoirCount - 1)) * Math.PI * 0.9;
-        const block = new THREE.Mesh(
-          new THREE.BoxGeometry(0.28, 0.24, 0.54),
-          archRingMat
+      // Carved all-wood arched surround frame (zero stone cutting off the top of the door!)
+      const clearW = 1.4;
+      const halfClearW = clearW * 0.5; // 0.70m
+      const archSpringY = isHobbit ? 1.88 : 1.98;
+      const archRad = halfClearW; // 0.70m -> arch peak at 2.68m!
+      const frameSegments = 12;
+      for (let i = 0; i < frameSegments; i++) {
+        const theta = (i / (frameSegments - 1)) * Math.PI;
+        const archTrim = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 0.16, 0.54),
+          trimWoodMat
         );
-        const radX = isHobbit ? 0.72 : 0.68;
-        const radY = isHobbit ? 0.68 : 0.54;
-        const archCenterY = isHobbit ? 1.72 : 1.92;
-        block.position.set(-Math.cos(theta) * radX, archCenterY + Math.sin(theta) * radY, 0);
-        block.rotation.z = theta - Math.PI / 2 + (rand() - 0.5) * 0.04;
-        group.add(block);
+        archTrim.position.set(
+          -Math.cos(theta) * (archRad + 0.06),
+          archSpringY + Math.sin(theta) * (archRad + 0.06),
+          0
+        );
+        archTrim.rotation.z = theta - Math.PI / 2;
+        group.add(archTrim);
       }
 
-      // Hinged swinging taller cottage door leaf (clear peak ~2.38m-2.44m)
-      const clearW = 1.24;
+      // Slim timber header beam strictly ABOVE the arch peak (y = 2.76m) so it never cuts into the opening
+      const topBeam = new THREE.Mesh(
+        new THREE.BoxGeometry(2.0, 0.14, 0.5),
+        trimWoodMat
+      );
+      topBeam.position.set(0, pierH - 0.05, 0);
+      group.add(topBeam);
+
+      // Hinged swinging tall all-wood arched door leaf extending all the way up into the arch!
       const pivot = new THREE.Group();
-      pivot.position.set(-clearW * 0.5, 0.04, 0);
+      pivot.position.set(-halfClearW, 0.03, 0);
       const doorWoodMat = createSubtleTintedMaterial('timberPlank', seed + 33, 0.08);
       const brassMat = new THREE.MeshStandardMaterial({ color: '#DDA842', roughness: 0.32, metalness: 0.82 });
 
-      const bullY = isHobbit ? 1.64 : 1.76;
+      const bullY = isHobbit ? 1.88 : 1.96;
       const doorShape = new THREE.Shape();
+      const leafHalfW = halfClearW - 0.02; // 0.68m
       if (isHobbit) {
-        doorShape.moveTo(-0.58, 0);
-        doorShape.lineTo(0.58, 0);
-        doorShape.lineTo(0.58, 1.38);
-        doorShape.absarc(0, 1.66, 0.66, -0.35, Math.PI + 0.35, false);
-        doorShape.lineTo(-0.58, 0);
+        doorShape.moveTo(-leafHalfW, 0);
+        doorShape.lineTo(leafHalfW, 0);
+        doorShape.lineTo(leafHalfW, archSpringY - 0.04);
+        doorShape.absarc(0, archSpringY - 0.04, leafHalfW, 0, Math.PI, false);
+        doorShape.lineTo(-leafHalfW, 0);
       } else {
-        doorShape.moveTo(-0.6, 0);
-        doorShape.lineTo(0.6, 0);
-        doorShape.lineTo(0.6, 1.82);
-        doorShape.absarc(0, 1.82, 0.6, 0, Math.PI, false);
-        doorShape.lineTo(-0.6, 0);
+        doorShape.moveTo(-leafHalfW, 0);
+        doorShape.lineTo(leafHalfW, 0);
+        doorShape.lineTo(leafHalfW, archSpringY - 0.03);
+        doorShape.absarc(0, archSpringY - 0.03, leafHalfW, 0, Math.PI, false);
+        doorShape.lineTo(-leafHalfW, 0);
       }
       // Cut out a real round bullseye window opening through the wooden door leaf!
       const bullHole = new THREE.Path();
-      bullHole.absarc(0, bullY - 0.04, 0.225, 0, Math.PI * 2, true);
+      bullHole.absarc(0, bullY, 0.22, 0, Math.PI * 2, true);
       doorShape.holes.push(bullHole);
 
       const leafGeo = new THREE.ExtrudeGeometry(doorShape, {
@@ -985,35 +986,35 @@ export function buildCottagePieceMesh(piece: PlayerBuiltPiece): THREE.Group {
       });
       leafGeo.translate(0, 0, -0.06);
       const leafMesh = new THREE.Mesh(leafGeo, doorWoodMat);
-      leafMesh.position.x = clearW * 0.5;
+      leafMesh.position.x = halfClearW;
       pivot.add(leafMesh);
 
       // Transparent round bullseye cottage door window
-      const bullseye = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.04, 16), winGlassMat);
+      const bullseye = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.04, 16), winGlassMat);
       bullseye.rotation.x = Math.PI / 2;
-      bullseye.position.set(clearW * 0.5, bullY - 0.04, 0);
+      bullseye.position.set(halfClearW, bullY, 0);
       configureTransparentGlassMesh(bullseye, 0.2);
-      const bullRim = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.028, 6, 16), trimWoodMat);
-      bullRim.position.set(clearW * 0.5, bullY - 0.04, 0.065);
-      const bullRimBack = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.028, 6, 16), trimWoodMat);
-      bullRimBack.position.set(clearW * 0.5, bullY - 0.04, -0.065);
-      const bullCrossV = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.46, 0.08), trimWoodMat);
-      bullCrossV.position.set(clearW * 0.5, bullY - 0.04, 0);
-      const bullCrossH = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.032, 0.08), trimWoodMat);
-      bullCrossH.position.set(clearW * 0.5, bullY - 0.04, 0);
+      const bullRim = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.028, 6, 16), trimWoodMat);
+      bullRim.position.set(halfClearW, bullY, 0.065);
+      const bullRimBack = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.028, 6, 16), trimWoodMat);
+      bullRimBack.position.set(halfClearW, bullY, -0.065);
+      const bullCrossV = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.45, 0.08), trimWoodMat);
+      bullCrossV.position.set(halfClearW, bullY, 0);
+      const bullCrossH = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.032, 0.08), trimWoodMat);
+      bullCrossH.position.set(halfClearW, bullY, 0);
       pivot.add(bullseye, bullRim, bullRimBack, bullCrossV, bullCrossH);
 
       // Wrought-iron straps & central brass hobbit knob / cottage ring
-      for (const sy of [0.46, 1.24]) {
-        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.055, 0.17), ironMat);
-        strap.position.set(0.32, sy, 0);
+      for (const sy of [0.55, 1.48]) {
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.055, 0.17), ironMat);
+        strap.position.set(0.36, sy, 0);
         pivot.add(strap);
       }
       const knob = new THREE.Mesh(
-        isHobbit ? new THREE.SphereGeometry(0.065, 10, 8) : new THREE.TorusGeometry(0.075, 0.02, 6, 12),
+        isHobbit ? new THREE.SphereGeometry(0.068, 10, 8) : new THREE.TorusGeometry(0.078, 0.02, 6, 12),
         brassMat
       );
-      knob.position.set(isHobbit ? clearW * 0.5 : clearW - 0.22, 0.96, 0.1);
+      knob.position.set(isHobbit ? halfClearW : clearW - 0.24, 1.08, 0.1);
       const knobBack = knob.clone();
       knobBack.position.z = -0.1;
       pivot.add(knob, knobBack);
@@ -1021,16 +1022,16 @@ export function buildCottagePieceMesh(piece: PlayerBuiltPiece): THREE.Group {
       group.add(pivot);
 
       // Flanking warm miniature cottage sconces beside the taller doorway
-      for (const lx of [-0.84, 0.84]) {
+      for (const lx of [-0.86, 0.86]) {
         const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.05, 0.16, 6), glassMat);
-        lamp.position.set(lx, 1.8, 0.3);
+        lamp.position.set(lx, 2.02, 0.3);
         lamp.userData.noUvNormalize = true;
         lamp.userData.isLanternSource = true;
         registerGlowMesh(lamp, 1.45);
         const cap = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.08, 6), ironMat);
-        cap.position.set(lx, 1.91, 0.3);
+        cap.position.set(lx, 2.13, 0.3);
         const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.14), ironMat);
-        bracket.position.set(lx, 1.87, 0.24);
+        bracket.position.set(lx, 2.09, 0.24);
         group.add(lamp, cap, bracket);
       }
 
@@ -1177,9 +1178,18 @@ export function buildCottagePieceMesh(piece: PlayerBuiltPiece): THREE.Group {
       const segZ = Math.max(5, Math.min(12, Math.round(roofL * 1.8)));
       const sagAmt = Math.min(0.13, 0.05 + roofL * 0.009);
 
-      // Swept curved roof slope deck (concave bell curve + upward-flared eaves + old-timber ridge sag)
+      // Shared storybook bell-skirt profile: steep dramatic descent from ridge (top 2/3),
+      // then graceful outward flared skirt curve in the bottom 1/3 toward the eaves!
+      const evalStorybookBellY = (uRaw: number): number => {
+        const u = Math.max(0, Math.min(1, uRaw));
+        const steepBell = Math.pow(u, 1.62);
+        const skirtFlare = Math.pow(Math.max(0, 1 - u * 2.2), 2.2) * 0.14;
+        return eaveY + (peakY - eaveY) * steepBell + skirtFlare;
+      };
+
+      // Swept curved roof slope deck (dramatic storybook concave bell-skirt + old-timber ridge sag)
       const buildSweptSlope = (side: -1 | 1, seedOff: number): THREE.BufferGeometry => {
-        const geo = new THREE.BoxGeometry(1, deckThick, roofL, segU, 2, segZ);
+        const geo = new THREE.BoxGeometry(1, deckThick, roofL, Math.max(10, segU), 2, segZ);
         const pos = geo.attributes.position as THREE.BufferAttribute;
         const pA = ((seed + seedOff) % 97) * 0.19;
         for (let i = 0; i < pos.count; i++) {
@@ -1188,13 +1198,10 @@ export function buildCottagePieceMesh(piece: PlayerBuiltPiece): THREE.Group {
           const vz = pos.getZ(i);
           const zNorm = vz / Math.max(0.1, roofL * 0.5);
           const sag = (1 - Math.min(1, zNorm * zNorm)) * sagAmt;
-          // Concave droop toward middle of slope + upward eave flare near outer corner
-          const bellCurve = Math.pow(uRaw, 1.18) - Math.sin(uRaw * Math.PI) * 0.065;
-          const flare = Math.pow(Math.max(0, 1 - uRaw * 2.4), 2) * 0.085;
-          const xPos = side * (eaveX + 0.14) * (1 - uRaw);
+          const xPos = side * (eaveX + 0.22) * (1 - uRaw);
           const ridgeDrop = sag * (0.25 + 0.75 * uRaw);
-          const wave = Math.sin(vz * 2.8 + uRaw * 4.5 + pA) * (isThatch ? 0.032 : 0.016);
-          const yPos = eaveY + (peakY - eaveY) * bellCurve + flare - ridgeDrop + localY + wave;
+          const wave = Math.sin(vz * 2.8 + uRaw * 4.5 + pA) * (isThatch ? 0.03 : 0.014);
+          const yPos = evalStorybookBellY(uRaw) - ridgeDrop + localY + wave;
           pos.setXYZ(i, xPos, yPos, vz);
         }
         pos.needsUpdate = true;
@@ -1206,31 +1213,37 @@ export function buildCottagePieceMesh(piece: PlayerBuiltPiece): THREE.Group {
       const rightSlope = new THREE.Mesh(buildSweptSlope(1, 2), mat);
       group.add(leftSlope, rightSlope);
 
-      // Automatic recessed plaster/timber gable end walls when stretched across a wider home
-      if (roofW >= 2.55 || roofL >= 2.55) {
-        const gableInfillMat = createSubtleTintedMaterial('wattlePlaster', seed + 31, 0.04);
-        const innerSpan = Math.max(1.2, roofW - 0.42);
-        const innerH = Math.max(0.5, peakY - 0.08);
-        const triShape = new THREE.Shape();
-        triShape.moveTo(-innerSpan * 0.5, 0);
-        triShape.lineTo(innerSpan * 0.5, 0);
-        triShape.lineTo(0, innerH);
-        triShape.closePath();
-        const triGeo = new THREE.ExtrudeGeometry(triShape, { depth: 0.24, bevelEnabled: false });
-        triGeo.translate(0, 0, -0.12);
-        const endZ = Math.max(0.5, roofL * 0.5 - 0.24);
-        for (const sz of [-endZ, endZ]) {
-          const gEnd = new THREE.Mesh(triGeo, gableInfillMat);
-          gEnd.position.set(0, 0.02, sz);
-          gEnd.userData.usePlanarMeterUV = true;
-          group.add(gEnd);
-          const kingPost = new THREE.Mesh(
-            sculptHandCraftedBox(0.14, innerH * 0.92, 0.28, 2, 4, 1, seed + 41, 0.012),
-            trimWoodMat
-          );
-          kingPost.position.set(0, innerH * 0.46, sz);
-          group.add(kingPost);
-        }
+      // Solid curved storybook gable-end wall infill following the EXACT bell-skirt roof curve!
+      const gableHalfW = Math.max(0.5, eaveX - 0.04);
+      const gableShape = new THREE.Shape();
+      const curveSteps = 14;
+      gableShape.moveTo(-gableHalfW, eaveY + 0.02);
+      for (let k = 0; k <= curveSteps; k++) {
+        const u = k / curveSteps; // 0 = left eave -> 1 = ridge peak
+        const gx = -gableHalfW * (1 - u);
+        const gy = Math.max(eaveY + 0.02, evalStorybookBellY(u) - 0.05);
+        gableShape.lineTo(gx, gy);
+      }
+      for (let k = curveSteps - 1; k >= 0; k--) {
+        const u = k / curveSteps; // 1 = ridge peak -> 0 = right eave
+        const gx = gableHalfW * (1 - u);
+        const gy = Math.max(eaveY + 0.02, evalStorybookBellY(u) - 0.05);
+        gableShape.lineTo(gx, gy);
+      }
+      gableShape.closePath();
+      const gableGeo = new THREE.ExtrudeGeometry(gableShape, {
+        depth: 0.2,
+        bevelEnabled: false,
+      });
+      gableGeo.translate(0, 0, -0.1);
+      const gableWallMat =
+        piece.stylePackId === 'storybookStone' ? stoneAccentMat : trimWoodMat;
+      for (const gz of [-roofL * 0.5 + 0.2, roofL * 0.5 - 0.2]) {
+        const gableMesh = new THREE.Mesh(gableGeo, gableWallMat);
+        gableMesh.position.set(0, 0, gz);
+        gableMesh.castShadow = true;
+        gableMesh.receiveShadow = true;
+        group.add(gableMesh);
       }
 
       if (isThatch) {
@@ -1247,19 +1260,32 @@ export function buildCottagePieceMesh(piece: PlayerBuiltPiece): THREE.Group {
         ridgeRoll.position.set(0, peakY + 0.06, 0);
         group.add(rollL, rollR, ridgeRoll);
 
+        const evalRoofSurface = (side: -1 | 1, uRaw: number, vz: number): [number, number] => {
+          const zNorm = vz / Math.max(0.1, roofL * 0.5);
+          const sag = (1 - Math.min(1, zNorm * zNorm)) * sagAmt;
+          const xPos = side * (eaveX + 0.22) * (1 - uRaw);
+          const ridgeDrop = sag * (0.25 + 0.75 * uRaw);
+          const yPos = evalStorybookBellY(uRaw) - ridgeDrop + deckThick * 0.44;
+          return [xPos, yPos];
+        };
+
         const mossCount = Math.min(20, Math.max(6, Math.round((roofW * roofL) * 0.95)));
-        addMossPillows(group, rand, mossMat, mossCount, (i) => {
-          const side = i % 2 === 0 ? -1 : 1;
-          const frac = 0.2 + rand() * 0.7;
-          return [
-            side * eaveX * (1 - frac),
-            eaveY + (peakY - eaveY) * Math.pow(frac, 1.12) + 0.13,
-            (rand() - 0.5) * (roofL - 0.35),
-            1.1 + rand() * 0.9,
-            0.35 + rand() * 0.25,
-            1.2 + rand() * 1.1,
-          ];
-        });
+        const mossGeo = new THREE.SphereGeometry(0.24, 8, 6);
+        for (let i = 0; i < mossCount; i++) {
+          const side: -1 | 1 = i % 2 === 0 ? -1 : 1;
+          const u = 0.18 + rand() * 0.68;
+          const vz = (rand() - 0.5) * (roofL - 0.55);
+          const [mx, my] = evalRoofSurface(side, u, vz);
+          const [mx2, my2] = evalRoofSurface(side, Math.min(0.98, u + 0.04), vz);
+          const slopeRotZ = Math.atan2(my2 - my, mx2 - mx);
+
+          const mMesh = new THREE.Mesh(mossGeo, mossMat);
+          mMesh.position.set(mx, my, vz);
+          mMesh.rotation.set(0, (rand() - 0.5) * 0.25, slopeRotZ);
+          mMesh.scale.set(1.0 + rand() * 0.75, 0.22 + rand() * 0.14, 1.1 + rand() * 0.9);
+          mMesh.receiveShadow = true;
+          group.add(mMesh);
+        }
       } else {
         // Individualized thick rounded shingles (InstancedMesh) with pitch/yaw/scale jitter + per-instance slate hues
         const rows = Math.max(4, Math.min(8, Math.round(slopeLen / 0.48)));
@@ -1302,16 +1328,17 @@ export function buildCottagePieceMesh(piece: PlayerBuiltPiece): THREE.Group {
               const clampedZ = THREE.MathUtils.clamp(zPos, -roofL * 0.47, roofL * 0.47);
               const zNorm = clampedZ / Math.max(0.1, roofL * 0.5);
               const sag = (1 - Math.min(1, zNorm * zNorm)) * sagAmt;
-              const bell = Math.pow(uRaw, 1.18) - Math.sin(uRaw * Math.PI) * 0.065;
-              const flare = Math.pow(Math.max(0, 1 - uRaw * 2.4), 2) * 0.085;
-              const px = side * (eaveX + 0.11) * (1 - uRaw);
-              const py = eaveY + (peakY - eaveY) * bell + flare - sag * (0.25 + 0.75 * uRaw) + 0.095;
+              const px = side * (eaveX + 0.18) * (1 - uRaw);
+              const py = evalStorybookBellY(uRaw) - sag * (0.25 + 0.75 * uRaw) + 0.085;
+              const px2 = side * (eaveX + 0.18) * (1 - Math.min(0.99, uRaw + 0.04));
+              const py2 = evalStorybookBellY(Math.min(0.99, uRaw + 0.04)) - sag * (0.25 + 0.75 * Math.min(0.99, uRaw + 0.04)) + 0.085;
+              const localSlopeRotZ = Math.atan2(py2 - py, px2 - px);
 
               dummy.position.set(px, py, clampedZ);
               dummy.rotation.set(
                 (rand() - 0.5) * 0.05,
                 (rand() - 0.5) * 0.09,
-                -side * pitch * (0.94 - uRaw * 0.08) + (rand() - 0.5) * 0.04
+                localSlopeRotZ + (rand() - 0.5) * 0.04
               );
               dummy.scale.set(0.92 + rand() * 0.18, 0.88 + rand() * 0.28, 0.92 + rand() * 0.18);
               dummy.updateMatrix();
@@ -1346,17 +1373,25 @@ export function buildCottagePieceMesh(piece: PlayerBuiltPiece): THREE.Group {
         ]);
       }
 
-      // Hand-hewn curved timber bargeboards & ridge purlin beneath the eaves
+      // Hand-hewn curved timber bargeboards hugging the exact storybook bell-skirt curve!
       const bargeZ = Math.max(0.6, roofL * 0.5 - 0.08);
       for (const bz of [-bargeZ, bargeZ]) {
-        const bargeGeo = sculptHandCraftedBox(slopeLen + 0.06, 0.14, 0.11, 5, 2, 1, seed + 61, 0.014, 0.03);
-        const bL = new THREE.Mesh(bargeGeo, trimWoodMat);
-        bL.position.set(-eaveX * 0.5, (peakY + eaveY) * 0.5 - 0.06, bz);
-        bL.rotation.z = pitch;
-        const bR = new THREE.Mesh(bargeGeo, trimWoodMat);
-        bR.position.set(eaveX * 0.5, (peakY + eaveY) * 0.5 - 0.06, bz);
-        bR.rotation.z = -pitch;
-        group.add(bL, bR);
+        for (const side of [-1, 1] as const) {
+          const pts: THREE.Vector3[] = [];
+          const segs = 12;
+          for (let k = 0; k <= segs; k++) {
+            const u = k / segs;
+            const bx = side * (eaveX + 0.2) * (1 - u);
+            const by = evalStorybookBellY(u) - 0.05;
+            pts.push(new THREE.Vector3(bx, by, bz));
+          }
+          const bargeMesh = new THREE.Mesh(
+            new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.075, 6, false),
+            trimWoodMat
+          );
+          bargeMesh.castShadow = true;
+          group.add(bargeMesh);
+        }
       }
       const purlin = new THREE.Mesh(
         sculptHandCraftedBox(0.16, 0.16, roofL + 0.24, 2, 2, segZ, seed + 67, 0.012, sagAmt),
@@ -2402,6 +2437,158 @@ export function buildCottagePieceMesh(piece: PlayerBuiltPiece): THREE.Group {
       );
       break;
     }
+
+    case 'parametricStairs': {
+      const cfg = piece.stairConfig;
+      const style = cfg?.style ?? 'spiral';
+      const rise = THREE.MathUtils.clamp(cfg?.rise ?? piece.customDimensions?.height ?? 3.2, 1.2, 12.0);
+      const stepCount = Math.max(6, Math.min(36, Math.round(cfg?.steps ?? rise * 4.2)));
+      const stepH = rise / stepCount;
+
+      if (style === 'spiral') {
+        const radius = THREE.MathUtils.clamp(cfg?.radius ?? 1.15, 0.7, 2.6);
+        const turns = THREE.MathUtils.clamp(cfg?.turns ?? Math.max(0.85, rise / 3.2), 0.5, 3.5);
+        const coreCol = new THREE.Mesh(
+          new THREE.CylinderGeometry(radius * 0.22, radius * 0.25, rise + 0.6, 10),
+          mat
+        );
+        coreCol.position.y = rise * 0.5;
+        coreCol.castShadow = true;
+        coreCol.receiveShadow = true;
+        group.add(coreCol);
+
+        const railPts: THREE.Vector3[] = [];
+        for (let i = 0; i < stepCount; i++) {
+          const frac = i / stepCount;
+          const angle = frac * turns * Math.PI * 2;
+          const y = (i + 0.5) * stepH;
+          const treadLen = radius * 0.85;
+          const treadW = Math.max(0.28, ((2 * Math.PI * radius * turns) / stepCount) * 1.05);
+          const tread = new THREE.Mesh(
+            new THREE.BoxGeometry(treadLen, Math.max(0.12, stepH * 0.65), treadW),
+            mat
+          );
+          tread.position.set(
+            Math.cos(angle) * (radius * 0.56),
+            y,
+            Math.sin(angle) * (radius * 0.56)
+          );
+          tread.rotation.y = -angle;
+          tread.castShadow = true;
+          tread.receiveShadow = true;
+          group.add(tread);
+
+          railPts.push(
+            new THREE.Vector3(
+              Math.cos(angle) * (radius * 0.96),
+              y + 0.82,
+              Math.sin(angle) * (radius * 0.96)
+            )
+          );
+        }
+        if (railPts.length >= 2) {
+          const rail = new THREE.Mesh(
+            new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), stepCount * 2, 0.045, 6, false),
+            trimWoodMat
+          );
+          group.add(rail);
+        }
+      } else {
+        const stairW = THREE.MathUtils.clamp(cfg?.width ?? piece.customDimensions?.width ?? 1.45, 0.9, 3.6);
+        const totalRun = THREE.MathUtils.clamp(piece.customDimensions?.length ?? stepCount * 0.34, 1.8, 10.0);
+        const stepRun = totalRun / stepCount;
+        for (let i = 0; i < stepCount; i++) {
+          const y = (i + 0.5) * stepH;
+          const z = totalRun * 0.5 - (i + 0.5) * stepRun;
+          const stepMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(stairW, stepH * 1.15, stepRun + 0.04),
+            mat
+          );
+          stepMesh.position.set(0, y, z);
+          stepMesh.castShadow = true;
+          stepMesh.receiveShadow = true;
+          group.add(stepMesh);
+        }
+        for (const sx of [-stairW * 0.5 + 0.06, stairW * 0.5 - 0.06]) {
+          const railCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(sx, 0.85, totalRun * 0.5),
+            new THREE.Vector3(sx, rise + 0.85, -totalRun * 0.5),
+          ]);
+          const rail = new THREE.Mesh(
+            new THREE.TubeGeometry(railCurve, 6, 0.045, 6, false),
+            trimWoodMat
+          );
+          group.add(rail);
+        }
+      }
+      break;
+    }
+
+    case 'carpetRunner': {
+      const rw = THREE.MathUtils.clamp(piece.customDimensions?.width ?? 1.6, 0.6, 6.0);
+      const rl = THREE.MathUtils.clamp(piece.customDimensions?.length ?? 4.5, 1.0, 18.0);
+      const mainHex = piece.customColorHex || '#9B1B2B';
+      const trimHex = piece.customAccentHex || '#D9A441';
+      const mainMat = new THREE.MeshStandardMaterial({ color: mainHex, roughness: 0.92, metalness: 0.02 });
+      const borderMat = new THREE.MeshStandardMaterial({ color: trimHex, roughness: 0.65, metalness: 0.25 });
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.035, rl), mainMat);
+      base.position.y = 0.018;
+      base.receiveShadow = true;
+      group.add(base);
+
+      for (const sx of [-rw * 0.5 + 0.09, rw * 0.5 - 0.09]) {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, rl - 0.08), borderMat);
+        stripe.position.set(sx, 0.02, 0);
+        group.add(stripe);
+      }
+      for (const sz of [-rl * 0.5 + 0.06, rl * 0.5 - 0.06]) {
+        const endTrim = new THREE.Mesh(new THREE.BoxGeometry(rw - 0.04, 0.04, 0.1), borderMat);
+        endTrim.position.set(0, 0.02, sz);
+        group.add(endTrim);
+      }
+      break;
+    }
+
+    case 'customCraftedProp': {
+      const parts = piece.customPropParts ?? [];
+      for (let i = 0; i < parts.length; i++) {
+        const pt = parts[i];
+        const sx = Math.max(0.02, Math.min(8, pt.size?.[0] ?? 0.5));
+        const sy = Math.max(0.02, Math.min(8, pt.size?.[1] ?? 0.5));
+        const sz = Math.max(0.02, Math.min(8, pt.size?.[2] ?? 0.5));
+        let geo: THREE.BufferGeometry;
+        if (pt.shape === 'cylinder') {
+          geo = new THREE.CylinderGeometry(sx * 0.5, sz * 0.5, sy, 12);
+        } else if (pt.shape === 'sphere') {
+          geo = new THREE.SphereGeometry(0.5, 12, 10);
+          geo.scale(sx, sy, sz);
+        } else if (pt.shape === 'cone') {
+          geo = new THREE.ConeGeometry(sx * 0.5, sy, 10);
+        } else if (pt.shape === 'torus') {
+          geo = new THREE.TorusGeometry(sx * 0.5, Math.max(0.03, sy * 0.18), 8, 18);
+        } else {
+          geo = new THREE.BoxGeometry(sx, sy, sz);
+        }
+        const pMat = new THREE.MeshStandardMaterial({
+          color: pt.color || '#C89B54',
+          roughness: pt.roughness ?? 0.65,
+          metalness: pt.metalness ?? 0.15,
+          ...(pt.emissive
+            ? { emissive: new THREE.Color(pt.emissive), emissiveIntensity: 1.6 }
+            : {}),
+        });
+        const mesh = new THREE.Mesh(geo, pMat);
+        mesh.position.set(pt.pos?.[0] ?? 0, pt.pos?.[1] ?? sy * 0.5, pt.pos?.[2] ?? 0);
+        if (pt.rot) {
+          mesh.rotation.set(pt.rot[0] ?? 0, pt.rot[1] ?? 0, pt.rot[2] ?? 0);
+        }
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+      }
+      break;
+    }
   }
 
   normalizeWorldSpaceUVs(group, piece.scale, piece.scale, piece.scale);
@@ -2409,6 +2596,21 @@ export function buildCottagePieceMesh(piece: PlayerBuiltPiece): THREE.Group {
   optimizeBuiltPieceGroup(group, piece);
   if (piece.scale !== 1) {
     group.scale.setScalar(piece.scale);
+  }
+  // Honor custom wall height on standard wall modules so ground floors match tall 2.82m doors flush
+  if (
+    piece.customDimensions?.height &&
+    (piece.pieceId === 'cottageWall' ||
+      piece.pieceId === 'ashlarBankWall' ||
+      piece.pieceId === 'crossbeamTimberWall' ||
+      piece.pieceId === 'archedWindowWall' ||
+      piece.pieceId === 'shutteredWindowWall' ||
+      piece.pieceId === 'pictureBayWindowWall')
+  ) {
+    const baseH = COTTAGE_PIECE_BY_ID[piece.pieceId]?.footprint[1] ?? 2.2;
+    if (baseH > 0.1 && Math.abs(piece.customDimensions.height - baseH) > 0.05) {
+      group.scale.y *= piece.customDimensions.height / baseH;
+    }
   }
   return group;
 }

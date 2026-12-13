@@ -44,6 +44,7 @@ export const RPG_WORLD_STARTER_PROMPTS: string[] = [
   'Isometric cutaway cottage & tavern interior with warm hearth fireplace, volumetric lantern light beams, alchemy shelves, wooden tables, secret cave cellar, and both traditional chest loot & fanned card choices',
 ];
 
+import { BUILDING_MAKER_AI_SYSTEM_PROMPT } from './buildingMakerAi';
 export interface AiContextMeta {
   id: AiStudioContextId;
   title: string;
@@ -65,6 +66,19 @@ export const AI_CONTEXT_META: Record<AiStudioContextId, AiContextMeta> = {
       'Mystical Alpine Crags with winding mountain spiral path, enterable crystal grotto with glowing blue spring, peak rope bridge, and ancient hollow magic oak',
       'Terraced Desert Canyon with carved river oasis, hanging rope bridges, sandstone ruins, and weeping willow groves',
       'Bear mountain with a large blue crystal cave at the base, winding spiral path, launch spring pads, and a summit oak look-out',
+    ],
+  },
+  building: {
+    id: 'building',
+    title: 'Building Maker AI',
+    tagline: 'Builds handcrafted piece-by-piece structures: terrain-grounded foundations, walls & openings, overhanging roofs, beveled beams, iron hinges, spatially aware interiors & lived-in weathering.',
+    accentHex: '#D97706',
+    saveAreaLabel: 'Build Piece-by-Piece',
+    starterPrompts: [
+      'Weathered stone castle keep with stacked mossy fieldstone, corner turret, iron-hinged oak doorway, and warm hearth inside',
+      'Cozy timber-framed woodland tavern with cantilevered beams, glowing lanterns, bar counter, and rain-streaked aged plaster',
+      'Ancient mossy hobbit cottage with round wooden door, flower boxes, climbing ivy, quilt bed, and bookshelf',
+      'Stone and iron blacksmith forge with dry-stack masonry, weapon rack, hanging guild sign, and soot-weathered hearth',
     ],
   },
   character: {
@@ -431,6 +445,8 @@ function getSchemaSpecForContext(
   snapshot?: Record<string, unknown>
 ): string {
   switch (context) {
+    case 'building':
+      return BUILDING_MAKER_AI_SYSTEM_PROMPT;
     case 'object':
       return `TARGET SCHEMA (Object Maker Multi-Part & Curved/Sculpted Prop):
 
@@ -455,6 +471,7 @@ CONSTRUCTION RULES & CAPABILITIES (READ CAREFULLY):
    - LAYER 3 (Overhanging Jettied Upper Story): Make the upper story jut outward wider than the ground wall (+0.2..0.4m per side) supported underneath by angled 3D wooden knee-braces ("beamSmall" tilted 35..45 deg).
    - FLARED "SKIRT" ROOFTOP: Give the roof a steep A-frame pitch whose lower eaves bow outward like a wide flared skirt (stack a steep upper "roofAFrame" above wider gentler-pitched flaring "roofSlope" skirt eaves with thick overhanging bargeboards and exposed under-eave rafters). Vary roof colors across muted plum ("#6A4B6E"), warm terracotta ("#B85A3F"), or mossy slate ("#4E626B") using "clayTile", "crackedSlate", or "woodShingle".
    - WINDOWS & PERIMETER STORYTELLING: Add recessed glowing leaded-style window panes ("emissive": "#FFB347"), wooden shutters, jutting flower boxes, a stone chimney with rim cap, plus perimeter life such as a leaning wooden ladder, a turned "lathe" barrel, a carved hanging wooden shop sign, or climbing ivy drape ("sdfBlob" / "splineTube", "#4E7A38").
+   - MODULAR BUILDING PLAN ARCHETYPES & SOCKETS: When emitting procedural building directives, prefer the two-stage BuildingPlan archetypes ("timberCottage", "cantileverTavern", "stoneWatchtower"), asymmetric footprint shapes ("rect" | "L" | "T"), propDensity (0..1), and named attachment sockets ("wallBracket", "eaveHang", "porchDeck", "groundProp", "vineAnchor"). Always preserve character SDF doorway clearance (min width 1.35m, min height 2.35m) and extend foundation skirts below sloped terrain so buildings never float.
 
 {
   "name": string (short asset title, e.g. "Recurved Hunter Bow" or "Storybook Timber Cottage"),
@@ -739,18 +756,29 @@ ARCHETYPE PLAYBOOK:
 
     case 'creature':
     case 'cast':
-      return `TARGET SCHEMA (Creature / Monster / Cast Entity):
-IMPORTANT FOR NATURAL ANIMALS:
-- For moose, deer, stag, elk, antelope: set "presetId": "forest_stag", "headCount": 1, "headStyle": "wolf", "hornStyle": "stagAntlers", "pawStyle": "hoof", "tailStyle": "shortStub", "wingStyle": "none", "canFly": false, "spineSpikes": false, "bodyColor": "#6D442B" (brown), "bellyColor": "#C89B6D".
-- For bears (grizzly, panda, polar): set "presetId": "grizzly_bear", "headCount": 1, "headStyle": "fluffy", "hornStyle": "none", "pawStyle": "paw", "tailStyle": "shortStub", "wingStyle": "none", "canFly": false, "spineSpikes": false.
-- For wolves / dogs: set "presetId": "timber_wolf", "headCount": 1, "headStyle": "wolf", "wingStyle": "none", "canFly": false.
-- For foxes: set "presetId": "red_fox", "headCount": 1, "wingStyle": "none", "canFly": false.
-- For spiders / insects: set "presetId": "eight_leg_weaver", "legPairs": 4, "headCount": 1, "headStyle": "spider", "wingStyle": "none", "canFly": false.
-- ALL baddie/enemy monsters MUST stay grounded: set "canFly": false (never give enemies flight).
-- Unless asked for a multi-headed monster (like hydra or twin dragon), ALWAYS set "headCount": 1.
+      return `TARGET SCHEMA (Creature / Monster / Cast Entity — Open-Ended Anatomical Sculptor):
+IMPORTANT — YOU ARE NOT LIMITED TO THE 9 BASE PRESETS!
+Treat "presetId" ONLY as the closest starting skeleton rig, then actively reshape proportions ("neck", "torso", "muzzle", "pawScale"/"pawWidth"/"pawLength", "surfaceCoat") AND sculpt any missing real or fantasy anatomical features using "customAnatomicalLobes" (organic SDF clay shapes that blend seamlessly into the body and grow matching fur/coat!).
+ANATOMICAL RIG & SCULPTING RULES:
+- Tall/long-necked ungulates (camel, dromedary, bactrian camel, giraffe, horse, unicorn, pegasus, llama, alpaca, zebra, donkey):
+  * Start from "presetId": "forest_stag", set "hornStyle": "none" (unless unicorn/horned), "wingStyle": "none" (unless pegasus), "spineSpikes": false.
+  * For TWO-HUMP (BACTRIAN) CAMEL: set long S-curved neck ("neck": { "length": 0.74, "segments": 3, "pitchDeg": 46, "curvature": -0.26 }), elongated camel snout ("muzzle": { "enabled": true, "length": 0.26, "splitCleft": 0.3 }), AND emit 2 bold dorsal hump capsules in "customAnatomicalLobes" anchored to "torso" at offset [0, 0.14, 0.26] and [0, 0.14, -0.28] with endOffset [0, 0.34, 0.03] and radii [0.28, 0.25, 0.16]!
+  * For ONE-HUMP (DROMEDARY) CAMEL: emit 1 tall central dorsal hump capsule on "torso" at offset [0, 0.14, 0], endOffset [0, 0.38, -0.02], radii [0.3, 0.26, 0.18].
+  * For GIRAFFE: set "neck": { "length": 1.25, "segments": 3, "pitchDeg": 66 }, "legHeight": 1.42, plus twin ossicone capsules on "head" ("mirrorX": true).
+- Heavy pachyderms (elephant, mammoth, rhino, hippo):
+  * Start from "presetId": "grizzly_bear", set "hornStyle": "none" (or "rhinoHorn" for rhino), "bodyWidth": 1.35..1.55.
+  * For ELEPHANT / MAMMOTH: emit curved trunk capsules on "muzzle" AND curved ivory tusks ("mirrorX": true, color "#F3EAD8") in "customAnatomicalLobes", "earStyle": "floppy", "pawStyle": "stump".
+- Classic presets (moose/deer/stag → "forest_stag" + "stagAntlers"; bears → "grizzly_bear"; wolves/dogs → "timber_wolf"; foxes → "red_fox"; spiders/insects → "eight_leg_weaver" + "legPairs": 4).
+- PHYSICAL TRAITS FROM PROMPT:
+  * "fat" / "chubby" / "plump": raise "bodyWidth" (1.35..1.55) and "torso.midRadius" (0.42..0.52).
+  * "extra large" / "giant" / "huge": set "scale": 1.55..2.0.
+  * "extra furry" / "fluffy" / "shaggy": set "surfaceCoat": { "mode": "furThickBear", "intensity": 0.9, "density": 1.65, "scaleSize": 1.48, "clumpiness": 0.5 }.
+  * "fat feet" / "padded feet" / "big paws": set "pawStyle": "paw", "pawScale": 1.7, "pawWidth": 1.65, "pawLength": 1.45, AND add wide padded foot lobes on "allPaws" in "customAnatomicalLobes"!
+- ALL baddie/enemy monsters MUST stay grounded: set "canFly": false.
+- Unless asked for a multi-headed monster (hydra/twin dragon), ALWAYS set "headCount": 1.
 - All colors must be valid 6-hex strings (#RRGGBB).
 {
-  "name": string (e.g. "Majestic Mountain Moose" or "Sneaky Mountain Goat"),
+  "name": string (e.g. "Extra-Fluffy Two-Hump Bactrian Camel"),
   "summary": string,
   "presetId": "timber_wolf" | "red_fox" | "forest_stag" | "grizzly_bear" | "twin_dragon" | "hydra_beast" | "winged_manticore" | "six_leg_hound" | "eight_leg_weaver",
   "role": "baddie" | "buddy" | "npc",
@@ -767,6 +795,9 @@ IMPORTANT FOR NATURAL ANIMALS:
   "canFly": boolean,
   "tailStyle": "none" | "bushy" | "dragonSpiked" | "club" | "stinger" | "shortStub" | "whip" | "bladeFin" | "twinFork",
   "pawStyle": "paw" | "claw" | "talon" | "hoof" | "arachnid" | "stump",
+  "pawScale": number (0.7..2.0, optional — use 1.55..1.9 for fat/big feet),
+  "pawWidth": number (0.7..2.0, optional),
+  "pawLength": number (0.7..2.0, optional),
   "spineSpikes": boolean,
   "bodyLength": number (0.75..1.65),
   "bodyWidth": number (0.75..1.55),
@@ -777,7 +808,53 @@ IMPORTANT FOR NATURAL ANIMALS:
   "accentColor": "#RRGGBB",
   "eyeColor": "#RRGGBB",
   "wingColor": "#RRGGBB",
-  "surfaceCoatMode": "none" | "furShort" | "furLong" | "furClumped" | "scalesFish" | "scalesDragon" | "scalesHex",
+  "neck": {
+    "length": number (0.2..1.45, e.g. 0.75 for camel, 1.25 for giraffe),
+    "segments": 2 | 3,
+    "pitchDeg": number (-15..78),
+    "curvature": number (-0.4..0.4, negative = camel U-dip, positive = horse arch),
+    "startRadius": number (0.1..0.42),
+    "midRadius": number (0.08..0.36),
+    "endRadius": number (0.08..0.32)
+  },
+  "torso": {
+    "midRadius": number (0.18..0.55),
+    "archY": number (-0.15..0.25),
+    "squashX": number (0.75..1.55)
+  },
+  "muzzle": {
+    "enabled": boolean,
+    "length": number (0.08..0.45),
+    "width": number (0.07..0.32),
+    "height": number (0.07..0.28),
+    "taper": number (0.45..1.1),
+    "tiltDeg": number (-15..25),
+    "splitCleft": number (0..0.6)
+  },
+  "surfaceCoatMode": "none" | "furShort" | "furLong" | "furThickBear" | "furClumped" | "scalesFish" | "scalesDragon" | "scalesHex",
+  "surfaceCoat": {
+    "mode": "none" | "furShort" | "furLong" | "furThickBear" | "furClumped" | "scalesFish" | "scalesDragon" | "scalesHex",
+    "intensity": number (0.2..1.0),
+    "density": number (0.6..2.0),
+    "scaleSize": number (0.6..1.9),
+    "clumpiness": number (0..0.9),
+    "tipColor": "#RRGGBB"
+  },
+  "customAnatomicalLobes": [
+    {
+      "id": string (e.g. "camel_hump_front"),
+      "label": string (e.g. "Front Camel Hump"),
+      "anchor": "chest" | "torso" | "hips" | "neck" | "head" | "muzzle" | "tail" | "frontPaws" | "rearPaws" | "allPaws",
+      "shape": "ellipsoid" | "capsule",
+      "offset": [x, y, z] (meters relative to anchor, +Y up, +Z forward),
+      "endOffset": [dx, dy, dz] (required for "capsule" shapes),
+      "radii": [r1, r2, r3] (ellipsoid [rx,ry,rz] or capsule [startR,midR,endR]),
+      "curvature": number (-0.5..0.5),
+      "blendScale": number (0.2..0.85),
+      "color": "#RRGGBB",
+      "mirrorX": boolean (optional, mirrors across left/right)
+    }
+  ],
   "expressionMood": "closed" | "open" | "angry" | "happy" | "shy",
   "primaryAttack": "clawSlash" | "groundPound" | "tailSmash" | "chargeGore" | "sonicRoar" | "fireBreath" | "iceBreath" | "waterJet" | "electricShock" | "poisonSpit" | "shadowBeam" | "solarBeam",
   "secondaryAttack": "clawSlash" | "groundPound" | "tailSmash" | "chargeGore" | "sonicRoar" | "fireBreath" | "iceBreath" | "waterJet" | "electricShock" | "poisonSpit" | "shadowBeam" | "solarBeam",

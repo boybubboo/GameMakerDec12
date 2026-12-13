@@ -414,6 +414,43 @@ export interface MonsterSculptData {
   boneOffsets?: MonsterSculptBoneOffset[];
 }
 
+export type MonsterLobeAnchor =
+  | 'chest'
+  | 'torso'
+  | 'hips'
+  | 'neck'
+  | 'head'
+  | 'muzzle'
+  | 'tail'
+  | 'frontPaws'
+  | 'rearPaws'
+  | 'allPaws';
+
+export interface MonsterAnatomicalLobe {
+  id?: string;
+  label?: string;
+  /** Bone/body region this custom anatomical feature attaches to */
+  anchor: MonsterLobeAnchor;
+  /** SDF primitive blended seamlessly into the creature's clay body & fur coat */
+  shape: 'ellipsoid' | 'capsule';
+  /** Local offset [x, y, z] in meters relative to anchor center (+Y up, +Z forward, +X right) */
+  offset: [number, number, number];
+  /** For ellipsoid: [rx, ry, rz] radii in meters; for capsule: [startRadius, midRadius, endRadius] */
+  radii: [number, number, number];
+  /** For capsule: end-point offset [dx, dy, dz] relative to `offset` */
+  endOffset?: [number, number, number];
+  /** Curvature bend for capsule shapes (-0.6..0.6) */
+  curvature?: number;
+  /** Smooth SDF blend factor (0.15..0.95, default 0.52) */
+  blendScale?: number;
+  /** Optional hex color override (defaults to creature bodyColor) */
+  color?: string;
+  /** Mirror symmetrically across the X axis */
+  mirrorX?: boolean;
+  /** 'add' (default) builds clay volume; 'sub' carves indentations */
+  op?: 'add' | 'sub';
+}
+
 export interface MonsterBlueprint {
   id: string;
   name: string;
@@ -500,6 +537,8 @@ export interface MonsterBlueprint {
   sketchProfiles?: Record<string, MonsterSketchProfiles>;
   /** 3D Clay Sculpt & Texture Stamp Data */
   sculptData?: MonsterSculptData;
+  /** Open-ended custom anatomical SDF lobes (humps, trunks, tusks, manes, padded feet, dorsal plates, etc.) */
+  customAnatomicalLobes?: MonsterAnatomicalLobe[];
 
   /** Pokemon-style Special Attacks & Passive Abilities */
   primaryAttack?: MonsterAttackType;

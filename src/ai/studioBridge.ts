@@ -3,6 +3,7 @@ import type { StageTab } from '../types/maker';
 
 export type AiStudioContextId =
   | 'world'
+  | 'building'
   | 'character'
   | 'creature'
   | 'motion'
@@ -158,6 +159,7 @@ export interface CharacterPromptGuide {
 
 export interface AiApplyOptions {
   modifyExisting?: boolean;
+  prompt?: string;
   characterGuide?: CharacterPromptGuide;
   platformerGuide?: PlatformerPromptGuide;
   drivingGuide?: DrivingPromptGuide;

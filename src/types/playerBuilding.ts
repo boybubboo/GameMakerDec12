@@ -143,7 +143,11 @@ export type CottagePieceId =
   | 'hangingHerbBundles'
   | 'mercantileCounter'
   | 'bankTellerCounter'
-  | 'tavernBarCounter';
+  | 'tavernBarCounter'
+  // Universal Parametric Spatial Primitives & AI-Synthesized Custom Props
+  | 'parametricStairs'
+  | 'carpetRunner'
+  | 'customCraftedProp';
 
 export interface CottageResourceCost {
   itemId: string;
@@ -307,6 +311,29 @@ export interface PlayerBuiltPiece {
   };
   /** Optional user-assigned interaction action/motion override for this placed object */
   interactAction?: CottageInteractAction;
+  /** Optional per-piece color/trim overrides for runners, carpets, or banners */
+  customColorHex?: string;
+  customAccentHex?: string;
+  /** Parametric stair configuration when pieceId === 'parametricStairs' */
+  stairConfig?: {
+    style: 'spiral' | 'straight';
+    steps?: number;
+    radius?: number;
+    rise?: number;
+    width?: number;
+    turns?: number;
+  };
+  /** Open-ended multi-part 3D prop primitives synthesized by the AI when pieceId === 'customCraftedProp' */
+  customPropParts?: {
+    shape: 'box' | 'cylinder' | 'sphere' | 'cone' | 'torus';
+    pos: [number, number, number];
+    size: [number, number, number];
+    rot?: [number, number, number];
+    color: string;
+    emissive?: string;
+    metalness?: number;
+    roughness?: number;
+  }[];
   /** Optional micro-controlled surface texture degradation, noise, bump depth, moss & moveable grunge */
   surfaceTreatment?: PieceSurfaceTreatment;
   placedAt: number;
@@ -436,6 +463,7 @@ export interface BuilderHudSnapshot {
   selectedMoveLabel: string | null;
   selectedMovePos: [number, number, number] | null;
   selectedMoveRotDeg: number | null;
+  selectedMoveScale?: number | null;
   /** Effective assigned Use-action for the currently selected piece (Move or Resize) */
   selectedActionTargetId: string | null;
   selectedActionTargetLabel: string | null;

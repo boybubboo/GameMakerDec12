@@ -80,6 +80,25 @@ import {
   type RpgPromptGuide,
   type RpgScenarioPreset,
 } from '../../ai/studioBridge';
+import {
+  BUILDING_PRECHECK_SYSTEM_PROMPT,
+  compileAiBuildingBlueprint,
+  normalizeBuildingPrecheckManifest,
+  type AiBuildingBlueprint,
+  type BuildingPrecheckManifest,
+} from '../../ai/buildingMakerAi';
+import { BlueprintCreatorModal } from '../world/BlueprintCreatorModal';
+import { BuildingStylePickerDrawer } from '../play/BuildingStylePickerDrawer';
+import {
+  blueprint2DToStructuralOverlay,
+  type Blueprint2DDocument,
+  type Blueprint2DStats,
+} from '../../types/blueprint2d';
+import {
+  setBuildingStyleLock,
+  useBuildingStyleLock,
+} from '../../ai/buildingStyleLock';
+import { sampleTerrainHeight } from '../../utils/terrain';
 import { createEntity } from '../../data/registries';
 import type { MakerStore } from '../../store/useMakerStore';
 import {
@@ -404,6 +423,17 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
   const [lastRawData, setLastRawData] = useState<Record<string, unknown> | null>(
     null
   );
+  const lastBuildingBlueprintRef = useRef<AiBuildingBlueprint | null>(null);
+  const lastApprovedChecklistRef = useRef<string>('');
+  const [buildingPrecheck, setBuildingPrecheck] = useState<BuildingPrecheckManifest | null>(null);
+  const [precheckAdditions, setPrecheckAdditions] = useState('');
+  const [blueprintModalOpen, setBlueprintModalOpen] = useState(false);
+  const [stylePickerOpen, setStylePickerOpen] = useState(false);
+  const [attachedBlueprint2D, setAttachedBlueprint2D] = useState<{
+    doc: Blueprint2DDocument;
+    stats: Blueprint2DStats;
+  } | null>(null);
+  const buildingStyleLock = useBuildingStyleLock();
   const [lastModelUsed, setLastModelUsed] = useState<string | null>(null);
   const [showJsonPreview, setShowJsonPreview] = useState(false);
   const [appliedOnce, setAppliedOnce] = useState(false);
@@ -513,6 +543,15 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
     const lvl = store.currentLevel;
     const proj = store.currentProject;
 
+    if (targetContext === 'building' && lvl) {
+      return {
+        levelName: lvl.name,
+        existingPieceCount: (lvl.promotedVillagePieces ?? []).length,
+        hasTerrain: Boolean(lvl.terrain),
+        previousBlueprint: modifyExisting ? (lastBuildingBlueprintRef.current ?? null) : null,
+      };
+    }
+
     if (targetContext === 'world' && lvl) {
       const envType = getEnvironmentType(lvl);
       return {
@@ -605,12 +644,39 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
     ) {
       return await liveBridge.applyResult(data, {
         modifyExisting: useModify,
+        prompt,
         characterGuide: activeCharGuide,
       });
     }
 
     if (targetContext === 'audio') {
       return await applyAudioScoreToStore(store, data, { modifyExisting: useModify });
+    }
+    if (targetContext === 'building') {
+      const terrain = store.currentLevel?.terrain ?? null;
+      const originY = terrain ? sampleTerrainHeight(terrain, 0, 0) : 0;
+      const checklistText =
+        typeof data.__approvedChecklistText === 'string'
+          ? data.__approvedChecklistText
+          : lastApprovedChecklistRef.current || prompt;
+      const result = compileAiBuildingBlueprint(data, [0, originY, 0], terrain, undefined, checklistText);
+      lastBuildingBlueprintRef.current = result.blueprint;
+      store.updateLevel(
+        `AI build: ${result.archetypeLabel}`,
+        (lvl) => {
+          const prev = lvl.promotedVillagePieces ?? [];
+          const basePieces = useModify
+            ? prev
+            : prev.filter((p) => !p.id.startsWith('ai_bldg_'));
+          return {
+            ...lvl,
+            ...(result.nextTerrain ? { terrain: result.nextTerrain } : {}),
+            promotedVillagePieces: [...basePieces, ...result.pieces],
+          };
+        },
+        true
+      );
+      return `${result.summary} — ${result.stages.join(' → ')}`;
     }
     if (targetContext === 'world') {
       return applyWorldTerraformToStore(store, data, {
@@ -637,7 +703,7 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
               (m) => m.name.toLowerCase() === selectedEnt.name.toLowerCase()
             )
           : undefined;
-      const { blueprint, summary } = sanitizeMonsterResult(data, baseBlueprint);
+      const { blueprint, summary } = sanitizeMonsterResult(data, baseBlueprint, prompt);
       store.saveCustomMonster(blueprint);
       if (
         selectedEnt &&
@@ -788,8 +854,9 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
     return 'Generated preview ready. Open its matching studio to apply.';
   };
 
-  const handleGenerate = async () => {
+  const handleGenerate = async (approvedBuildSpec?: string) => {
     const effectiveRequest =
+      approvedBuildSpec ||
       prompt.trim() ||
       (referenceImage
         ? 'Build a faithful 3D Maker model matching the uploaded visual guide image.'
@@ -801,6 +868,41 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
     setAppliedOnce(false);
 
     try {
+      // Step 1 (Building Maker Pre-Check): Digest prompt + optional 2D blueprint + optional reference image into an editable checklist before building
+      if (targetContext === 'building' && !approvedBuildSpec) {
+        const bpBlock = attachedBlueprint2D
+          ? `\nATTACHED 2D SCHEMATIC BLUEPRINT ("${attachedBlueprint2D.doc.title}"):\n- Exact Metrics: ${attachedBlueprint2D.stats.summaryText}\n- Tagged Rooms/Zones: ${attachedBlueprint2D.stats.roomLabels.join(', ') || 'Main Structure'}\n- Floors Used: ${attachedBlueprint2D.stats.floorsUsed.join(', ')}\nInclude ONLY the drawn rooms, dimensions, doors, windows, and features present in this blueprint. ${
+              attachedBlueprint2D.stats.towerCount === 0 &&
+              attachedBlueprint2D.stats.stairCount === 0 &&
+              !attachedBlueprint2D.stats.hasDungeon &&
+              !attachedBlueprint2D.stats.hasMoatOrWater
+                ? 'There are ZERO towers, ZERO stairs, ZERO moat, and ZERO dungeon in this blueprint — do NOT mention or add them.'
+                : ''
+            }`
+          : '';
+        const styleBlock = buildingStyleLock
+          ? `\nLOCKED BUILDING MATERIAL & STYLE KIT:\n- Wall Material: ${buildingStyleLock.wallMaterial}\n- Roof Material: ${buildingStyleLock.roofMaterial}\n- Foundation Stone: ${buildingStyleLock.foundationMaterial}\n- Door Type: ${buildingStyleLock.doorStyle}\n- Window Type: ${buildingStyleLock.windowStyle}\n- Weathering Mood: ${buildingStyleLock.weatheringMood} (weathering=${buildingStyleLock.weathering}, mossiness=${buildingStyleLock.mossiness})\nHonor these locked material choices explicitly in your Pre-Check checklist.`
+          : '';
+        const precheckRes = await runContextualAiGeneration({
+          prefs,
+          systemPrompt: BUILDING_PRECHECK_SYSTEM_PROMPT,
+          userPrompt: `USER REQUEST:\n${effectiveRequest}${bpBlock}${styleBlock}\n\n${
+            referenceImage
+              ? 'A visual guide / blueprint image is attached. Inspect its layout, silhouette, materials, colors, towers, roofs, openings, and focal props carefully and summarize them in visualNotes and checklist.'
+              : 'No reference image attached.'
+          }`,
+          referenceImage,
+        });
+        const manifest = normalizeBuildingPrecheckManifest(precheckRes.data, effectiveRequest);
+        setBuildingPrecheck(manifest);
+        setPrecheckAdditions('');
+        setLastModelUsed(precheckRes.modelUsed);
+        setStatusBanner(
+          `Pre-check ready (${manifest.checklist.length} planned items). Review or add tweaks below, then click "Approve & Build".`
+        );
+        return;
+      }
+
       const snapshot = buildCurrentSnapshot();
       const { systemPrompt, userPrompt } = buildContextualAiPrompts({
         context: targetContext,
@@ -823,11 +925,51 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
         referenceImage,
       });
 
-      setLastRawData(res.data);
+      const blueprintOverlay =
+        targetContext === 'building' && attachedBlueprint2D
+          ? blueprint2DToStructuralOverlay(attachedBlueprint2D.doc)
+          : null;
+      const mergedBuildingData =
+        targetContext === 'building'
+          ? {
+              ...res.data,
+              ...(blueprintOverlay
+                ? {
+                    wings: blueprintOverlay.wings ?? res.data.wings,
+                    towers: blueprintOverlay.towers ?? res.data.towers,
+                    stairs:
+                      blueprintOverlay.stairs && blueprintOverlay.stairs.length > 0
+                        ? blueprintOverlay.stairs
+                        : res.data.stairs,
+                    undergroundChambers:
+                      blueprintOverlay.undergroundChambers && blueprintOverlay.undergroundChambers.length > 0
+                        ? blueprintOverlay.undergroundChambers
+                        : res.data.undergroundChambers,
+                  }
+                : {}),
+              ...(buildingStyleLock
+                ? {
+                    craftsmanship: {
+                      ...(res.data.craftsmanship && typeof res.data.craftsmanship === 'object'
+                        ? (res.data.craftsmanship as Record<string, unknown>)
+                        : {}),
+                      stylePack: buildingStyleLock.stylePack,
+                      wallMaterial: buildingStyleLock.wallMaterial,
+                      roofMaterial: buildingStyleLock.roofMaterial,
+                      foundationMaterial: buildingStyleLock.foundationMaterial,
+                      weathering: buildingStyleLock.weathering,
+                      mossiness: buildingStyleLock.mossiness,
+                    },
+                  }
+                : {}),
+              __approvedChecklistText: approvedBuildSpec || lastApprovedChecklistRef.current || effectiveRequest,
+            }
+          : res.data;
+      setLastRawData(mergedBuildingData);
       setLastModelUsed(res.modelUsed);
 
       if (prefs.autoApplyOnGenerate) {
-        const summary = await applyGeneratedData(res.data, modifyExisting);
+        const summary = await applyGeneratedData(mergedBuildingData, modifyExisting);
         setAppliedOnce(true);
         setStatusBanner(summary);
       } else {
@@ -840,6 +982,27 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
     } finally {
       setGenerating(false);
     }
+  };
+
+  const handleApproveBuildingPrecheck = async () => {
+    if (!buildingPrecheck || generating) return;
+    const approvedItems = buildingPrecheck.checklist
+      .filter((item) => item.included)
+      .map((item) => `- [${item.category}] ${item.label}: ${item.detail}`)
+      .join('\n');
+    const extras = precheckAdditions.trim();
+    const approvedSpec = [
+      `ORIGINAL USER REQUEST: ${prompt.trim() || buildingPrecheck.title}`,
+      buildingPrecheck.visualNotes ? `REFERENCE IMAGE ANALYSIS: ${buildingPrecheck.visualNotes}` : '',
+      `APPROVED BUILD CHECKLIST (IMPLEMENT ONLY THESE APPROVED ITEMS):\n${approvedItems}`,
+      extras ? `ADDITIONAL USER REQUESTS FROM PRE-CHECK:\n${extras}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+    lastApprovedChecklistRef.current = approvedSpec;
+    setBuildingPrecheck(null);
+    setPrecheckAdditions('');
+    await handleGenerate(approvedSpec);
   };
 
   const handleUploadRefImage = async (file: File) => {
@@ -1122,6 +1285,7 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
 
   const selectableContexts: AiStudioContextId[] = [
     'world',
+    'building',
     'logic',
     'character',
     'creature',
@@ -1298,7 +1462,7 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
                   }`}
                 >
                   <span>Target Studio Context</span>
-                  {!['world', 'logic', 'motion', 'interface', 'cast', 'audio'].includes(
+                  {!['world', 'building', 'logic', 'motion', 'interface', 'cast', 'audio'].includes(
                     targetContext
                   ) && (
                     <button
@@ -1424,8 +1588,69 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
               </div>
             )}
 
+            {/* 2D Blueprint Designer Launcher (Building Maker AI) */}
+            {targetContext === 'building' && (
+              <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-400/35 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-extrabold text-sky-900 dark:text-sky-200 uppercase tracking-wider">
+                      📐 2D Blueprint Schematics
+                    </div>
+                    <div className="text-[10px] text-sky-800/80 dark:text-sky-200/75">
+                      Sketch exact rooms, sizes, doors, towers, stairs &amp; dungeons on a 2m grid
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setBlueprintModalOpen(true)}
+                      className="px-2 py-1.5 rounded-lg text-[10px] font-extrabold bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-sm transition"
+                    >
+                      {attachedBlueprint2D ? 'Edit Blueprint' : '📐 Blueprint'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStylePickerOpen((v) => !v)}
+                      className="px-2 py-1.5 rounded-lg text-[10px] font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm transition"
+                    >
+                      {buildingStyleLock ? '🎨 Materials ✓' : '🎨 Materials'}
+                    </button>
+                  </div>
+                </div>
+                {attachedBlueprint2D && (
+                  <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-sky-950/50 border border-sky-400/30 text-[10px] text-sky-100">
+                    <span className="font-semibold truncate">
+                      📐 Blueprint Locked: {attachedBlueprint2D.doc.title} ({attachedBlueprint2D.stats.summaryText})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAttachedBlueprint2D(null)}
+                      className="text-rose-300 hover:underline font-bold shrink-0"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                )}
+                {buildingStyleLock && (
+                  <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-amber-950/60 border border-amber-400/40 text-[10px] text-amber-100">
+                    <span className="font-semibold truncate">
+                      🎨 Materials Locked: {buildingStyleLock.wallMaterial} • {buildingStyleLock.roofMaterial} • {buildingStyleLock.doorStyle} door ({buildingStyleLock.weatheringMood})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setBuildingStyleLock(null)}
+                      className="text-rose-300 hover:underline font-bold shrink-0"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Visual Guide Image Upload (Multimodal) */}
-            {(targetContext === 'character' ||
+            {(targetContext === 'building' ||
+              targetContext === 'character' ||
               targetContext === 'creature' ||
               targetContext === 'object' ||
               targetContext === 'plant' ||
@@ -2453,6 +2678,92 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
               </div>
             )}
 
+            {buildingPrecheck && targetContext === 'building' && (
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/40 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-extrabold text-amber-900 dark:text-amber-200 uppercase tracking-wider">
+                      Architectural Pre-Check — {buildingPrecheck.title}
+                    </div>
+                    <div className="text-[10px] text-amber-800/85 dark:text-amber-200/80 mt-0.5">
+                      {buildingPrecheck.visualNotes}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setBuildingPrecheck(null)}
+                    className="text-[10px] font-bold text-amber-700 dark:text-amber-300 hover:underline shrink-0"
+                  >
+                    Discard
+                  </button>
+                </div>
+
+                <div className="space-y-1 max-h-48 overflow-y-auto pr-1">
+                  {buildingPrecheck.checklist.map((item) => (
+                    <label
+                      key={item.id}
+                      className="flex items-start gap-2 p-1.5 rounded-lg bg-white/70 dark:bg-[#171B26]/80 border border-amber-500/20 cursor-pointer text-[11px]"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={item.included}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setBuildingPrecheck((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  checklist: prev.checklist.map((c) =>
+                                    c.id === item.id ? { ...c, included: checked } : c
+                                  ),
+                                }
+                              : null
+                          );
+                        }}
+                        className="mt-0.5 accent-amber-600 shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-slate-800 dark:text-slate-100">{item.label}</span>
+                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-900 dark:text-amber-200 font-bold uppercase">
+                            {item.category}
+                          </span>
+                        </div>
+                        {item.detail && (
+                          <div className="text-[10px] text-slate-600 dark:text-slate-300 leading-snug">
+                            {item.detail}
+                          </div>
+                        )}
+                      </div>
+                    </label>
+                  ))}
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-semibold text-amber-900 dark:text-amber-200">
+                    {buildingPrecheck.followUpQuestion}
+                  </div>
+                  <input
+                    type="text"
+                    value={precheckAdditions}
+                    onChange={(e) => setPrecheckAdditions(e.target.value)}
+                    placeholder="Add anything missing (e.g. iron cages in dungeon, golden banners, taller east tower)..."
+                    className="w-full px-2.5 py-1.5 rounded-lg text-[11px] bg-white dark:bg-[#141821] border border-amber-500/35 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-amber-500"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={generating}
+                      onClick={() => void handleApproveBuildingPrecheck()}
+                      className="flex-1 py-2 px-3 rounded-lg text-[11px] font-extrabold bg-amber-600 hover:bg-amber-500 text-white shadow-sm transition disabled:opacity-50"
+                    >
+                      {generating ? 'Building Approved Plan...' : 'Approve & Build in 3D'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {statusBanner && (
               <div className="p-2.5 rounded-xl bg-[#20B46A]/15 border border-[#20B46A]/35 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200 flex items-start gap-2">
                 <Check size={13} className="shrink-0 text-[#20B46A] mt-0.5" />
@@ -3330,6 +3641,37 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
           </div>
         )}
       </div>
+      <BuildingStylePickerDrawer
+        open={stylePickerOpen}
+        initialLock={buildingStyleLock}
+        onClose={() => setStylePickerOpen(false)}
+        onLockAndSendToAi={(lock) => {
+          setBuildingStyleLock(lock);
+          setStylePickerOpen(false);
+          setStatusBanner(
+            `Materials locked (${lock.wallMaterial} walls, ${lock.roofMaterial} roof, ${lock.doorStyle} door). Type your prompt & click Generate!`
+          );
+        }}
+      />
+      <BlueprintCreatorModal
+        open={blueprintModalOpen}
+        initialBlueprint={attachedBlueprint2D?.doc ?? null}
+        onClose={() => setBlueprintModalOpen(false)}
+        onApply={({ blueprint, stats, previewPngBase64 }) => {
+          setAttachedBlueprint2D({ doc: blueprint, stats });
+          if (previewPngBase64) {
+            setReferenceImage({
+              mimeType: 'image/png',
+              data: previewPngBase64,
+              fileName: `${blueprint.title.replace(/[^a-z0-9_-]/gi, '_')}.png`,
+            });
+          }
+          setBlueprintModalOpen(false);
+          setStatusBanner(
+            `Blueprint "${blueprint.title}" attached (${stats.summaryText}). Describe your style & click Generate for Pre-Check!`
+          );
+        }}
+      />
     </div>
   );
 };

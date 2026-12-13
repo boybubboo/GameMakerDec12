@@ -522,6 +522,7 @@ export function buildMonsterSurfaceCoat(
   const midCol = new THREE.Color();
   const tipColFinal = new THREE.Color();
   const flowDir = new THREE.Vector3();
+  const poleSweepDir = new THREE.Vector3();
   const sideDir = new THREE.Vector3();
   const bladeNorm = new THREE.Vector3();
   const coatTipCol = new THREE.Color(coat.tipColor || '#FDE68A');
@@ -599,10 +600,42 @@ export function buildMonsterSurfaceCoat(
 
       const nDotF = sampleNorm.dot(flowDir);
       flowDir.addScaledVector(sampleNorm, -nDotF);
-      if (flowDir.lengthSq() < 1e-5) {
+      const projLen = flowDir.length();
+      let poleBlend = 0;
+
+      // Eliminate radial "cowlick / starburst" bald poles on the forehead crown & muzzle tip:
+      // when surface normal directly opposes flowDir (nDotF -> -1), smoothly blend into a
+      // consistent non-radial sweep direction (sweeping back over the crown or up the nose bridge)
+      // instead of parting all surrounding fur tufts outward away from the pole.
+      if (nDotF < -0.52) {
+        poleBlend = THREE.MathUtils.smoothstep(-nDotF, 0.52, 0.94);
+        // On forward-facing muzzle tips (normal.z > 0.78), sweep upward over the nose bridge;
+        // on upward-facing crowns/foreheads, sweep smoothly backward toward the ears/neck.
+        if (sampleNorm.z > 0.78 && Math.abs(sampleNorm.y) < 0.55) {
+          poleSweepDir.set(0.05, 0.96, -0.26).normalize();
+        } else {
+          poleSweepDir.set(0.06, 0.22, -0.97).normalize();
+        }
+        poleSweepDir.addScaledVector(sampleNorm, -sampleNorm.dot(poleSweepDir));
+        if (poleSweepDir.lengthSq() < 1e-4) {
+          poleSweepDir.set(1, 0, 0).addScaledVector(sampleNorm, -sampleNorm.x);
+        }
+        poleSweepDir.normalize();
+
+        if (projLen > 1e-4) {
+          flowDir.divideScalar(projLen).lerp(poleSweepDir, poleBlend).normalize();
+        } else {
+          flowDir.copy(poleSweepDir);
+        }
+      } else if (projLen < 1e-4) {
         flowDir.set(0, -1, 0).addScaledVector(sampleNorm, sampleNorm.y);
+        if (flowDir.lengthSq() < 1e-4) {
+          flowDir.set(0, 0, -1).addScaledVector(sampleNorm, sampleNorm.z);
+        }
+        flowDir.normalize();
+      } else {
+        flowDir.divideScalar(projLen);
       }
-      flowDir.normalize();
 
       const clumpWave = Math.sin(samplePos.y * 22 + samplePos.x * 16 + samplePos.z * 20) * 0.22 * clumpiness;
       const randomJitter = (h3 - 0.5) * 0.2 * (1 - clumpiness * 0.45);
@@ -611,9 +644,11 @@ export function buildMonsterSurfaceCoat(
       flowDir.addScaledVector(sideDir, clumpWave + randomJitter).normalize();
       sideDir.crossVectors(sampleNorm, flowDir).normalize();
 
-      const normalLift = isFeathers
-        ? THREE.MathUtils.lerp(0.006, 0.28, Math.pow(firmness, 1.4))
-        : THREE.MathUtils.lerp(0.005, 0.72, Math.pow(firmness, 1.4));
+      const poleLiftBoost = poleBlend * 0.24;
+      const normalLift =
+        (isFeathers
+          ? THREE.MathUtils.lerp(0.006, 0.28, Math.pow(firmness, 1.4))
+          : THREE.MathUtils.lerp(0.005, 0.72, Math.pow(firmness, 1.4))) + poleLiftBoost;
       const gravityDroop = THREE.MathUtils.lerp(0.38, -0.05, firmness);
       const archMult = THREE.MathUtils.lerp(0.12, 1.0, firmness);
 
@@ -650,18 +685,20 @@ export function buildMonsterSurfaceCoat(
         const alongNorm2 = bLen * (normalLift * 0.78 + (sp.archN - gravityDroop * 0.22) * archMult);
 
         const vFoldDepth = bHw * (isFeathers ? 0.14 : 0.26);
-        const rootHw = bHw * (isFeathers ? 0.38 : 0.52);
+        const rootHw = bHw * (isFeathers ? 0.38 : 0.58);
         const rootEmbed = 0.0032;
+        // Shift blade root slightly backward along -flowDir so tufts overlap across crowns & snout tips with zero bare skin gaps
+        const rootBack = bLen * (0.12 + poleBlend * 0.16);
 
         furPositions.push(
-          samplePos.x + sideDir.x * (rootOffX - rootHw) - sampleNorm.x * rootEmbed,
-          samplePos.y + sideDir.y * (rootOffX - rootHw) - sampleNorm.y * rootEmbed,
-          samplePos.z + sideDir.z * (rootOffX - rootHw) - sampleNorm.z * rootEmbed
+          samplePos.x + sideDir.x * (rootOffX - rootHw) - flowDir.x * rootBack - sampleNorm.x * rootEmbed,
+          samplePos.y + sideDir.y * (rootOffX - rootHw) - flowDir.y * rootBack - sampleNorm.y * rootEmbed,
+          samplePos.z + sideDir.z * (rootOffX - rootHw) - flowDir.z * rootBack - sampleNorm.z * rootEmbed
         );
         furPositions.push(
-          samplePos.x + sideDir.x * (rootOffX + rootHw) - sampleNorm.x * rootEmbed,
-          samplePos.y + sideDir.y * (rootOffX + rootHw) - sampleNorm.y * rootEmbed,
-          samplePos.z + sideDir.z * (rootOffX + rootHw) - sampleNorm.z * rootEmbed
+          samplePos.x + sideDir.x * (rootOffX + rootHw) - flowDir.x * rootBack - sampleNorm.x * rootEmbed,
+          samplePos.y + sideDir.y * (rootOffX + rootHw) - flowDir.y * rootBack - sampleNorm.y * rootEmbed,
+          samplePos.z + sideDir.z * (rootOffX + rootHw) - flowDir.z * rootBack - sampleNorm.z * rootEmbed
         );
 
         const midX = (rootOffX + tipSplayX) * 0.5;

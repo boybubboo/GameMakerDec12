@@ -181,6 +181,8 @@ import {
   type ActiveBlockToolAdjustments,
   WorldDomainInspector,
 } from '../world/WorldDomainInspector';
+import { BuildingStylePickerDrawer } from '../play/BuildingStylePickerDrawer';
+import { setBuildingStyleLock, useBuildingStyleLock } from '../../ai/buildingStyleLock';
 import type { BridgePieceKind } from '../../utils/terrain/roadBridges';
 import { LeftAssetsPanel, MAKER_ASSET_DRAG_MIME } from '../world/LeftAssetsPanel';
 import { AtmospherePreviewViewport } from '../world/AtmospherePreviewViewport';
@@ -262,6 +264,8 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
   const [bridgePickActive, setBridgePickActive] = useState(false);
   const [bridgePickKind, setBridgePickKind] = useState<BridgePieceKind>('ropeSlatBridge');
   const [bridgeAnchorStart, setBridgeAnchorStart] = useState<[number, number, number] | null>(null);
+  const [worldStyleDrawerOpen, setWorldStyleDrawerOpen] = useState(false);
+  const worldStyleLock = useBuildingStyleLock();
   const tool = store.worldTool;
   const setTool = store.setWorldTool;
   const brush = store.terrainBrush;
@@ -4862,52 +4866,65 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
           (store.activeWorldDomain === 'buildings' ||
             (activeTool === 'add' && addPaletteMode === 'blocks' && !activePlaceFxTemplate)) && (
             <div
-              className={`pointer-events-auto w-full max-w-[660px] rounded-2xl p-2.5 space-y-2 ${SKEUO_CHROME_BAR}`}
+              className={`pointer-events-auto w-full max-w-[780px] rounded-2xl px-2.5 py-1.5 space-y-1.5 ${SKEUO_CHROME_BAR}`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <div className="flex flex-wrap items-center gap-1">
-                  {BUILDING_MATERIALS.map((mat) => (
-                    <button
-                      key={mat.id}
-                      type="button"
-                      onClick={() => setActiveBuildMaterial(mat.id)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-black border-2 transition-colors ${
-                        activeBuildMaterial === mat.id
-                          ? 'border-[#254230] bg-[#F3C454] text-[#171C18]'
-                          : 'border-[#3F6E51]/60 bg-white/8 text-[#E2EFE6] hover:bg-white/15'
-                      }`}
-                    >
-                      <span
-                        className="w-3 h-3 rounded-xs border border-black/35 shrink-0"
-                        style={{ backgroundColor: mat.swatch }}
-                      />
-                      <span>{mat.label}</span>
-                    </button>
-                  ))}
+              {/* Thin Top Action & Material Bar (Replaces fat 7-row tray!) */}
+              <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                <div className="flex items-center gap-1.5 overflow-x-auto maker-scroll">
+                  <button
+                    type="button"
+                    onClick={() => setWorldStyleDrawerOpen((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-black border-2 shrink-0 transition ${
+                      worldStyleDrawerOpen || worldStyleLock
+                        ? 'border-[#254230] bg-[#F3C454] text-[#171C18]'
+                        : 'border-[#F3C454]/70 bg-[#F3C454]/15 text-[#FDE68A] hover:bg-[#F3C454]/25'
+                    }`}
+                    title="Open visual Material & Style Picker with tick boxes and Send to AI"
+                  >
+                    <span
+                      className="w-3 h-3 rounded-xs border border-black/40 shrink-0"
+                      style={{
+                        backgroundColor:
+                          BUILDING_MATERIALS.find((m) => m.id === activeBuildMaterial)?.swatch ?? '#8A8F99',
+                      }}
+                    />
+                    <span>
+                      {worldStyleLock
+                        ? `🎨 Materials Locked (${BUILDING_MATERIALS.find((m) => m.id === worldStyleLock.wallMaterial)?.label ?? worldStyleLock.wallMaterial})`
+                        : `🎨 Pick Materials → AI (${BUILDING_MATERIALS.find((m) => m.id === activeBuildMaterial)?.label ?? activeBuildMaterial})`}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setContextualAiPanelOpen(true, 'building')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-black border-2 border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 shrink-0"
+                  >
+                    <span>✨ Building AI</span>
+                  </button>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => toggleKeepToolAdjustments()}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-black border-2 ${
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-black border ${
                       keepToolAdjustments
                         ? 'bg-[#F3C454] border-[#254230] text-[#171C18]'
                         : 'bg-white/8 border-[#3F6E51]/60 text-[#C8D6CD]'
                     }`}
                   >
-                    <SlidersHorizontal size={12} />
+                    <SlidersHorizontal size={11} />
                     <span>Keep: {keepToolAdjustments ? 'ON' : 'OFF'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setCurveGuideEnabled((v) => !v)}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-black border-2 ${
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-black border ${
                       curveGuideEnabled
                         ? 'bg-[#2BB673] border-[#1F402C] text-white'
                         : 'bg-white/8 border-[#3F6E51]/60 text-[#C8D6CD]'
                     }`}
                   >
-                    <Spline size={12} />
+                    <Spline size={11} />
                     <span>Curve ({Math.round(computeCurveLength(buildingCurve))}m)</span>
                   </button>
                 </div>
@@ -5699,6 +5716,18 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
           onClose={() => setChatBubbleTargetId(null)}
         />
       )}
+
+      <BuildingStylePickerDrawer
+        open={worldStyleDrawerOpen}
+        initialLock={worldStyleLock}
+        onClose={() => setWorldStyleDrawerOpen(false)}
+        onLockAndSendToAi={(lock) => {
+          setBuildingStyleLock(lock);
+          setActiveBuildMaterial(lock.wallMaterial);
+          setWorldStyleDrawerOpen(false);
+          setContextualAiPanelOpen(true, 'building');
+        }}
+      />
     </div>
   );
 };

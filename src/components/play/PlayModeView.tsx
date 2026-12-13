@@ -35,6 +35,12 @@ import {
 } from '../../three/gameplay/platformerRuntime';
 import { PlayerBuildingRuntime } from '../../three/architecture/playerBuildingRuntime';
 import { buildVillageStreetBuntingGroup } from '../../three/architecture/storybookBuildingDetails';
+import {
+  buildHandcraftedStructureFromPrompt,
+  compileAiBuildingBlueprint,
+  type AiBuildingBlueprint,
+} from '../../ai/buildingMakerAi';
+import { useRegisterStudioAiBridge } from '../../ai/studioBridge';
 import { PlayerBuilderDock } from './PlayerBuilderDock';
 import {
   InGameWorldBuilderRuntime,
@@ -630,6 +636,7 @@ export const PlayModeView: React.FC<{ store: MakerStore }> = ({ store }) => {
   const worldBuilderCategoryRef = useRef<WorldBuilderCategory | null>(null);
   worldBuilderCategoryRef.current = worldBuilderCategory;
   const [worldBuilderHud, setWorldBuilderHud] = useState<InGameWorldBuilderHudState | null>(null);
+  const lastAiBuildingBlueprintRef = useRef<AiBuildingBlueprint | null>(null);
   const heroPoseForBuilderRef = useRef({ x: 0, y: 0, z: 0, yaw: 0 });
   const [builderHud, setBuilderHud] = useState<BuilderHudSnapshot>(() => ({
     active: false,
@@ -909,6 +916,58 @@ export const PlayModeView: React.FC<{ store: MakerStore }> = ({ store }) => {
       window.dispatchEvent(new CustomEvent('maker-world-builder-studio', { detail: { open: false } }));
     };
   }, [worldBuilderPhase]);
+
+  // Register live Building Maker AI Studio Bridge whenever Building Maker is active in Play Mode
+  useRegisterStudioAiBridge(
+    builderHud.active
+      ? {
+          id: 'play-mode-building-maker',
+          context: 'building',
+          title: 'Building Maker AI',
+          subtitle: 'Designs hero-scale piece-by-piece architecture, courtyards, moats & drawbridges',
+          saveLabel: 'Build Piece-by-Piece',
+          getSnapshot: () => ({
+            mode: 'playModeBuildingMaker',
+            existingPieceCount: playerBuilderRef.current?.getPieces().length ?? 0,
+            previousBlueprint: lastAiBuildingBlueprintRef.current ?? null,
+          }),
+          applyResult: (rawData, opts) => {
+            const builder = playerBuilderRef.current;
+            if (!builder) return 'Building Maker is not active.';
+            const pose = heroPoseForBuilderRef.current;
+            const yaw = inputRef.current.cameraYaw ?? 0;
+            const tx = pose.x - Math.sin(yaw) * 14.0;
+            const tz = pose.z - Math.cos(yaw) * 14.0;
+            const sampleY = (x: number, z: number) => builder.sampleGroundY(x, z);
+            const ty = sampleY(tx, tz);
+            const curTerrain = store.currentLevel?.terrain ?? null;
+            const approvedText =
+              typeof rawData.__approvedChecklistText === 'string'
+                ? rawData.__approvedChecklistText
+                : undefined;
+            const result = compileAiBuildingBlueprint(rawData, [tx, ty, tz], curTerrain, sampleY, approvedText);
+            lastAiBuildingBlueprintRef.current = result.blueprint;
+            builder.appendBuiltPieces(result.pieces, Boolean(opts?.modifyExisting));
+            store.updateLevel(
+              `AI build: ${result.archetypeLabel}`,
+              (lvl) => {
+                const prev = lvl.promotedVillagePieces ?? [];
+                const base = opts?.modifyExisting
+                  ? prev
+                  : prev.filter((p) => !p.id.startsWith('ai_bldg_'));
+                return {
+                  ...lvl,
+                  ...(result.nextTerrain ? { terrain: result.nextTerrain } : {}),
+                  promotedVillagePieces: [...base, ...result.pieces],
+                };
+              },
+              true
+            );
+            return `${result.summary} — ${result.stages.join(' → ')}`;
+          },
+        }
+      : null
+  );
 
   const saveWorldBuilderToLevel = useCallback(() => {
     const wb = worldBuilderRef.current;
@@ -23408,6 +23467,10 @@ export const PlayModeView: React.FC<{ store: MakerStore }> = ({ store }) => {
               );
             }
             if (gpuWeather) {
+              const isUnderRoof = Boolean(
+                playerBuilderRef.current?.isPointUnderRoof(heroX, heroY, heroZ)
+              );
+              gpuWeather.group.visible = _diag.weatherAndSnow && !isUnderRoof;
               const gpuWeatherKind = activeWeatherKind === 'leaves' ? 'none' : activeWeatherKind;
               const weatherAmt =
                 activeWeatherKind === 'storm'
@@ -27019,6 +27082,19 @@ export const PlayModeView: React.FC<{ store: MakerStore }> = ({ store }) => {
           onOpenCategoryLauncher={openWorldBuilderLauncher}
           onSelectCategory={(cat) => playerBuilderRef.current?.selectCategory(cat)}
           onSelectPiece={(id) => playerBuilderRef.current?.selectPiece(id)}
+          onBuildFromAiPrompt={(prompt) => {
+            const builder = playerBuilderRef.current;
+            if (!builder) return null;
+            const pose = heroPoseForBuilderRef.current;
+            const yaw = inputRef.current.cameraYaw ?? 0;
+            const tx = pose.x - Math.sin(yaw) * 9.0;
+            const tz = pose.z - Math.cos(yaw) * 9.0;
+            const sampleY = (x: number, z: number) => builder.sampleGroundY(x, z);
+            const ty = sampleY(tx, tz);
+            const result = buildHandcraftedStructureFromPrompt(prompt, [tx, ty, tz], sampleY);
+            const added = builder.appendBuiltPieces(result.pieces, false);
+            return { summary: result.summary, pieceCount: added };
+          }}
           onSelectMaterial={(mat) => playerBuilderRef.current?.selectMaterial(mat)}
           onSelectStylePack={(pack) => playerBuilderRef.current?.selectStylePack(pack)}
           onToggleBirdEye={() => {
@@ -27041,6 +27117,9 @@ export const PlayModeView: React.FC<{ store: MakerStore }> = ({ store }) => {
           onToggleResizeMode={() => playerBuilderRef.current?.toggleResizeMode()}
           onToggleMoveMode={() => playerBuilderRef.current?.toggleMoveMode()}
           onNudgeMovePos={(patch) => playerBuilderRef.current?.nudgeSelectedMovePos(patch)}
+          onRotateSelectedMove={(deg) => playerBuilderRef.current?.rotateSelectedMove(deg)}
+          onScaleSelectedMove={(sc) => playerBuilderRef.current?.scaleSelectedMove(sc)}
+          onSnapSelectedDown={() => playerBuilderRef.current?.snapSelectedMoveDownToSupport()}
           onDoneMove={() => playerBuilderRef.current?.clearSelectedMove()}
           onSetPieceAction={(pieceId, action) =>
             playerBuilderRef.current?.setPieceInteractAction(pieceId, action)

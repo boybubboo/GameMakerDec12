@@ -333,8 +333,15 @@ export function buildQuadrupedMonsterMesh(
       const f0 = s / segs;
       const f1 = (s + 1) / segs;
       const pEnd = neckRootPos.clone().addScaledVector(neckDir, bp.neck.length * f1);
-      // Slight organic S-curve arch on longer necks
-      pEnd.y += Math.sin(f1 * Math.PI) * bp.neck.length * 0.08;
+      // Organic S-curve / U-curve arch on necks (negative curvature dips like a camel, positive arches like a horse)
+      const neckCurveAmt = THREE.MathUtils.clamp(
+        typeof bp.neck.curvature === 'number' && Math.abs(bp.neck.curvature) > 0.001
+          ? bp.neck.curvature
+          : 0.08,
+        -0.45,
+        0.45
+      );
+      pEnd.y += Math.sin(f1 * Math.PI) * bp.neck.length * neckCurveAmt;
       neckPts.push(pEnd);
       const b = registerBone(`MonsterNeck_${h}_${s}`, parentForNeck, neckPts[s]);
       neckBones.push(b);
@@ -528,6 +535,14 @@ export function buildQuadrupedMonsterMesh(
   // 3. Multi-Pedal Legs (Front, Mid, Rear) with Articulated Bones & SDF Clays
   // ---------------------------------------------------------------------------
   const legs: QuadrupedLegRig[] = [];
+  const pawAnchorInfos: Array<{
+    pairIndex: number;
+    side: -1 | 1;
+    pos: THREE.Vector3;
+    boneIdx: number;
+    legGroup: number;
+    partKey: MonsterPartKey;
+  }> = [];
   const clawColorRgb = hexToRgbTuple(bp.frontLegs.clawColor);
 
   for (let p = 0; p < legPairs; p++) {
@@ -703,6 +718,15 @@ export function buildQuadrupedMonsterMesh(
           }
         }
       }
+
+      pawAnchorInfos.push({
+        pairIndex: p,
+        side,
+        pos: pawPos.clone(),
+        boneIdx: pawIdx,
+        legGroup,
+        partKey,
+      });
 
       legs.push({
         side,
@@ -951,6 +975,173 @@ export function buildQuadrupedMonsterMesh(
     bones.indexOf(hipsBone),
     preEval
   );
+
+  // ---------------------------------------------------------------------------
+  // 6b. Open-Ended Custom Anatomical SDF Lobes (Humps, Trunks, Tusks, Manes, Padded Feet, etc.)
+  // ---------------------------------------------------------------------------
+  if (Array.isArray(bp.customAnatomicalLobes) && bp.customAnatomicalLobes.length > 0) {
+    const chestBoneIdx = bones.indexOf(chestBone);
+    const torsoBoneIdx = bones.indexOf(torsoBone);
+    const hipsBoneIdx = bones.indexOf(hipsBone);
+    const primaryHeadInfo = headInfos[0];
+    const primaryNeckBone = heads[0]?.neckBones[Math.floor((heads[0]?.neckBones.length ?? 1) / 2)];
+    const primaryNeckIdx = primaryNeckBone ? bones.indexOf(primaryNeckBone) : chestBoneIdx;
+    const primaryNeckWorld = new THREE.Vector3();
+    if (primaryNeckBone) {
+      primaryNeckBone.getWorldPosition(primaryNeckWorld);
+    } else {
+      primaryNeckWorld.copy(chestFront);
+    }
+    const tailAnchorBoneIdx =
+      tailSegments.length > 0 ? bones.indexOf(tailSegments[Math.floor(tailSegments.length / 2)]) : hipsBoneIdx;
+
+    for (const lobe of bp.customAnatomicalLobes) {
+      if (!lobe || !Array.isArray(lobe.offset) || !Array.isArray(lobe.radii)) continue;
+      const lobeCol = hexToRgbTuple(lobe.color || bp.bodyColor);
+      const blendScale = THREE.MathUtils.clamp(lobe.blendScale ?? 0.54, 0.15, 0.95);
+      const lobeOp = lobe.op === 'sub' ? 'sub' : 'add';
+      const curvature = THREE.MathUtils.clamp(lobe.curvature ?? 0, -0.65, 0.65);
+
+      const emitLobeAt = (
+        anchorPos: THREE.Vector3,
+        boneA: number,
+        boneB: number | undefined,
+        partIndex: number,
+        sdfGroup: number,
+        skinGroup: number,
+        xSign: 1 | -1
+      ) => {
+        const offX = THREE.MathUtils.clamp(lobe.offset[0] ?? 0, -1.6, 1.6) * xSign;
+        const offY = THREE.MathUtils.clamp(lobe.offset[1] ?? 0, -1.6, 1.8);
+        const offZ = THREE.MathUtils.clamp(lobe.offset[2] ?? 0, -1.8, 1.8);
+        const startPos = anchorPos.clone().add(new THREE.Vector3(offX, offY, offZ));
+        const r0 = THREE.MathUtils.clamp(lobe.radii[0] ?? 0.12, 0.015, 0.72);
+        const r1 = THREE.MathUtils.clamp(lobe.radii[1] ?? r0, 0.015, 0.72);
+        const r2 = THREE.MathUtils.clamp(lobe.radii[2] ?? r0, 0.015, 0.72);
+
+        if (lobe.shape === 'capsule' && Array.isArray(lobe.endOffset)) {
+          const endPos = startPos.clone().add(
+            new THREE.Vector3(
+              THREE.MathUtils.clamp(lobe.endOffset[0] ?? 0, -1.6, 1.6) * xSign,
+              THREE.MathUtils.clamp(lobe.endOffset[1] ?? 0, -1.6, 1.8),
+              THREE.MathUtils.clamp(lobe.endOffset[2] ?? 0, -1.8, 1.8)
+            )
+          );
+          prims.push({
+            kind: 'capsule',
+            op: lobeOp,
+            a: tupleVec(startPos),
+            b: tupleVec(endPos),
+            startRadius: r0,
+            midRadius: r1,
+            endRadius: r2,
+            curvature,
+            blendScale,
+            color: lobeCol,
+            boneA,
+            boneB,
+            boneLerp: boneB !== undefined ? 0.35 : 0,
+            partIndex,
+            sdfGroup,
+            skinGroup,
+          });
+        } else {
+          prims.push({
+            kind: 'ellipsoid',
+            op: lobeOp,
+            a: tupleVec(startPos),
+            b: [r0, r1, r2],
+            startRadius: Math.max(r0, r1, r2),
+            midRadius: Math.max(r0, r1, r2),
+            endRadius: Math.max(r0, r1, r2),
+            curvature: 0,
+            blendScale,
+            color: lobeCol,
+            boneA,
+            boneB,
+            boneLerp: boneB !== undefined ? 0.35 : 0,
+            partIndex,
+            sdfGroup,
+            skinGroup,
+          });
+        }
+      };
+
+      if (lobe.anchor === 'frontPaws' || lobe.anchor === 'rearPaws' || lobe.anchor === 'allPaws') {
+        for (const pInfo of pawAnchorInfos) {
+          const isFront = pInfo.pairIndex === 0;
+          const isRear = pInfo.pairIndex === legPairs - 1;
+          if (lobe.anchor === 'frontPaws' && !isFront) continue;
+          if (lobe.anchor === 'rearPaws' && !isRear) continue;
+          emitLobeAt(
+            pInfo.pos,
+            pInfo.boneIdx,
+            undefined,
+            MONSTER_SDF_PART_INDEX[pInfo.partKey] ?? 7,
+            pInfo.legGroup,
+            pInfo.legGroup,
+            pInfo.side
+          );
+        }
+        continue;
+      }
+
+      let anchorPos = torsoPos;
+      let boneA = torsoBoneIdx;
+      let boneB: number | undefined = chestBoneIdx;
+      let partIndex = MONSTER_SDF_PART_INDEX.torso ?? 1;
+
+      switch (lobe.anchor) {
+        case 'chest':
+          anchorPos = chestPos;
+          boneA = chestBoneIdx;
+          boneB = torsoBoneIdx;
+          partIndex = MONSTER_SDF_PART_INDEX.chest ?? 0;
+          break;
+        case 'torso':
+          anchorPos = torsoPos;
+          boneA = torsoBoneIdx;
+          boneB = chestBoneIdx;
+          partIndex = MONSTER_SDF_PART_INDEX.torso ?? 1;
+          break;
+        case 'hips':
+          anchorPos = hipsPos;
+          boneA = hipsBoneIdx;
+          boneB = torsoBoneIdx;
+          partIndex = MONSTER_SDF_PART_INDEX.hips ?? 2;
+          break;
+        case 'neck':
+          anchorPos = primaryNeckWorld;
+          boneA = primaryNeckIdx;
+          boneB = chestBoneIdx;
+          partIndex = MONSTER_SDF_PART_INDEX.neck ?? 4;
+          break;
+        case 'head':
+          anchorPos = primaryHeadInfo ? primaryHeadInfo.headCenter : chestFront;
+          boneA = primaryHeadInfo ? primaryHeadInfo.headIdx : chestBoneIdx;
+          boneB = undefined;
+          partIndex = MONSTER_SDF_PART_INDEX.head ?? 5;
+          break;
+        case 'muzzle':
+          anchorPos = primaryHeadInfo ? primaryHeadInfo.muzzleTip : chestFront;
+          boneA = primaryHeadInfo ? primaryHeadInfo.headIdx : chestBoneIdx;
+          boneB = undefined;
+          partIndex = MONSTER_SDF_PART_INDEX.muzzle ?? 6;
+          break;
+        case 'tail':
+          anchorPos = tailTipPos;
+          boneA = tailAnchorBoneIdx;
+          boneB = hipsBoneIdx;
+          partIndex = MONSTER_SDF_PART_INDEX.tail ?? 10;
+          break;
+      }
+
+      const xSigns: Array<1 | -1> = lobe.mirrorX ? [-1, 1] : [1];
+      for (const xSign of xSigns) {
+        emitLobeAt(anchorPos, boneA, boneB, partIndex, 0, 0, xSign);
+      }
+    }
+  }
 
   const evaluator = new SdfFieldEvaluator(prims, bp.blendSmoothness, sdfOptions);
 

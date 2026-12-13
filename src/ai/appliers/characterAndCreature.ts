@@ -21,6 +21,10 @@ import {
   MONSTER_ABILITY_CATALOG,
   MONSTER_ATTACK_CATALOG,
 } from '../../three/rendering/monsterAttackVfx';
+import {
+  sanitizeCustomAnatomicalLobes,
+  validateAndRefineCreatureBlueprint,
+} from './creatureQualityControl';
 import type {
   BaddieWindupClueStyle,
   BonePoseAngles,
@@ -890,22 +894,38 @@ export interface SanitizedMonsterResult {
 
 function detectMonsterPreset(
   raw: Record<string, unknown>,
-  fallback = 'forest_stag'
+  fallback = 'forest_stag',
+  userPrompt?: string
 ): string {
   const allowedPresets = MONSTER_PRESETS.map((p) => p.id);
   const rawPreset =
     typeof raw.presetId === 'string' ? raw.presetId.trim().toLowerCase() : '';
-  if (allowedPresets.includes(rawPreset as never)) {
-    return rawPreset;
-  }
 
   const textCues = [
+    userPrompt ? userPrompt.toLowerCase() : '',
     rawPreset,
     typeof raw.name === 'string' ? raw.name.toLowerCase() : '',
     typeof raw.summary === 'string' ? raw.summary.toLowerCase() : '',
     typeof raw.headStyle === 'string' ? raw.headStyle.toLowerCase() : '',
     typeof raw.role === 'string' ? raw.role.toLowerCase() : '',
   ].join(' ');
+
+  // Override mismatched base rigs for tall ungulates (camels, giraffes, horses, llamas) so they start
+  // from the long-legged ungulate rig instead of a short-necked bear even when "fat/fluffy" is requested.
+  if (
+    /\b(camel|dromedary|bactrian|giraffe|horse|stallion|mare|pony|unicorn|pegasus|llama|alpaca|zebra|donkey|mule)\b/.test(
+      textCues
+    )
+  ) {
+    return 'forest_stag';
+  }
+  if (/\b(elephant|mammoth|mastodon|rhino|rhinoceros|hippo|hippopotamus)\b/.test(textCues)) {
+    return 'grizzly_bear';
+  }
+
+  if (allowedPresets.includes(rawPreset as never)) {
+    return rawPreset;
+  }
 
   if (/\b(moose|elk|stag|deer|caribou|reindeer|buck|antelope|gazelle)\b/.test(textCues)) {
     return 'forest_stag';
@@ -1124,12 +1144,14 @@ function resolveMonsterEarStyle(
 
 export function sanitizeMonsterResult(
   raw: Record<string, unknown>,
-  baseBlueprint?: MonsterBlueprint
+  baseBlueprint?: MonsterBlueprint,
+  userPrompt?: string
 ): SanitizedMonsterResult {
   const isModify = Boolean(baseBlueprint);
   const detectedPreset = detectMonsterPreset(
     raw,
-    baseBlueprint?.presetId ?? 'forest_stag'
+    baseBlueprint?.presetId ?? 'forest_stag',
+    userPrompt
   );
   const presetId = detectedPreset;
   const templateBase = createDefaultMonsterBlueprint(presetId);
@@ -1276,23 +1298,38 @@ export function sanitizeMonsterResult(
     wingColor: hexColor(raw.wingColor, base.wingColor),
     // Reset sculpt stamps when creating fresh so previous dragon/beast sculpt deformations don't pollute new animal
     sculptData: isModify ? base.sculptData : undefined,
-    neck: {
-      color: base.neck?.color ?? base.bodyColor ?? '#888888',
-      startRadius: base.neck?.startRadius ?? 0.3,
-      midRadius: base.neck?.midRadius ?? 0.25,
-      endRadius: base.neck?.endRadius ?? 0.2,
-      curvature: base.neck?.curvature ?? 0.1,
-      length: base.neck?.length ?? 0.3,
-      squashX: base.neck?.squashX ?? 1,
-      squashZ: base.neck?.squashZ ?? 1,
-      offsetX: base.neck?.offsetX ?? 0,
-      offsetY: base.neck?.offsetY ?? 0,
-      offsetZ: base.neck?.offsetZ ?? 0,
-      blendScale: base.neck?.blendScale ?? 0.8,
-      segments: base.neck?.segments ?? 2,
-      pitchDeg: base.neck?.pitchDeg ?? 20,
-      spreadDeg: headCount === 1 ? 0 : (base.neck?.spreadDeg ?? 22),
-    },
+    neck: (() => {
+      const rawNeck =
+        raw.neck && typeof raw.neck === 'object'
+          ? (raw.neck as Record<string, unknown>)
+          : undefined;
+      return {
+        color: hexColor(rawNeck?.color, hexColor(raw.bodyColor, defaultBodyColor)),
+        startRadius: num(rawNeck?.startRadius, base.neck?.startRadius ?? 0.3, 0.06, 0.52),
+        midRadius: num(rawNeck?.midRadius, base.neck?.midRadius ?? 0.25, 0.05, 0.48),
+        endRadius: num(rawNeck?.endRadius, base.neck?.endRadius ?? 0.2, 0.05, 0.42),
+        curvature: num(rawNeck?.curvature, base.neck?.curvature ?? 0.1, -0.45, 0.45),
+        length: num(rawNeck?.length, base.neck?.length ?? 0.3, 0.12, 1.55),
+        squashX: num(rawNeck?.squashX, base.neck?.squashX ?? 1, 0.5, 1.8),
+        squashZ: num(rawNeck?.squashZ, base.neck?.squashZ ?? 1, 0.5, 1.8),
+        offsetX: num(rawNeck?.offsetX, base.neck?.offsetX ?? 0, -0.3, 0.3),
+        offsetY: num(rawNeck?.offsetY, base.neck?.offsetY ?? 0, -0.35, 0.45),
+        offsetZ: num(rawNeck?.offsetZ, base.neck?.offsetZ ?? 0, -0.3, 0.35),
+        blendScale: num(rawNeck?.blendScale, base.neck?.blendScale ?? 0.8, 0.2, 1.2),
+        segments: Math.round(num(rawNeck?.segments, base.neck?.segments ?? 2, 2, 3)),
+        pitchDeg: num(rawNeck?.pitchDeg, base.neck?.pitchDeg ?? 20, -25, 82),
+        spreadDeg: headCount === 1 ? 0 : num(rawNeck?.spreadDeg, base.neck?.spreadDeg ?? 22, 0, 55),
+      };
+    })(),
+    customAnatomicalLobes:
+      raw.customAnatomicalLobes !== undefined
+        ? sanitizeCustomAnatomicalLobes(
+            raw.customAnatomicalLobes,
+            hexColor(raw.bodyColor, defaultBodyColor)
+          )
+        : isModify
+          ? base.customAnatomicalLobes
+          : [],
     primaryAttack: oneOf<MonsterAttackType>(
       raw.primaryAttack,
       VALID_MONSTER_ATTACKS,
@@ -1316,6 +1353,66 @@ export function sanitizeMonsterResult(
   resolved.rearLegs.pawStyle = pawStyle;
   resolved.midLegs.pawStyle = pawStyle;
   resolved.surfaceCoat.mode = coatMode;
+
+  // Apply granular LLM proportion & coat overrides if provided
+  if (raw.surfaceCoat && typeof raw.surfaceCoat === 'object') {
+    const sc = raw.surfaceCoat as Record<string, unknown>;
+    if (sc.mode !== undefined) {
+      resolved.surfaceCoat.mode = oneOf<CharacterSurfaceCoatMode>(
+        sc.mode,
+        [
+          'none',
+          'furFine',
+          'furShort',
+          'furLong',
+          'furThickBear',
+          'furClumped',
+          'scalesFish',
+          'scalesDragon',
+          'scalesHex',
+        ],
+        resolved.surfaceCoat.mode
+      );
+    }
+    if (sc.intensity !== undefined) {
+      resolved.surfaceCoat.intensity = num(sc.intensity, resolved.surfaceCoat.intensity, 0.1, 1.0);
+    }
+    if (sc.density !== undefined) {
+      resolved.surfaceCoat.density = num(sc.density, resolved.surfaceCoat.density, 0.4, 2.2);
+    }
+    if (sc.scaleSize !== undefined) {
+      resolved.surfaceCoat.scaleSize = num(sc.scaleSize, resolved.surfaceCoat.scaleSize, 0.4, 2.2);
+    }
+    if (sc.clumpiness !== undefined) {
+      resolved.surfaceCoat.clumpiness = num(sc.clumpiness, resolved.surfaceCoat.clumpiness, 0, 1.0);
+    }
+    if (sc.tipColor !== undefined) {
+      resolved.surfaceCoat.tipColor = hexColor(sc.tipColor, resolved.surfaceCoat.tipColor);
+    }
+  }
+  if (raw.muzzle && typeof raw.muzzle === 'object') {
+    const mz = raw.muzzle as Record<string, unknown>;
+    if (typeof mz.enabled === 'boolean') resolved.muzzle.enabled = mz.enabled;
+    if (mz.length !== undefined) resolved.muzzle.length = num(mz.length, resolved.muzzle.length, 0.04, 0.55);
+    if (mz.width !== undefined) resolved.muzzle.width = num(mz.width, resolved.muzzle.width, 0.05, 0.38);
+    if (mz.height !== undefined) resolved.muzzle.height = num(mz.height, resolved.muzzle.height, 0.05, 0.34);
+    if (mz.taper !== undefined) resolved.muzzle.taper = num(mz.taper, resolved.muzzle.taper, 0.35, 1.2);
+    if (mz.tiltDeg !== undefined) resolved.muzzle.tiltDeg = num(mz.tiltDeg, resolved.muzzle.tiltDeg, -25, 35);
+    if (mz.splitCleft !== undefined) resolved.muzzle.splitCleft = num(mz.splitCleft, resolved.muzzle.splitCleft, 0, 1);
+  }
+  if (raw.torso && typeof raw.torso === 'object') {
+    const tr = raw.torso as Record<string, unknown>;
+    if (tr.archY !== undefined) resolved.torso.archY = num(tr.archY, resolved.torso.archY, -0.25, 0.35);
+    if (tr.midRadius !== undefined) resolved.torso.midRadius = num(tr.midRadius, resolved.torso.midRadius, 0.14, 0.62);
+    if (tr.squashX !== undefined) resolved.torso.squashX = num(tr.squashX, resolved.torso.squashX, 0.65, 1.75);
+  }
+  if (raw.pawScale !== undefined || raw.pawWidth !== undefined || raw.pawLength !== undefined) {
+    for (const lp of [resolved.frontLegs, resolved.rearLegs, resolved.midLegs]) {
+      if (raw.pawScale !== undefined) lp.pawScale = num(raw.pawScale, lp.pawScale, 0.55, 2.2);
+      if (raw.pawWidth !== undefined) lp.pawWidth = num(raw.pawWidth, lp.pawWidth ?? 1, 0.55, 2.2);
+      if (raw.pawLength !== undefined) lp.pawLength = num(raw.pawLength, lp.pawLength ?? 1, 0.55, 2.2);
+    }
+  }
   if (raw.expressionMood !== undefined) {
     const resolvedMood = oneOf<CreatureExpressionMood>(
       raw.expressionMood,
@@ -1361,9 +1458,15 @@ export function sanitizeMonsterResult(
     };
   }
 
+  // Mandatory Anatomical Quality-Control Verification & Repair Pass
+  const qc = validateAndRefineCreatureBlueprint(resolved, userPrompt);
+  const baseSummary = str(raw.summary, `Generated ${qc.blueprint.name}`);
+  const qcBadge =
+    qc.qcChecks.length > 0 ? ` [QC Verified: ${qc.qcChecks.join(', ')}]` : '';
+
   return {
-    summary: str(raw.summary, `Generated ${resolved.name}`),
-    blueprint: resolved,
+    summary: `${baseSummary}${qcBadge}`,
+    blueprint: qc.blueprint,
   };
 }
 

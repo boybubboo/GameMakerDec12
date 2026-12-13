@@ -1415,7 +1415,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
     applyResult: (raw, options) => {
       const { blueprint, summary } = sanitizeMonsterResult(
         raw,
-        options?.modifyExisting ? bp : undefined
+        options?.modifyExisting ? bp : undefined,
+        options?.prompt
       );
       setUndoStack((u) => [...u.slice(-24), bp]);
       setBp(blueprint);

@@ -62,6 +62,12 @@ import {
   type CottageMaterialFamily,
 } from '../../data/cottageBuildingCatalog';
 import { PieceGlyph } from './PieceGlyph';
+import { BuildingStylePickerDrawer } from './BuildingStylePickerDrawer';
+import {
+  setBuildingStyleLock,
+  useBuildingStyleLock,
+} from '../../ai/buildingStyleLock';
+import { setContextualAiPanelOpen } from '../../ai/studioBridge';
 
 interface PlayerBuilderDockProps {
   snapshot: BuilderHudSnapshot;
@@ -69,6 +75,7 @@ interface PlayerBuilderDockProps {
   inventoryStacks: InventoryStack[];
   onSelectCategory: (cat: CottagePieceCategory) => void;
   onSelectPiece: (id: CottagePieceId) => void;
+  onBuildFromAiPrompt?: (prompt: string) => { summary: string; pieceCount: number } | null;
   onSelectMaterial: (mat: BuildingMaterialId) => void;
   onSelectStylePack: (packId: BuildingStylePackId) => void;
   onToggleBirdEye: () => void;
@@ -82,6 +89,9 @@ interface PlayerBuilderDockProps {
   onToggleResizeMode: () => void;
   onToggleMoveMode: () => void;
   onNudgeMovePos: (patch: Partial<{ x: number; y: number; z: number }>) => void;
+  onRotateSelectedMove?: (deltaDeg: number) => void;
+  onScaleSelectedMove?: (nextScale: number) => void;
+  onSnapSelectedDown?: () => void;
   onDoneMove: () => void;
   onSetPieceAction: (pieceId: string, action: CottageInteractAction) => void;
   onAutoFitRoof: () => void;
@@ -126,6 +136,7 @@ export const PlayerBuilderDock: React.FC<PlayerBuilderDockProps> = ({
   inventoryStacks,
   onSelectCategory,
   onSelectPiece,
+  onBuildFromAiPrompt,
   onSelectMaterial,
   onSelectStylePack,
   onToggleBirdEye,
@@ -139,6 +150,9 @@ export const PlayerBuilderDock: React.FC<PlayerBuilderDockProps> = ({
   onToggleResizeMode,
   onToggleMoveMode,
   onNudgeMovePos,
+  onRotateSelectedMove,
+  onScaleSelectedMove,
+  onSnapSelectedDown,
   onDoneMove,
   onSetPieceAction,
   onAutoFitRoof,
@@ -167,12 +181,17 @@ export const PlayerBuilderDock: React.FC<PlayerBuilderDockProps> = ({
   onAutoFitElement,
   onOpenCategoryLauncher,
 }) => {
-  const [leftCollapsed, setLeftCollapsed] = useState(false);
-  const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [leftCollapsed, setLeftCollapsed] = useState(true);
+  const [rightCollapsed, setRightCollapsed] = useState(true);
+  const [styleDrawerOpen, setStyleDrawerOpen] = useState(false);
+  const activeStyleLock = useBuildingStyleLock();
   const [showVillagePanel, setShowVillagePanel] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [selectedMaterialFamily, setSelectedMaterialFamily] = useState<CottageMaterialFamily | 'all'>('all');
   const [pieceFilter, setPieceFilter] = useState('');
+  const [aiBuildPrompt, setAiBuildPrompt] = useState('');
+  const [aiBuildStatus, setAiBuildStatus] = useState<string | null>(null);
+  const [moveSnapStep, setMoveSnapStep] = useState<number>(0.5);
 
   const qtyByItem = useMemo(() => {
     const map: Record<string, number> = {};
@@ -232,6 +251,123 @@ export const PlayerBuilderDock: React.FC<PlayerBuilderDockProps> = ({
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
     >
+      <BuildingStylePickerDrawer
+        open={styleDrawerOpen}
+        initialLock={activeStyleLock}
+        onClose={() => setStyleDrawerOpen(false)}
+        onLockAndSendToAi={(lock) => {
+          setBuildingStyleLock(lock);
+          onSelectMaterial(lock.wallMaterial);
+          onSelectStylePack(lock.stylePack);
+          setStyleDrawerOpen(false);
+          setContextualAiPanelOpen(true, 'building');
+        }}
+      />
+
+      {/* ========================================================================= */}
+      {/* SLIM HORIZONTAL SCROLLABLE BOTTOM ASSET BAR (Keeps 3D Viewport Open!)     */}
+      {/* ========================================================================= */}
+      <div className="fixed inset-x-3 bottom-2 z-50 mx-auto max-w-5xl pointer-events-auto flex flex-col">
+        {/* Thin Category Tabs + Quick Studio Pills along top edge */}
+        <div className="flex items-center justify-between gap-1 px-1.5">
+          <div className="flex items-center gap-0.5 overflow-x-auto no-scrollbar">
+            {COTTAGE_CATEGORIES.map((cat) => {
+              const active = snapshot.selectedCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => onSelectCategory(cat.id)}
+                  className={`px-2.5 py-0.5 rounded-t-lg text-[10px] font-extrabold whitespace-nowrap border-t border-x transition ${
+                    active
+                      ? 'bg-[#2a170c] text-[#fde047] border-[#a26835]'
+                      : 'bg-[#160b05]/90 text-[#c9b293] border-[#5d341b]/50 hover:text-[#faedd4]'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-1 shrink-0 pb-0.5">
+            <button
+              type="button"
+              onClick={onToggleMoveMode}
+              className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold border transition ${
+                snapshot.moveMode || snapshot.selectedMoveId
+                  ? 'bg-[#facc15] text-[#1f1605] border-[#fef08a]'
+                  : 'bg-[#1e1007]/95 text-[#faedd4] border-[#683f1d] hover:border-[#facc15]'
+              }`}
+              title="Tap any placed piece to highlight yellow, then snap-move, rotate, or scale (G)"
+            >
+              Select [G]
+            </button>
+            <button
+              type="button"
+              onClick={() => setStyleDrawerOpen((v) => !v)}
+              className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold border transition ${
+                styleDrawerOpen || activeStyleLock
+                  ? 'bg-[#e09f3e] text-[#1a0d06] border-[#fde047]'
+                  : 'bg-[#1e1007]/95 text-[#f6c166] border-[#7d4e25] hover:border-[#f6c166]'
+              }`}
+              title="Open visual Material & Style Picker with tick boxes for AI"
+            >
+              {activeStyleLock ? '🎨 Materials ✓' : '🎨 Materials → AI'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setContextualAiPanelOpen(true, 'building')}
+              className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-[#d97706] hover:bg-[#f59e0b] text-white border border-[#fbbf24]/60 transition"
+              title="Open Building Maker AI"
+            >
+              ✨ AI
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !(leftCollapsed && rightCollapsed);
+                setLeftCollapsed(next);
+                setRightCollapsed(next);
+              }}
+              className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#160b05]/95 text-[#c9b293] border border-[#5d341b]/60 hover:text-white"
+              title="Toggle classic side inspector panels"
+            >
+              {leftCollapsed && rightCollapsed ? 'Panels ↗' : 'Hide Panels'}
+            </button>
+          </div>
+        </div>
+
+        {/* Wide Horizontal Scrollable Asset Strip */}
+        <div
+          className="px-2 py-1.5 rounded-xl border border-[#82542a] shadow-[0_8px_28px_rgba(0,0,0,0.75)] backdrop-blur-md flex items-center gap-1.5 overflow-x-auto"
+          style={{
+            background: 'linear-gradient(180deg, rgba(42, 23, 12, 0.96) 0%, rgba(22, 12, 6, 0.97) 100%)',
+          }}
+        >
+          {categoryPieces.map((piece) => {
+            const isSel = snapshot.selectedPieceId === piece.id && !snapshot.moveMode && !snapshot.removeMode;
+            return (
+              <button
+                key={piece.id}
+                type="button"
+                onClick={() => onSelectPiece(piece.id)}
+                className={`shrink-0 px-2 py-1 rounded-lg border flex items-center gap-1.5 transition ${
+                  isSel
+                    ? 'bg-[#5c341b] border-[#f6c166] text-[#faedd4] ring-1 ring-[#f6c166]/60'
+                    : 'bg-[#26140a]/90 border-[#5d341b]/60 text-[#d8c3a5] hover:border-[#a26835] hover:text-white'
+                }`}
+                title={piece.blurb}
+              >
+                <div className="w-6 h-6 rounded bg-[#180c05] border border-[#683f1d]/50 flex items-center justify-center shrink-0">
+                  <PieceGlyph pieceId={piece.id} />
+                </div>
+                <span className="text-[10px] font-bold whitespace-nowrap">{piece.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* ========================================================================= */}
       {/* LEFT PANEL: Asset Library & Material Palette (Sliding Wood-Textured Panel) */}
       {/* ========================================================================= */}
@@ -314,6 +450,71 @@ export const PlayerBuilderDock: React.FC<PlayerBuilderDockProps> = ({
               })}
             </div>
           </div>
+
+          {/* Dedicated Building Maker AI Architect */}
+          {onBuildFromAiPrompt && (
+            <div className="p-2 rounded-xl border border-[#e3a857]/45 bg-gradient-to-b from-[#3d2210]/90 to-[#24130a]/95 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#f6c166]">
+                  ✨ Building Maker AI Architect
+                </span>
+                <span className="text-[9px] text-[#c7a982]">Piece-by-Piece • Weathered</span>
+              </div>
+              <div className="flex gap-1">
+                <input
+                  type="text"
+                  value={aiBuildPrompt}
+                  onChange={(e) => setAiBuildPrompt(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && aiBuildPrompt.trim()) {
+                      const res = onBuildFromAiPrompt(aiBuildPrompt.trim());
+                      if (res) setAiBuildStatus(res.summary);
+                    }
+                  }}
+                  placeholder="e.g. Weathered stone castle keep with iron-hinged oak doors..."
+                  className="flex-1 px-2 py-1 rounded-lg text-[11px] bg-[#1a0d06] border border-[#7d4e25]/80 text-[#faedd4] placeholder-[#8c7052] focus:outline-none focus:border-[#f6c166]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const res = onBuildFromAiPrompt(
+                      aiBuildPrompt.trim() || 'Cozy weathered woodland cottage with stone hearth'
+                    );
+                    if (res) setAiBuildStatus(res.summary);
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-[#c87d2e] hover:bg-[#dc903c] text-[#1a0d06] shrink-0 transition"
+                >
+                  Build
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {[
+                  'Weathered Stone Castle Keep',
+                  'Timber Woodland Tavern',
+                  'Mossy Hobbit Cottage',
+                  'Stone Blacksmith Forge',
+                ].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => {
+                      setAiBuildPrompt(preset);
+                      const res = onBuildFromAiPrompt(preset);
+                      if (res) setAiBuildStatus(res.summary);
+                    }}
+                    className="px-1.5 py-0.5 rounded bg-[#2d180b] hover:bg-[#442512] border border-[#7d4e25]/50 text-[9px] text-[#e6cfa8] transition"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+              {aiBuildStatus && (
+                <div className="text-[10px] text-[#f6d99a] leading-snug pt-0.5">
+                  {aiBuildStatus}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Material Library & Swatches */}
           <div className="space-y-1.5 pt-1 border-t border-[#683f1d]/50">
@@ -1375,13 +1576,13 @@ export const PlayerBuilderDock: React.FC<PlayerBuilderDockProps> = ({
                 onClick={onToggleMoveMode}
                 className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold border transition-all ${
                   snapshot.moveMode || snapshot.selectedMoveId
-                    ? 'bg-[#4fd1c5] text-[#0f2b28] border-[#8ff2e8] shadow-[0_0_12px_rgba(79,209,197,0.5)]'
+                    ? 'bg-[#facc15] text-[#1f1605] border-[#fef08a] shadow-[0_0_14px_rgba(250,204,21,0.55)]'
                     : 'bg-[#1e1007] text-[#faedd4] border-[#683f1d] hover:bg-[#381e0f]'
                 }`}
-                title="Move & rotate any placed piece with 3D arrows (G)"
+                title="Tap any placed piece to highlight yellow, then snap-move, rotate, or scale (G)"
               >
                 <Move className="w-4 h-4" />
-                <span>Move Tool [G]</span>
+                <span>Select &amp; Move [G]</span>
               </button>
 
               {/* Resize / Auto-fit Roof Toggle */}
@@ -1638,19 +1839,181 @@ export const PlayerBuilderDock: React.FC<PlayerBuilderDockProps> = ({
               </div>
             )}
 
-            {/* Move Done button if move active */}
+            {/* Select & Transform Inspector (Yellow Highlight + Fixed Snap Increments + Rotate + Scale) */}
             {(snapshot.moveMode || snapshot.selectedMoveId) && (
-              <div className="pt-1 border-t border-[#5d341b]/50 flex items-center justify-between">
-                <span className="text-[10px] text-[#8ff2e8]">
-                  Drag 3D arrows or diamond to position
-                </span>
-                <button
-                  type="button"
-                  onClick={onDoneMove}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#4fd1c5] text-[#0f2b28] hover:bg-[#8ff2e8]"
-                >
-                  Done Moving
-                </button>
+              <div className="p-2 rounded-xl border border-[#facc15]/60 bg-[#2b1f08]/95 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#fde047]">
+                    {snapshot.selectedMoveLabel ? `Selected: ${snapshot.selectedMoveLabel}` : 'Tap any object to select'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onDoneMove}
+                    className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-[#facc15] text-[#1f1605] hover:bg-[#fde047]"
+                  >
+                    Done
+                  </button>
+                </div>
+
+                {/* Fixed Snap Increment Picker */}
+                <div className="flex items-center justify-between gap-1 text-[10px]">
+                  <span className="text-[#e7d49a] font-semibold">Snap Step:</span>
+                  <div className="flex gap-1">
+                    {[0.1, 0.25, 0.5, 1.0].map((step) => (
+                      <button
+                        key={step}
+                        type="button"
+                        onClick={() => setMoveSnapStep(step)}
+                        className={`px-1.5 py-0.5 rounded font-bold border transition ${
+                          moveSnapStep === step
+                            ? 'bg-[#facc15] text-[#1f1605] border-[#fef08a]'
+                            : 'bg-[#1c1305] text-[#e7d49a] border-[#785a1c]/60 hover:border-[#facc15]'
+                        }`}
+                      >
+                        {step}m
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {snapshot.selectedMovePos && (
+                  <>
+                    {/* Snap Move Controls */}
+                    <div className="grid grid-cols-3 gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onNudgeMovePos({
+                            y: Number((snapshot.selectedMovePos![1] + moveSnapStep).toFixed(3)),
+                          })
+                        }
+                        className="py-1 rounded-md text-[10px] font-bold bg-[#3c2b0a] hover:bg-[#523b0e] text-[#fef08a] border border-[#facc15]/40"
+                      >
+                        ▲ Up +{moveSnapStep}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onNudgeMovePos({
+                            y: Number((snapshot.selectedMovePos![1] - moveSnapStep).toFixed(3)),
+                          })
+                        }
+                        className="py-1 rounded-md text-[10px] font-bold bg-[#3c2b0a] hover:bg-[#523b0e] text-[#fef08a] border border-[#facc15]/40"
+                      >
+                        ▼ Down -{moveSnapStep}
+                      </button>
+                      {onSnapSelectedDown && (
+                        <button
+                          type="button"
+                          onClick={onSnapSelectedDown}
+                          className="py-1 rounded-md text-[10px] font-extrabold bg-[#eab308] hover:bg-[#facc15] text-[#1f1605]"
+                          title="Drop selected roof/piece directly onto supporting wall below"
+                        >
+                          ⬇ Snap Seat
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onNudgeMovePos({
+                            x: Number((snapshot.selectedMovePos![0] - moveSnapStep).toFixed(3)),
+                          })
+                        }
+                        className="py-1 rounded-md text-[10px] font-bold bg-[#241a07] hover:bg-[#3c2b0a] text-[#f5e7b8] border border-[#785a1c]/50"
+                      >
+                        ◀ -X
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onNudgeMovePos({
+                            x: Number((snapshot.selectedMovePos![0] + moveSnapStep).toFixed(3)),
+                          })
+                        }
+                        className="py-1 rounded-md text-[10px] font-bold bg-[#241a07] hover:bg-[#3c2b0a] text-[#f5e7b8] border border-[#785a1c]/50"
+                      >
+                        +X ▶
+                      </button>
+                      <div className="grid grid-cols-2 gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onNudgeMovePos({
+                              z: Number((snapshot.selectedMovePos![2] - moveSnapStep).toFixed(3)),
+                            })
+                          }
+                          className="py-1 rounded-md text-[10px] font-bold bg-[#241a07] hover:bg-[#3c2b0a] text-[#f5e7b8] border border-[#785a1c]/50"
+                        >
+                          -Z
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onNudgeMovePos({
+                              z: Number((snapshot.selectedMovePos![2] + moveSnapStep).toFixed(3)),
+                            })
+                          }
+                          className="py-1 rounded-md text-[10px] font-bold bg-[#241a07] hover:bg-[#3c2b0a] text-[#f5e7b8] border border-[#785a1c]/50"
+                        >
+                          +Z
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Rotate & Scale Controls */}
+                    <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-[#785a1c]/40">
+                      <div className="space-y-1">
+                        <div className="text-[9px] font-bold text-[#e7d49a] uppercase">
+                          Rotate ({snapshot.selectedMoveRotDeg ?? 0}°)
+                        </div>
+                        <div className="grid grid-cols-3 gap-1">
+                          {([-15, 15, 90] as const).map((deg) => (
+                            <button
+                              key={deg}
+                              type="button"
+                              onClick={() => onRotateSelectedMove?.(deg)}
+                              className="py-1 rounded text-[10px] font-bold bg-[#241a07] hover:bg-[#3c2b0a] text-[#fef08a] border border-[#785a1c]/50"
+                            >
+                              {deg > 0 ? `+${deg}°` : `${deg}°`}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="text-[9px] font-bold text-[#e7d49a] uppercase">
+                          Scale ({(snapshot.selectedMoveScale ?? 1).toFixed(2)}×)
+                        </div>
+                        <div className="grid grid-cols-3 gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onScaleSelectedMove?.((snapshot.selectedMoveScale ?? 1) - 0.1)
+                            }
+                            className="py-1 rounded text-[10px] font-bold bg-[#241a07] hover:bg-[#3c2b0a] text-[#fef08a] border border-[#785a1c]/50"
+                          >
+                            -0.1
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onScaleSelectedMove?.(1.0)}
+                            className="py-1 rounded text-[10px] font-bold bg-[#241a07] hover:bg-[#3c2b0a] text-[#e7d49a] border border-[#785a1c]/50"
+                          >
+                            1×
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onScaleSelectedMove?.((snapshot.selectedMoveScale ?? 1) + 0.1)
+                            }
+                            className="py-1 rounded text-[10px] font-bold bg-[#241a07] hover:bg-[#3c2b0a] text-[#fef08a] border border-[#785a1c]/50"
+                          >
+                            +0.1
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             )}
 

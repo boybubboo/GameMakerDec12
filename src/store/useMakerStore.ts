@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  createBridgeBetweenPoints,
+  detectBridgesForRoadStroke,
+  type BridgePieceKind,
+} from '../utils/terrain/roadBridges';
+import {
   ActionRegistry,
   buildMedievalDemoVillageLevel,
   buildUnpopulatedFloatingIslandLevel,
@@ -2382,6 +2387,49 @@ export function useMakerStore() {
       if (committedCaveId) {
         setSelectedCaveId(committedCaveId);
       }
+    },
+    [updateLevel]
+  );
+
+  const detectAndCreateRoadBridges = useCallback(
+    (roadStrokeId: string) => {
+      if (!roadStrokeId) return;
+      updateLevel(
+        'auto-build road bridges',
+        (lvl) => {
+          const terrain = lvl.terrain;
+          const stroke = terrain?.paintedRoadStrokes?.find((s) => s.id === roadStrokeId);
+          if (!terrain || !stroke || stroke.points.length < 2) return lvl;
+          const existing = lvl.promotedVillagePieces ?? [];
+          const newBridges = detectBridgesForRoadStroke(terrain, stroke, existing);
+          if (newBridges.length === 0) return lvl;
+          return {
+            ...lvl,
+            promotedVillagePieces: [...existing, ...newBridges],
+          };
+        },
+        true
+      );
+    },
+    [updateLevel]
+  );
+
+  const addBridgeBetweenPoints = useCallback(
+    (
+      p1: [number, number, number],
+      p2: [number, number, number],
+      pieceId: BridgePieceKind = 'ropeSlatBridge'
+    ) => {
+      const bridge = createBridgeBetweenPoints(p1, p2, pieceId);
+      if (!bridge) return;
+      updateLevel(
+        'place peak-to-peak bridge',
+        (lvl) => ({
+          ...lvl,
+          promotedVillagePieces: [...(lvl.promotedVillagePieces ?? []), bridge],
+        }),
+        true
+      );
     },
     [updateLevel]
   );
@@ -5405,6 +5453,8 @@ export function useMakerStore() {
     deleteCurrentLevel,
     applyBrush,
     commitCaveStroke,
+    detectAndCreateRoadBridges,
+    addBridgeBetweenPoints,
     addSurfaceVineStroke,
     eraseSurfaceVinesAt,
     undoLastSurfaceVineStroke,

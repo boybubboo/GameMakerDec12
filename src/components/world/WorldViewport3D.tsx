@@ -29,6 +29,7 @@ import type {
 } from '../../types/maker';
 import { resolveSurfaceVineBrushConfig } from '../../three/foliage/surfaceVinesBuilder';
 import { buildVillageStreetBuntingGroup } from '../../three/architecture/storybookBuildingDetails';
+import { buildCottagePieceMesh } from '../../three/architecture/cottageBuilderMeshes';
 import { buildCurveInstance, sampleCurveTransforms } from '../../three/rendering/curveGuide';
 import { registerDirectorViewportBridge } from '../../utils/runtime/directorBridge';
 import {
@@ -369,6 +370,10 @@ interface WorldViewport3DProps {
   onScaleEntity: (id: string, scale: number) => void;
   onBrushStroke: (x: number, z: number, meta?: TerrainBrushStrokeMeta) => void;
   onCommitCaveStroke?: (stroke: CaveSplineStrokeInput) => void;
+  onCommitRoadStroke?: (roadStrokeId: string) => void;
+  bridgePickActive?: boolean;
+  bridgeAnchorStart?: [number, number, number] | null;
+  onPickBridgePoint?: (pt: [number, number, number]) => void;
   onCommitSurfaceVineStroke?: (stroke: SurfaceVineStroke) => void;
   onEraseSurfaceVinesAt?: (point: [number, number, number], radius: number, recordUndo: boolean) => void;
   onWorldMapBrushStroke?: (x: number, z: number, meta?: { isStart: boolean }) => void;
@@ -435,6 +440,10 @@ export const WorldViewport3D: React.FC<WorldViewport3DProps> = ({
   onScaleEntity,
   onBrushStroke,
   onCommitCaveStroke,
+  onCommitRoadStroke,
+  bridgePickActive,
+  bridgeAnchorStart,
+  onPickBridgePoint,
   onCommitSurfaceVineStroke,
   onEraseSurfaceVinesAt,
   onWorldMapBrushStroke,
@@ -594,6 +603,10 @@ export const WorldViewport3D: React.FC<WorldViewport3DProps> = ({
     onScaleEntity,
     onBrushStroke,
     onCommitCaveStroke,
+  onCommitRoadStroke,
+  bridgePickActive,
+  bridgeAnchorStart,
+  onPickBridgePoint,
     onCommitSurfaceVineStroke,
     onEraseSurfaceVinesAt,
     onWorldMapBrushStroke,
@@ -650,6 +663,10 @@ export const WorldViewport3D: React.FC<WorldViewport3DProps> = ({
     onScaleEntity,
     onBrushStroke,
     onCommitCaveStroke,
+  onCommitRoadStroke,
+  bridgePickActive,
+  bridgeAnchorStart,
+  onPickBridgePoint,
     onCommitSurfaceVineStroke,
     onEraseSurfaceVinesAt,
     onWorldMapBrushStroke,
@@ -709,6 +726,7 @@ export const WorldViewport3D: React.FC<WorldViewport3DProps> = ({
     dropRingMat: THREE.MeshBasicMaterial;
     dropPillarMat: THREE.MeshBasicMaterial;
     snapGhostGroup: THREE.Group;
+    promotedPiecesGroup: THREE.Group;
     snapGhostPlane: THREE.Mesh;
     snapGhostWire: THREE.LineSegments;
     buildGridHelper: THREE.GridHelper;
@@ -987,6 +1005,10 @@ export const WorldViewport3D: React.FC<WorldViewport3DProps> = ({
     snapGhostGroup.visible = false;
     scene.add(snapGhostGroup);
 
+    const promotedPiecesGroup = new THREE.Group();
+    promotedPiecesGroup.name = 'worldPromotedPiecesGroup';
+    scene.add(promotedPiecesGroup);
+
     const curveGuideGroup = new THREE.Group();
     scene.add(curveGuideGroup);
 
@@ -1114,6 +1136,7 @@ export const WorldViewport3D: React.FC<WorldViewport3DProps> = ({
       dropRingMat,
       dropPillarMat,
       snapGhostGroup,
+      promotedPiecesGroup,
       snapGhostPlane: ghostPlane,
       snapGhostWire: ghostWire,
       buildGridHelper,
@@ -2649,6 +2672,11 @@ export const WorldViewport3D: React.FC<WorldViewport3DProps> = ({
         isSculptDraggingRef.current = false;
         lockedCaveFloorY = null;
         syncSculptSceneryVisibility(false);
+        const finishedRoadStrokeId = strokeRoadId;
+        strokeRoadId = undefined;
+        if (finishedRoadStrokeId) {
+          propsRef.current.onCommitRoadStroke?.(finishedRoadStrokeId);
+        }
         if (strokeModifiedHeight) {
           strokeModifiedHeight = false;
           strokeModifiedGrass = false;
@@ -2671,6 +2699,13 @@ export const WorldViewport3D: React.FC<WorldViewport3DProps> = ({
       }
 
       if (!movedFar && wasMode === 'none') {
+        if (propsRef.current.bridgePickActive && propsRef.current.onPickBridgePoint) {
+          const hit = raycastGround(e.clientX, e.clientY);
+          if (hit) {
+            propsRef.current.onPickBridgePoint([hit.x, hit.y, hit.z]);
+          }
+          return;
+        }
         const { tool: curTool, level: curLevel, activeWorldDomain: domMode } = propsRef.current;
         if (
           propsRef.current.worldEditorScope === 'worldMap' &&
@@ -4666,6 +4701,57 @@ export const WorldViewport3D: React.FC<WorldViewport3DProps> = ({
       refs.snapGhostGroup.visible = false;
     }
   }, [cameraAngleLocked, shiftHeld, cameraNavMode, immerseActive]);
+
+  // Render promoted village & auto-generated road bridge pieces live in World Builder
+  useEffect(() => {
+    const refs = sceneRefs.current;
+    if (!refs) return;
+    const grp = refs.promotedPiecesGroup;
+    while (grp.children.length > 0) {
+      grp.remove(grp.children[0]);
+    }
+    const pieces = level.promotedVillagePieces ?? [];
+    for (let i = 0; i < pieces.length; i++) {
+      const piece = pieces[i];
+      try {
+        const mesh = buildCottagePieceMesh(piece);
+        mesh.position.set(piece.worldPos[0], piece.worldPos[1], piece.worldPos[2]);
+        mesh.rotation.y = (piece.rotationDeg * Math.PI) / 180;
+        const s = Math.max(0.25, piece.scale || 1);
+        mesh.scale.setScalar(s);
+        grp.add(mesh);
+      } catch {
+        // Ignore invalid piece definitions
+      }
+    }
+    if (bridgeAnchorStart) {
+      const markerGroup = new THREE.Group();
+      markerGroup.position.set(bridgeAnchorStart[0], bridgeAnchorStart[1], bridgeAnchorStart[2]);
+      const post = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.22, 2.4, 10),
+        new THREE.MeshStandardMaterial({
+          color: '#f59e0b',
+          emissive: '#d97706',
+          emissiveIntensity: 0.75,
+          roughness: 0.35,
+        })
+      );
+      post.position.y = 1.1;
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.75, 0.08, 8, 24),
+        new THREE.MeshStandardMaterial({
+          color: '#fef08a',
+          emissive: '#f59e0b',
+          emissiveIntensity: 0.9,
+          roughness: 0.25,
+        })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.25;
+      markerGroup.add(post, ring);
+      grp.add(markerGroup);
+    }
+  }, [level.promotedVillagePieces, bridgeAnchorStart]);
 
   // Enter / Exit Immerse player-level mode & sync follow-mode preview avatar
   useEffect(() => {

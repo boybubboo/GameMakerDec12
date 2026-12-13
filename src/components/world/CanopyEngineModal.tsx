@@ -2381,12 +2381,24 @@ export const CanopyEngineModal: React.FC<CanopyEngineModalProps> = ({
                           <SliderRow
                             label="Hollow Opening"
                             value={cfg.hollowSize ?? 0.95}
-                            min={0.55}
+                            min={0.4}
                             max={2.8}
                             step={0.05}
                             accent="#D97706"
                             display={`${(cfg.hollowSize ?? 0.95).toFixed(2)}×`}
                             onChange={(v) => updateConfig({ hollowSize: v })}
+                          />
+                        </div>
+                        <div className="pt-1">
+                          <SliderRow
+                            label="Knot Rim Thickness"
+                            value={cfg.hollowRimThickness ?? 0.75}
+                            min={0.25}
+                            max={1.8}
+                            step={0.05}
+                            accent="#D97706"
+                            display={`${(cfg.hollowRimThickness ?? 0.75).toFixed(2)}×`}
+                            onChange={(v) => updateConfig({ hollowRimThickness: v })}
                           />
                         </div>
 

@@ -1562,6 +1562,7 @@ export interface StylizedCanopyConfig {
   hollowMode?: FeatureFrequency;
   hollowHeight?: number; // 0.2..0.8 fraction of trunk height
   hollowSize?: number; // 0.4..2.8
+  hollowRimThickness?: number; // 0.25..1.8 (multiplier on bulbous knot collar thickness)
   /** Special hero-tree opt-in: cuts open the trunk doorway & meshes a walk-in/fly-in hollow owl den chamber */
   hollowEnterable?: boolean;
 

@@ -349,6 +349,30 @@ export function PieceGlyph({ pieceId }: { pieceId: CottagePieceId }) {
           <path d="M3 12l11-5 11 5M5 12v8M23 12v8M3 20c4-2 18-2 22 0" />
         </svg>
       );
+    case 'ropeSlatBridge':
+      return (
+        <svg viewBox="0 0 28 28" className="w-6 h-6" fill="none" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 9v13M24 9v13M4 11c5 5 15 5 20 0M4 17c5 4 15 4 20 0M9 14v5M14 15v5M19 14v5" />
+        </svg>
+      );
+    case 'stoneArchBridge':
+      return (
+        <svg viewBox="0 0 28 28" className="w-6 h-6" fill="none" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 14c5-3 17-3 22 0M3 14v8h4a7 7 0 0 1 14 0h4v-8" />
+        </svg>
+      );
+    case 'timberFootbridge':
+      return (
+        <svg viewBox="0 0 28 28" className="w-6 h-6" fill="none" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 18c5-3 17-3 22 0M3 13c5-3 17-3 22 0M6 12v9M14 10v10M22 12v9" />
+        </svg>
+      );
+    case 'logCrossingBridge':
+      return (
+        <svg viewBox="0 0 28 28" className="w-6 h-6" fill="none" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 17h22M3 20h22M7 13v8M21 13v8M7 13l14 0" />
+        </svg>
+      );
     case 'riverDock':
       return (
         <svg viewBox="0 0 28 28" className="w-6 h-6" fill="none" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">

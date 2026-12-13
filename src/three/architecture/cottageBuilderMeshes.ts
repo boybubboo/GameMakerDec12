@@ -2853,6 +2853,34 @@ export function samplePlayerPieceSurfaceY(
     return bridgeTopY <= actorY + 0.88 ? bridgeTopY : null;
   }
 
+  if (piece.pieceId === 'ropeSlatBridge') {
+    const tNorm = THREE.MathUtils.clamp(lz / Math.max(0.1, effD * 0.5 * s), -1, 1);
+    const sag = Math.min(1.85, Math.max(0.32, effD * 0.055));
+    const sagY = -sag * (1 - tNorm * tNorm);
+    const bridgeTopY = wy + (def.walkableHeight + sagY) * s;
+    return bridgeTopY <= actorY + 1.15 ? bridgeTopY : null;
+  }
+
+  if (piece.pieceId === 'stoneArchBridge') {
+    const tNorm = THREE.MathUtils.clamp(lz / Math.max(0.1, effD * 0.5 * s), -1, 1);
+    const archRise = Math.min(1.05, Math.max(0.45, effD * 0.052));
+    const camberY = Math.cos(tNorm * Math.PI * 0.5) * archRise;
+    const bridgeTopY = wy + (def.walkableHeight + camberY) * s;
+    return bridgeTopY <= actorY + 0.95 ? bridgeTopY : null;
+  }
+
+  if (piece.pieceId === 'timberFootbridge') {
+    const tNorm = THREE.MathUtils.clamp(lz / Math.max(0.1, effD * 0.5 * s), -1, 1);
+    const camberY = Math.cos(tNorm * Math.PI * 0.5) * 0.36;
+    const bridgeTopY = wy + (def.walkableHeight + camberY) * s;
+    return bridgeTopY <= actorY + 0.92 ? bridgeTopY : null;
+  }
+
+  if (piece.pieceId === 'logCrossingBridge') {
+    const bridgeTopY = wy + def.walkableHeight * s;
+    return bridgeTopY <= actorY + 0.92 ? bridgeTopY : null;
+  }
+
   if (piece.pieceId === 'stonePorchSteps') {
     const t = THREE.MathUtils.clamp((halfD - lz) / Math.max(0.05, halfD * 2), 0, 1);
     const stepY = wy + (0.08 + t * def.walkableHeight) * s;
@@ -2952,19 +2980,27 @@ export function resolvePlayerPiecesCollision(
       continue;
     }
 
-    if (p.pieceId === 'coveredWoodBridge') {
-      // Allow swimming or skating underneath the covered bridge deck unimpeded by side rails/walls
-      const deckY = wy + (def.walkableHeight ?? 1.05) * s;
-      if (y < deckY - 0.55) {
+    if (
+      p.pieceId === 'coveredWoodBridge' ||
+      p.pieceId === 'ropeSlatBridge' ||
+      p.pieceId === 'stoneArchBridge' ||
+      p.pieceId === 'timberFootbridge' ||
+      p.pieceId === 'logCrossingBridge'
+    ) {
+      // Allow swimming, walking, or passing underneath any bridge deck unimpeded by side rails/parapets
+      const deckY = wy + (def.walkableHeight ?? 0.36) * s;
+      const underMargin = p.pieceId === 'ropeSlatBridge' ? 2.1 : 0.55;
+      if (y < deckY - underMargin) {
         continue;
       }
       const bridgeW = (p.customDimensions?.width ?? def.footprint[0]) * s;
       const bridgeL = (p.customDimensions?.length ?? def.footprint[2]) * s;
-      const postX = bridgeW * 0.5 - 0.22 * s;
+      const postX = bridgeW * 0.5 - 0.18 * s;
       const halfL = bridgeL * 0.5 + 0.15 * s;
       if (Math.abs(lz) <= halfL) {
-        const railR = 0.22 * s + radius;
-        for (const rx of [-postX, postX]) {
+        const railR = 0.2 * s + radius;
+        const railSides = p.pieceId === 'logCrossingBridge' ? [postX] : [-postX, postX];
+        for (const rx of railSides) {
           const pdx = lx - rx;
           if (Math.abs(pdx) < railR) {
             const nlx = rx + (pdx >= 0 ? 1 : -1) * railR;

@@ -251,12 +251,19 @@ export interface ActiveBlockToolAdjustments {
   materialVariant?: EntityMaterialVariant;
 }
 
+import type { BridgePieceKind } from '../../utils/terrain/roadBridges';
 export interface WorldDomainInspectorProps {
   store: MakerStore;
   activeTool: ViewportTool;
   setTool: (t: ViewportTool) => void;
   brush: TerrainBrush;
   setBrush: (b: TerrainBrush) => void;
+  bridgePickActive?: boolean;
+  setBridgePickActive?: (v: boolean) => void;
+  bridgePickKind?: BridgePieceKind;
+  setBridgePickKind?: (k: BridgePieceKind) => void;
+  bridgeAnchorStart?: [number, number, number] | null;
+  setBridgeAnchorStart?: (pt: [number, number, number] | null) => void;
   brushRadius: number;
   setBrushRadius: (r: number) => void;
   activeScatterAssetId: string;
@@ -308,6 +315,12 @@ export const WorldDomainInspector: React.FC<WorldDomainInspectorProps> = ({
   setTool,
   brush,
   setBrush,
+  bridgePickActive = false,
+  setBridgePickActive,
+  bridgePickKind = 'ropeSlatBridge',
+  setBridgePickKind,
+  bridgeAnchorStart = null,
+  setBridgeAnchorStart,
   brushRadius,
   setBrushRadius,
   activeScatterAssetId,
@@ -7146,6 +7159,70 @@ export const WorldDomainInspector: React.FC<WorldDomainInspectorProps> = ({
               <Eraser size={13} /> Erase Road
             </button>
           </div>
+          {setBridgePickActive && (
+            <div className="p-2 rounded-xl border border-amber-500/30 bg-amber-50/70 dark:bg-amber-950/20 space-y-1.5">
+              <div className="flex items-center justify-between gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !bridgePickActive;
+                    setBridgePickActive(next);
+                    setBridgeAnchorStart?.(null);
+                    if (next) setTool('move');
+                  }}
+                  className={`flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-extrabold border transition ${
+                    bridgePickActive
+                      ? 'bg-amber-600 border-amber-600 text-white shadow-sm'
+                      : 'bg-white/90 dark:bg-[#1F2430] border-amber-500/40 text-amber-900 dark:text-amber-200 hover:border-amber-500'
+                  }`}
+                >
+                  {bridgePickActive ? 'Cancel Tap-to-Bridge' : 'Tap 2 Peaks → Bridge'}
+                </button>
+              </div>
+              <div className="grid grid-cols-5 gap-1">
+                {(
+                  [
+                    ['ropeSlatBridge', 'Rope'],
+                    ['timberFootbridge', 'Timber'],
+                    ['stoneArchBridge', 'Stone'],
+                    ['coveredWoodBridge', 'Covered'],
+                    ['logCrossingBridge', 'Log'],
+                  ] as const
+                ).map(([id, lbl]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setBridgePickKind?.(id)}
+                    className={`py-1 rounded-md text-[10px] font-bold border transition ${
+                      bridgePickKind === id
+                        ? 'bg-amber-600 border-amber-600 text-white'
+                        : 'bg-white/80 dark:bg-[#1F2430] border-transparent text-slate-700 dark:text-slate-300 hover:border-amber-500/40'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+              {bridgePickActive && (
+                <div className="text-[10px] font-semibold text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2">
+                  <span>
+                    {bridgeAnchorStart
+                      ? 'Peak 1 anchored — tap Peak 2 to span bridge!'
+                      : 'Tap Peak / Bank 1 in the 3D world...'}
+                  </span>
+                  {bridgeAnchorStart && (
+                    <button
+                      type="button"
+                      onClick={() => setBridgeAnchorStart?.(null)}
+                      className="underline font-bold"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-1">
             {(
               [

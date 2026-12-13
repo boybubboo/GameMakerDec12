@@ -1546,14 +1546,15 @@ export function buildProceduralTreeBase(
     hollowGroup.rotation.y = hAngle;
 
     if (!bakedHollowRimIntoBark) {
-      // Raised knotty healed bark lip framing the owl hollow doorway
+      // Bulbous, gnarled, wobbly knot-frame collar around the big hollow entrance
+      const rimThicknessMult = THREE.MathUtils.clamp(config.hollowRimThickness ?? 0.75, 0.25, 1.8);
       const rimGeo = new THREE.TorusGeometry(
-        cavityW,
-        cavityW * (isEnterableHollow ? 0.32 : 0.36),
-        isForest ? 5 : isEnterableHollow ? 12 : 9,
-        isForest ? 9 : isEnterableHollow ? 24 : 18
+        cavityW * (isEnterableHollow ? 1.04 : 1.0),
+        cavityW * (isEnterableHollow ? 0.34 : 0.32) * rimThicknessMult,
+        isForest ? 5 : isEnterableHollow ? 16 : 9,
+        isForest ? 9 : isEnterableHollow ? 32 : 18
       );
-      // Sculpt organic gnarly knot waves around the doorway arch lip!
+      // Sculpt organic bulbous gnarly knot waves & burl lobes around the doorway arch lip!
       const rimPos = rimGeo.attributes.position as THREE.BufferAttribute;
       for (let vi = 0; vi < rimPos.count; vi++) {
         const rx = rimPos.getX(vi);
@@ -1562,9 +1563,18 @@ export function buildProceduralTreeBase(
         const ang = Math.atan2(ry, rx);
         const knot =
           1 +
-          Math.sin(ang * 5 + 0.6) * (0.06 + trunkNoise * 0.08) +
-          Math.cos(ang * 3 - 0.9) * (0.05 + gnarl * 0.07);
-        rimPos.setXYZ(vi, rx * knot, ry * 1.38 * knot, rz * (isEnterableHollow ? 1.12 : 0.72));
+          Math.sin(ang * 5 + 0.6) * (0.09 + trunkNoise * 0.11) +
+          Math.cos(ang * 3 - 0.9) * (0.08 + gnarl * 0.1) +
+          Math.sin(ang * 7 + 1.4) * (isEnterableHollow ? 0.055 : 0.02);
+        const burlBulge = isEnterableHollow
+          ? 1 + Math.max(0, Math.sin(ang * 2 + 0.4)) * 0.14
+          : 1;
+        rimPos.setXYZ(
+          vi,
+          rx * knot * burlBulge,
+          ry * 1.38 * knot,
+          rz * (isEnterableHollow ? 1.34 * burlBulge : 0.72)
+        );
       }
       rimGeo.computeVertexNormals();
       stitchCoincidentSeamNormals(rimGeo, 0.25);
@@ -1576,12 +1586,12 @@ export function buildProceduralTreeBase(
     }
 
     if (isEnterableHollow) {
-      // SPECIAL OPT-IN ENTERABLE OWL DEN CHAMBER:
+      // SPECIAL OPT-IN ENTERABLE SQUIRREL / OWL TREE HOME CHAMBER:
       // 1) Carved hollow wooden interior vault (inward-facing sphere with front doorway cleanly cut open!)
-      const chamberR = Math.max(trunkRHere * 0.84, cavityW * 1.24);
-      const chamberSy = Math.max(1.05, (cavityH * 1.28) / Math.max(0.2, chamberR));
-      const chamberGeo = new THREE.SphereGeometry(chamberR, 20, 14);
-      chamberGeo.scale(0.94, chamberSy, 0.94);
+      const chamberR = Math.max(trunkRHere * 0.86, cavityW * 1.28);
+      const chamberSy = Math.max(1.12, (cavityH * 1.38) / Math.max(0.2, chamberR));
+      const chamberGeo = new THREE.SphereGeometry(chamberR, 24, 16);
+      chamberGeo.scale(0.95, chamberSy, 0.95);
 
       // Cut out front doorway triangles from the interior vault so there is zero wall blocking entry
       const cPos = chamberGeo.attributes.position as THREE.BufferAttribute;
@@ -1595,9 +1605,9 @@ export function buildProceduralTreeBase(
           const mx = (cPos.getX(ia) + cPos.getX(ib) + cPos.getX(ic)) / 3;
           const my = (cPos.getY(ia) + cPos.getY(ib) + cPos.getY(ic)) / 3;
           const mz = (cPos.getZ(ia) + cPos.getZ(ib) + cPos.getZ(ic)) / 3;
-          if (mz > chamberR * 0.22) {
-            const ex = mx / Math.max(0.08, cavityW * 0.96);
-            const ey = my / Math.max(0.08, cavityH * 0.96);
+          if (mz > chamberR * 0.2) {
+            const ex = mx / Math.max(0.08, cavityW * 0.98);
+            const ey = my / Math.max(0.08, cavityH * 0.98);
             if (ex * ex + ey * ey < 1.0) continue;
           }
           kept.push(ia, ib, ic);
@@ -1606,8 +1616,8 @@ export function buildProceduralTreeBase(
       }
 
       const chamberMat = new THREE.MeshStandardMaterial({
-        color: '#462C1B',
-        roughness: 0.95,
+        color: '#4F321E',
+        roughness: 0.94,
         metalness: 0.0,
         side: THREE.BackSide,
       });
@@ -1617,12 +1627,12 @@ export function buildProceduralTreeBase(
       chamberMesh.userData.noVertexPaint = true;
       group.add(chamberMesh);
 
-      // 2) Walkable / perchable carved hollow wooden floor slab + rustic doorway sill
-      const floorY = centerPt.y - cavityH * 0.76;
-      const floorGeo = new THREE.CylinderGeometry(chamberR * 0.92, chamberR * 0.96, 0.14, 18);
+      // 2) Walkable carved hollow wooden floor slab recessed a little BELOW the knot hole base!
+      const floorY = centerPt.y - cavityH * 1.04;
+      const floorGeo = new THREE.CylinderGeometry(chamberR * 0.92, chamberR * 0.96, 0.14, 20);
       const floorMat = new THREE.MeshStandardMaterial({
-        color: '#5C3B24',
-        roughness: 0.92,
+        color: '#6B472B',
+        roughness: 0.9,
         metalness: 0.0,
       });
       const floorMesh = new THREE.Mesh(floorGeo, floorMat);
@@ -1633,8 +1643,8 @@ export function buildProceduralTreeBase(
       floorMesh.userData.noVertexPaint = true;
       group.add(floorMesh);
 
-      // Entry threshold sill extending smoothly beneath the gnarled doorway rim
-      const sillGeo = new THREE.CylinderGeometry(cavityW * 0.82, cavityW * 0.92, 0.12, 12);
+      // Entry threshold sill at the hole base + tiny inner wooden step down onto the recessed floor
+      const sillGeo = new THREE.CylinderGeometry(cavityW * 0.84, cavityW * 0.94, 0.12, 12);
       sillGeo.scale(1.12, 1.0, 0.65);
       const sillMesh = new THREE.Mesh(sillGeo, barkMat);
       sillMesh.position.set(0, -cavityH * 0.82, cavityW * 0.18);
@@ -1642,35 +1652,155 @@ export function buildProceduralTreeBase(
       sillMesh.userData.paintPart = 'branches';
       hollowGroup.add(sillMesh);
 
-      // 3) Cozy inner owl perch limb spanning across the rear of the hollow chamber
+      const innerStep = new THREE.Mesh(
+        new THREE.BoxGeometry(cavityW * 0.95, 0.1, cavityW * 0.42),
+        floorMat
+      );
+      innerStep.position.set(centerPt.x, floorY + 0.05, centerPt.z + chamberR * 0.56);
+      innerStep.receiveShadow = true;
+      innerStep.userData.noVertexPaint = true;
+      group.add(innerStep);
+
+      // 3) Quaintly decorated squirrel/owl home interior!
+      const decorScale = Math.max(0.45, chamberR * 0.85);
+      const homeDecor = new THREE.Group();
+      homeDecor.position.set(centerPt.x, floorY, centerPt.z);
+      homeDecor.userData.noVertexPaint = true;
+
+      // Cozy woven round rag rug in the center
+      const rugColors = ['#B55239', '#E6D3B1', '#4E7A44'];
+      rugColors.forEach((hex, rIdx) => {
+        const rugRing = new THREE.Mesh(
+          new THREE.CylinderGeometry(
+            decorScale * (0.58 - rIdx * 0.16),
+            decorScale * (0.59 - rIdx * 0.16),
+            0.018,
+            18
+          ),
+          new THREE.MeshStandardMaterial({ color: hex, roughness: 0.96 })
+        );
+        rugRing.position.set(0, 0.009 + rIdx * 0.003, decorScale * 0.06);
+        rugRing.receiveShadow = true;
+        homeDecor.add(rugRing);
+      });
+
+      // Cozy mossy nest-bed nook tucked on the left-back curve
+      const bedGroup = new THREE.Group();
+      bedGroup.position.set(-decorScale * 0.46, 0, -decorScale * 0.24);
+      bedGroup.rotation.y = 0.42;
+      const bedFrame = new THREE.Mesh(
+        new THREE.TorusGeometry(decorScale * 0.28, decorScale * 0.075, 8, 16),
+        new THREE.MeshStandardMaterial({ color: '#5D7A36', roughness: 0.95 })
+      );
+      bedFrame.rotation.x = Math.PI / 2;
+      bedFrame.position.y = decorScale * 0.075;
+      const bedMattress = new THREE.Mesh(
+        new THREE.CylinderGeometry(decorScale * 0.26, decorScale * 0.27, decorScale * 0.09, 14),
+        new THREE.MeshStandardMaterial({ color: '#D4A857', roughness: 0.92 })
+      );
+      bedMattress.position.y = decorScale * 0.055;
+      const quilt = new THREE.Mesh(
+        new THREE.BoxGeometry(decorScale * 0.34, decorScale * 0.05, decorScale * 0.28),
+        new THREE.MeshStandardMaterial({ color: '#C2543E', roughness: 0.9 })
+      );
+      quilt.position.set(decorScale * 0.02, decorScale * 0.11, decorScale * 0.04);
+      const pillow = new THREE.Mesh(
+        new THREE.BoxGeometry(decorScale * 0.2, decorScale * 0.07, decorScale * 0.12),
+        new THREE.MeshStandardMaterial({ color: '#F2E7D2', roughness: 0.88 })
+      );
+      pillow.position.set(-decorScale * 0.02, decorScale * 0.13, -decorScale * 0.12);
+      pillow.rotation.x = 0.22;
+      bedGroup.add(bedFrame, bedMattress, quilt, pillow);
+      homeDecor.add(bedGroup);
+
+      // Tiny wooden stump table on the right-center with teacup, acorn bowl & warm glowing lantern
+      const tableGroup = new THREE.Group();
+      tableGroup.position.set(decorScale * 0.42, 0, -decorScale * 0.14);
+      const stumpBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(decorScale * 0.14, decorScale * 0.18, decorScale * 0.28, 10),
+        new THREE.MeshStandardMaterial({ color: '#6A4426', roughness: 0.92 })
+      );
+      stumpBase.position.y = decorScale * 0.14;
+      const tableTop = new THREE.Mesh(
+        new THREE.CylinderGeometry(decorScale * 0.26, decorScale * 0.25, decorScale * 0.045, 14),
+        new THREE.MeshStandardMaterial({ color: '#9E6E42', roughness: 0.85 })
+      );
+      tableTop.position.y = decorScale * 0.29;
+      // Miniature teacup
+      const teacup = new THREE.Mesh(
+        new THREE.CylinderGeometry(decorScale * 0.04, decorScale * 0.03, decorScale * 0.05, 8),
+        new THREE.MeshStandardMaterial({ color: '#EFE5D1', roughness: 0.4 })
+      );
+      teacup.position.set(-decorScale * 0.09, decorScale * 0.34, decorScale * 0.05);
+      // Tiny bowl of acorns
+      const acornBowl = new THREE.Mesh(
+        new THREE.CylinderGeometry(decorScale * 0.07, decorScale * 0.045, decorScale * 0.04, 10),
+        new THREE.MeshStandardMaterial({ color: '#7D4E2B', roughness: 0.85 })
+      );
+      acornBowl.position.set(decorScale * 0.08, decorScale * 0.33, decorScale * 0.06);
+      // Warm glowing brass & glass table lantern
+      const lanternGlass = new THREE.Mesh(
+        new THREE.CylinderGeometry(decorScale * 0.055, decorScale * 0.05, decorScale * 0.11, 8),
+        new THREE.MeshStandardMaterial({
+          color: '#FFF1B8',
+          emissive: new THREE.Color('#FFAE38'),
+          emissiveIntensity: 2.4,
+          roughness: 0.25,
+        })
+      );
+      lanternGlass.position.set(0, decorScale * 0.37, -decorScale * 0.07);
+      const lanternCap = new THREE.Mesh(
+        new THREE.ConeGeometry(decorScale * 0.075, decorScale * 0.05, 8),
+        new THREE.MeshStandardMaterial({ color: '#4A3A28', roughness: 0.55, metalness: 0.5 })
+      );
+      lanternCap.position.set(0, decorScale * 0.45, -decorScale * 0.07);
+      tableGroup.add(stumpBase, tableTop, teacup, acornBowl, lanternGlass, lanternCap);
+      homeDecor.add(tableGroup);
+
+      // Curved wooden wall shelf on the back inner wall with miniature books & honey jars
+      const shelfGroup = new THREE.Group();
+      shelfGroup.position.set(0, decorScale * 0.56, -decorScale * 0.62);
+      const shelfPlank = new THREE.Mesh(
+        new THREE.BoxGeometry(decorScale * 0.68, decorScale * 0.045, decorScale * 0.16),
+        new THREE.MeshStandardMaterial({ color: '#8C5B33', roughness: 0.88 })
+      );
+      shelfGroup.add(shelfPlank);
+      const bookColors = ['#8F342A', '#2F5E4E', '#C48A32'];
+      bookColors.forEach((bHex, bIdx) => {
+        const book = new THREE.Mesh(
+          new THREE.BoxGeometry(decorScale * 0.045, decorScale * (0.14 + (bIdx % 2) * 0.03), decorScale * 0.11),
+          new THREE.MeshStandardMaterial({ color: bHex, roughness: 0.82 })
+        );
+        book.position.set(-decorScale * 0.22 + bIdx * decorScale * 0.052, decorScale * 0.095, 0);
+        shelfGroup.add(book);
+      });
+      const honeyJar = new THREE.Mesh(
+        new THREE.CylinderGeometry(decorScale * 0.045, decorScale * 0.05, decorScale * 0.11, 8),
+        new THREE.MeshStandardMaterial({
+          color: '#E69F2E',
+          emissive: new THREE.Color('#A86210'),
+          emissiveIntensity: 0.35,
+          roughness: 0.22,
+        })
+      );
+      honeyJar.position.set(decorScale * 0.18, decorScale * 0.078, 0);
+      shelfGroup.add(honeyJar);
+      homeDecor.add(shelfGroup);
+
+      // Cozy inner owl/squirrel perch limb spanning across the upper rear of the hollow chamber
       const perchGeo = new THREE.CylinderGeometry(
-        Math.max(0.035, cavityW * 0.09),
-        Math.max(0.045, cavityW * 0.11),
+        Math.max(0.035, cavityW * 0.085),
+        Math.max(0.045, cavityW * 0.105),
         chamberR * 1.48,
         8
       );
       perchGeo.rotateZ(Math.PI * 0.48);
       const perchMesh = new THREE.Mesh(perchGeo, barkMat);
-      perchMesh.position.set(centerPt.x, floorY + cavityH * 0.42, centerPt.z - chamberR * 0.38);
+      perchMesh.position.set(0, cavityH * 0.85, -chamberR * 0.38);
       perchMesh.userData.paintPart = 'branches';
-      group.add(perchMesh);
+      homeDecor.add(perchMesh);
 
-      // 4) Soft warm glowing amber hearth-crystal inside the Wise Owl Den (zero extra GPU light!)
-      const hearthOrbGeo = new THREE.SphereGeometry(Math.max(0.07, cavityW * 0.14), 10, 8);
-      const hearthOrbMat = new THREE.MeshStandardMaterial({
-        color: '#FFE7A8',
-        emissive: new THREE.Color('#FFB84D'),
-        emissiveIntensity: 2.2,
-        roughness: 0.3,
-      });
-      const hearthOrb = new THREE.Mesh(hearthOrbGeo, hearthOrbMat);
-      hearthOrb.position.set(
-        centerPt.x + chamberR * 0.42,
-        floorY + cavityH * 0.24,
-        centerPt.z - chamberR * 0.34
-      );
-      hearthOrb.userData.noVertexPaint = true;
-      group.add(hearthOrb);
+      group.add(homeDecor);
 
       hollowChamberSpec = {
         centerX: centerPt.x,

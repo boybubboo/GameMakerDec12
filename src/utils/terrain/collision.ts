@@ -253,14 +253,21 @@ export function getLevelGrassExclusionRects(level: GameLevel): GrassExclusionRec
           });
           break;
         case 'coveredWoodBridge':
+        case 'ropeSlatBridge':
+        case 'stoneArchBridge':
+        case 'timberFootbridge':
+        case 'logCrossingBridge': {
+          const bw = p.customDimensions?.width ?? (p.pieceId === 'ropeSlatBridge' ? 2.6 : p.pieceId === 'logCrossingBridge' ? 2.4 : 4.0);
+          const bl = p.customDimensions?.length ?? (p.pieceId === 'coveredWoodBridge' ? 15.6 : 13.0);
           rects.push({
             x: wx,
             z: wz,
-            hw: 2.4 * s + 0.6,
-            hd: 8.2 * s + 0.6,
+            hw: (bw * 0.5) * s + 0.6,
+            hd: (bl * 0.5) * s + 0.6,
             yaw,
           });
           break;
+        }
         case 'riverDock':
           rects.push({
             x: wx,

@@ -181,6 +181,7 @@ import {
   type ActiveBlockToolAdjustments,
   WorldDomainInspector,
 } from '../world/WorldDomainInspector';
+import type { BridgePieceKind } from '../../utils/terrain/roadBridges';
 import { LeftAssetsPanel, MAKER_ASSET_DRAG_MIME } from '../world/LeftAssetsPanel';
 import { AtmospherePreviewViewport } from '../world/AtmospherePreviewViewport';
 import {
@@ -258,6 +259,9 @@ const SLOT_TO_TERRAIN_BRUSH: Record<TerrainTextureSlotId, TerrainBrush> = {
 
 export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
   const { currentProject, currentLevel, currentEntity } = store;
+  const [bridgePickActive, setBridgePickActive] = useState(false);
+  const [bridgePickKind, setBridgePickKind] = useState<BridgePieceKind>('ropeSlatBridge');
+  const [bridgeAnchorStart, setBridgeAnchorStart] = useState<[number, number, number] | null>(null);
   const tool = store.worldTool;
   const setTool = store.setWorldTool;
   const brush = store.terrainBrush;
@@ -3701,6 +3705,17 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                 );
               }}
               onCommitCaveStroke={(stroke) => store.commitCaveStroke(stroke)}
+              onCommitRoadStroke={(roadStrokeId) => store.detectAndCreateRoadBridges(roadStrokeId)}
+              bridgePickActive={bridgePickActive}
+              bridgeAnchorStart={bridgeAnchorStart}
+              onPickBridgePoint={(pt) => {
+                if (!bridgeAnchorStart) {
+                  setBridgeAnchorStart(pt);
+                } else {
+                  store.addBridgeBetweenPoints(bridgeAnchorStart, pt, bridgePickKind);
+                  setBridgeAnchorStart(null);
+                }
+              }}
               onCommitSurfaceVineStroke={(stroke) => store.addSurfaceVineStroke(stroke)}
               onEraseSurfaceVinesAt={(pt, rad, rec) => store.eraseSurfaceVinesAt(pt, rad, rec)}
               fxBurstSignal={fxBurstSignal}
@@ -4661,6 +4676,12 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                   setTool={setTool}
                   brush={brush}
                   setBrush={setBrush}
+                  bridgePickActive={bridgePickActive}
+                  setBridgePickActive={setBridgePickActive}
+                  bridgePickKind={bridgePickKind}
+                  setBridgePickKind={setBridgePickKind}
+                  bridgeAnchorStart={bridgeAnchorStart}
+                  setBridgeAnchorStart={setBridgeAnchorStart}
                   brushRadius={brushRadius}
                   setBrushRadius={setBrushRadius}
                   activeScatterAssetId={activeScatterAssetId}

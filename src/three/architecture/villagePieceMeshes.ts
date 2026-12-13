@@ -1199,6 +1199,311 @@ export function buildVillagePieceMesh(
       return true;
     }
 
+    case 'ropeSlatBridge': {
+      // Catenary rope-and-slat suspension bridge for spanning elevated peaks, gorges, or rivers
+      const bridgeW = THREE.MathUtils.clamp(piece.customDimensions?.width ?? 2.6, 1.8, 5.2);
+      const bridgeL = THREE.MathUtils.clamp(piece.customDimensions?.length ?? 14.0, 5.0, 40.0);
+      const halfW = bridgeW * 0.5;
+      const halfL = bridgeL * 0.5;
+      const postX = halfW - 0.14;
+      const sag = Math.min(1.85, Math.max(0.32, bridgeL * 0.055));
+
+      const hempRopeMat = new THREE.MeshStandardMaterial({
+        color: '#a88c62',
+        roughness: 0.92,
+        metalness: 0.02,
+      });
+
+      // Heavy timber anchor posts at both ends (sunk deep so they seat cleanly into peaks/banks)
+      for (const ez of [-halfL, halfL]) {
+        for (const sx of [-postX, postX]) {
+          const post = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.14, 0.17, 3.4, 8),
+            weatheredOakMat
+          );
+          post.position.set(sx, 0.05, ez);
+          post.rotation.z = sx < 0 ? 0.04 : -0.04;
+          group.add(post);
+
+          // Lashed rope collar near top of post
+          const wrap = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.175, 0.175, 0.22, 10),
+            hempRopeMat
+          );
+          wrap.position.set(sx, 1.38, ez);
+          group.add(wrap);
+
+          // Guy-line stake anchored behind the post
+          const stakeZ = ez + (ez < 0 ? -1.15 : 1.15);
+          const stake = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.08, 0.1, 0.85, 6),
+            trimWoodMat
+          );
+          stake.position.set(sx, -0.08, stakeZ);
+          stake.rotation.x = ez < 0 ? -0.32 : 0.32;
+          group.add(stake);
+
+          const guyCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(sx, 1.38, ez),
+            new THREE.Vector3(sx, 0.12, stakeZ),
+          ]);
+          const guyRope = new THREE.Mesh(
+            new THREE.TubeGeometry(guyCurve, 4, 0.04, 6, false),
+            hempRopeMat
+          );
+          group.add(guyRope);
+        }
+        // Threshold sill beam at each bridge entrance
+        const sill = new THREE.Mesh(
+          sculptHandCraftedBox(bridgeW + 0.25, 0.24, 0.38, 4, 1, 1, seed + ez * 5, 0.015),
+          trimWoodMat
+        );
+        sill.position.set(0, 0.12, ez);
+        group.add(sill);
+      }
+
+      // Wooden cross-slats following the catenary sag curve
+      const slatPitch = 0.48;
+      const slatCount = Math.max(8, Math.floor((bridgeL - 0.5) / slatPitch));
+      for (let i = 0; i < slatCount; i++) {
+        const u = (i + 0.5) / slatCount;
+        const zPos = -halfL + 0.25 + u * (bridgeL - 0.5);
+        const tNorm = zPos / halfL; // -1..1
+        const sagY = -sag * (1 - tNorm * tNorm);
+        const slope = (2 * sag * tNorm) / Math.max(0.5, halfL);
+        const jitter = ((Math.sin(seed * 13.7 + i * 7.3) + 1) * 0.5 - 0.5) * 0.04;
+        const slatW = bridgeW - 0.22 + jitter * 1.4;
+        const slat = new THREE.Mesh(
+          sculptHandCraftedBox(slatW, 0.11, 0.34, 4, 1, 1, seed + i * 11, 0.012),
+          mat
+        );
+        slat.position.set(jitter * 0.4, 0.2 + sagY, zPos);
+        slat.rotation.x = -Math.atan(slope);
+        slat.rotation.y = jitter * 0.45;
+        group.add(slat);
+      }
+
+      // Twin lower deck ropes & twin upper handrail ropes
+      const ropeSamples = Math.max(10, Math.round(bridgeL * 1.2));
+      for (const sx of [-postX, postX]) {
+        const handPts: THREE.Vector3[] = [];
+        const deckPts: THREE.Vector3[] = [];
+        for (let k = 0; k <= ropeSamples; k++) {
+          const tNorm = -1 + (2 * k) / ropeSamples;
+          const zPos = tNorm * halfL;
+          const sagY = -sag * (1 - tNorm * tNorm);
+          handPts.push(new THREE.Vector3(sx, 1.38 + sagY * 0.92, zPos));
+          deckPts.push(new THREE.Vector3(sx * 0.88, 0.14 + sagY, zPos));
+        }
+        const handRope = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(handPts), ropeSamples * 2, 0.055, 7, false),
+          hempRopeMat
+        );
+        const deckRope = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(deckPts), ropeSamples * 2, 0.05, 7, false),
+          hempRopeMat
+        );
+        group.add(handRope, deckRope);
+
+        // Vertical suspender cords connecting handrail rope to deck edge
+        const suspCount = Math.max(4, Math.floor(bridgeL / 1.45));
+        for (let sIdx = 1; sIdx < suspCount; sIdx++) {
+          const tNorm = -1 + (2 * sIdx) / suspCount;
+          const zPos = tNorm * halfL;
+          const sagY = -sag * (1 - tNorm * tNorm);
+          const yBot = 0.18 + sagY;
+          const yTop = 1.38 + sagY * 0.92;
+          const cordLen = Math.max(0.25, yTop - yBot);
+          const cord = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.024, 0.024, cordLen, 5),
+            hempRopeMat
+          );
+          cord.position.set(sx, (yBot + yTop) * 0.5, zPos);
+          group.add(cord);
+        }
+      }
+      return true;
+    }
+
+    case 'stoneArchBridge': {
+      // Classic arched masonry bridge with cobbled deck, stone parapets & end bollards
+      const bridgeW = THREE.MathUtils.clamp(piece.customDimensions?.width ?? 4.0, 2.4, 7.2);
+      const bridgeL = THREE.MathUtils.clamp(piece.customDimensions?.length ?? 13.5, 6.0, 28.0);
+      const halfW = bridgeW * 0.5;
+      const halfL = bridgeL * 0.5;
+      const archRise = Math.min(1.05, Math.max(0.45, bridgeL * 0.052));
+
+      // Arched stone deck segments
+      const segs = 12;
+      const segLen = bridgeL / segs;
+      for (let i = 0; i < segs; i++) {
+        const zMid = -halfL + (i + 0.5) * segLen;
+        const tNorm = zMid / halfL;
+        const camberY = Math.cos(tNorm * Math.PI * 0.5) * archRise;
+        const deckSlab = new THREE.Mesh(
+          createOrganicStoneBoxGeometry(bridgeW, 0.38, segLen + 0.08, 2, 1, 1, 0.14, seed + i * 9, 0.02),
+          mat
+        );
+        deckSlab.position.set(0, 0.22 + camberY, zMid);
+        deckSlab.rotation.x = Math.sin(tNorm * Math.PI * 0.5) * (archRise / Math.max(2.5, halfL)) * 1.1;
+        deckSlab.userData.noUvNormalize = true;
+        group.add(deckSlab);
+
+        // Low stone parapet walls along both sides
+        for (const sx of [-halfW + 0.24, halfW - 0.24]) {
+          const parapet = new THREE.Mesh(
+            createOrganicStoneBoxGeometry(0.42, 0.82, segLen + 0.06, 1, 1, 1, 0.12, seed + i * 17 + sx * 3, 0.02),
+            mat
+          );
+          parapet.position.set(sx, 0.72 + camberY, zMid);
+          parapet.rotation.x = deckSlab.rotation.x;
+          parapet.userData.noUvNormalize = true;
+          group.add(parapet);
+        }
+      }
+
+      // Heavy stone abutments at both ends + 4 corner bollards
+      for (const ez of [-halfL - 0.25, halfL + 0.25]) {
+        const abutment = new THREE.Mesh(
+          createOrganicStoneBoxGeometry(bridgeW + 0.4, 2.8, 1.7, 2, 1, 1, 0.24, seed + ez * 4, 0.03),
+          stoneAccentMat
+        );
+        abutment.position.set(0, -1.12, ez);
+        abutment.userData.noUvNormalize = true;
+        group.add(abutment);
+
+        for (const sx of [-halfW + 0.24, halfW - 0.24]) {
+          const bollard = new THREE.Mesh(
+            createOrganicStoneBoxGeometry(0.56, 1.15, 0.56, 1, 1, 1, 0.15, seed + sx * 7 + ez, 0.02),
+            stoneAccentMat
+          );
+          bollard.position.set(sx, 0.78, ez * 0.94);
+          bollard.userData.noUvNormalize = true;
+          group.add(bollard);
+        }
+      }
+
+      // River piers supporting the arch
+      for (const pz of [-halfL * 0.58, halfL * 0.58]) {
+        const pier = new THREE.Mesh(
+          createOrganicStoneBoxGeometry(bridgeW + 0.18, 2.9, 1.15, 2, 1, 1, 0.2, seed + pz * 5, 0.03),
+          stoneAccentMat
+        );
+        pier.position.set(0, -1.25, pz);
+        pier.userData.noUvNormalize = true;
+        group.add(pier);
+      }
+      return true;
+    }
+
+    case 'timberFootbridge': {
+      // Open-air cambered wooden footbridge with plank deck, heavy stringers & post-and-rail fencing
+      const bridgeW = THREE.MathUtils.clamp(piece.customDimensions?.width ?? 3.4, 2.0, 6.2);
+      const bridgeL = THREE.MathUtils.clamp(piece.customDimensions?.length ?? 12.0, 5.0, 26.0);
+      const halfW = bridgeW * 0.5;
+      const halfL = bridgeL * 0.5;
+      const postX = halfW - 0.16;
+      const camberPeak = 0.36;
+
+      // Plank deck slabs
+      const segs = Math.max(8, Math.round(bridgeL * 1.1));
+      const segLen = bridgeL / segs;
+      for (let i = 0; i < segs; i++) {
+        const zMid = -halfL + (i + 0.5) * segLen;
+        const tNorm = zMid / halfL;
+        const camberY = Math.cos(tNorm * Math.PI * 0.5) * camberPeak;
+        const plank = new THREE.Mesh(
+          sculptHandCraftedBox(bridgeW - 0.1, 0.18, segLen + 0.03, 4, 1, 1, seed + i * 13, 0.012),
+          mat
+        );
+        plank.position.set(0, 0.22 + camberY, zMid);
+        plank.rotation.x = Math.sin(tNorm * Math.PI * 0.5) * 0.055;
+        group.add(plank);
+      }
+
+      // River pilings & end abutments
+      for (const pz of [-halfL * 0.85, -halfL * 0.35, halfL * 0.35, halfL * 0.85]) {
+        for (const px of [-postX, postX]) {
+          const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 3.2, 8), weatheredOakMat);
+          piling.position.set(px, -1.25, pz);
+          group.add(piling);
+        }
+      }
+
+      // Rail posts & twin handrails following the camber
+      const postCount = Math.max(4, Math.round(bridgeL / 2.2));
+      for (const sx of [-postX, postX]) {
+        const topPts: THREE.Vector3[] = [];
+        const midPts: THREE.Vector3[] = [];
+        for (let b = 0; b <= postCount; b++) {
+          const tNorm = -1 + (2 * b) / postCount;
+          const bz = tNorm * halfL;
+          const camberY = Math.cos(tNorm * Math.PI * 0.5) * camberPeak;
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.18, 0.16), trimWoodMat);
+          post.position.set(sx, 0.78 + camberY, bz);
+          group.add(post);
+          topPts.push(new THREE.Vector3(sx, 1.32 + camberY, bz));
+          midPts.push(new THREE.Vector3(sx, 0.82 + camberY, bz));
+        }
+        const topRail = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(topPts), postCount * 3, 0.065, 6, false),
+          trimWoodMat
+        );
+        const midRail = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(midPts), postCount * 3, 0.045, 6, false),
+          weatheredOakMat
+        );
+        group.add(topRail, midRail);
+      }
+      return true;
+    }
+
+    case 'logCrossingBridge': {
+      // Wilderness footbridge of lashed peeled logs with single-side rustic handrail
+      const bridgeW = THREE.MathUtils.clamp(piece.customDimensions?.width ?? 2.4, 1.6, 4.4);
+      const bridgeL = THREE.MathUtils.clamp(piece.customDimensions?.length ?? 10.0, 4.5, 22.0);
+      const halfW = bridgeW * 0.5;
+      const halfL = bridgeL * 0.5;
+
+      const logCount = Math.max(4, Math.round(bridgeW / 0.46));
+      const logRadius = (bridgeW / logCount) * 0.52;
+      for (let i = 0; i < logCount; i++) {
+        const lx = -halfW + logRadius + (i / Math.max(1, logCount - 1)) * (bridgeW - logRadius * 2);
+        const log = new THREE.Mesh(
+          new THREE.CylinderGeometry(logRadius * 0.94, logRadius * 1.04, bridgeL + 0.5, 8),
+          mat
+        );
+        log.rotation.x = Math.PI / 2;
+        log.position.set(lx, 0.16 + ((i % 2) * 0.02), 0);
+        group.add(log);
+      }
+
+      // Cross-ties beneath the logs
+      for (const tz of [-halfL * 0.72, 0, halfL * 0.72]) {
+        const tie = new THREE.Mesh(new THREE.BoxGeometry(bridgeW + 0.28, 0.18, 0.24), trimWoodMat);
+        tie.position.set(0, -0.02, tz);
+        group.add(tie);
+      }
+
+      // Rustic single-side post & branch handrail
+      const railX = halfW - 0.12;
+      const posts = Math.max(3, Math.round(bridgeL / 2.8));
+      const railPts: THREE.Vector3[] = [];
+      for (let pIdx = 0; pIdx <= posts; pIdx++) {
+        const pz = -halfL + (pIdx / posts) * bridgeL;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.25, 6), weatheredOakMat);
+        post.position.set(railX, 0.68, pz);
+        group.add(post);
+        railPts.push(new THREE.Vector3(railX, 1.24, pz));
+      }
+      const rail = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), posts * 2, 0.055, 6, false),
+        trimWoodMat
+      );
+      group.add(rail);
+      return true;
+    }
+
     case 'riverDock': {
       // Weathered timber pier jutting over river water on mossy oak pilings with rope bollards & mooring lantern
       const deck = new THREE.Mesh(sculptHandCraftedBox(3.4, 0.18, 4.2, 6, 1, 8, seed, 0.015), mat);

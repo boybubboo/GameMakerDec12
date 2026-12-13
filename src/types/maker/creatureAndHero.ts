@@ -451,6 +451,111 @@ export interface MonsterAnatomicalLobe {
   op?: 'add' | 'sub';
 }
 
+export type MonsterGaitPattern =
+  | 'auto'
+  | 'pace'
+  | 'trot'
+  | 'lumber'
+  | 'bound'
+  | 'tripodScuttle'
+  | 'waveRipple';
+
+export interface MonsterGaitProfile {
+  pattern: MonsterGaitPattern;
+  strideLength: number;
+  bodySwayRoll: number;
+  hipBounce: number;
+  neckBob: number;
+  kneeLift: number;
+  tailWag: number;
+  speedScale: number;
+}
+
+export type CreatureSpecialVfxId =
+  | 'fireBreath'
+  | 'iceFrost'
+  | 'waterSpout'
+  | 'poisonSpray'
+  | 'lightningArc'
+  | 'sonicRings'
+  | 'bubbleStream'
+  | 'stinkFartCloud'
+  | 'dustPuff'
+  | 'smokePlume'
+  | 'sporePoof'
+  | 'happySparkles'
+  | 'shockwaveRing'
+  | 'radioactiveGlow'
+  | 'frostShimmer'
+  | 'emberHaze'
+  | 'shadowMist'
+  | 'goldenHalo'
+  | 'staticAura'
+  | 'fireTrail'
+  | 'slimeDrip';
+
+export type CreatureSpecialAnchor =
+  | 'mouth'
+  | 'head'
+  | 'chest'
+  | 'torso'
+  | 'hips'
+  | 'rear'
+  | 'tailTip'
+  | 'frontPaws'
+  | 'allPaws'
+  | 'wholeBody';
+
+export type CreatureSpecialTrigger =
+  | 'ambientIdle'
+  | 'playerNear'
+  | 'onAttack'
+  | 'whenHappy'
+  | 'onJumpStomp'
+  | 'alwaysOnAura'
+  | 'manualOnly';
+
+export type CreatureSpecialImpact =
+  | 'cosmetic'
+  | 'knockback'
+  | 'damage'
+  | 'healBuff'
+  | 'stinkSlow';
+
+export type CreatureSpecialSfxId =
+  | 'none'
+  | 'roar'
+  | 'fireWhoosh'
+  | 'waterSplash'
+  | 'tootPoot'
+  | 'zap'
+  | 'chime'
+  | 'stompThud'
+  | 'bubbles';
+
+export interface CreatureSpecialDef {
+  id: string;
+  name: string;
+  vfxId: CreatureSpecialVfxId;
+  anchor: CreatureSpecialAnchor;
+  offset: [number, number, number];
+  rotationDeg: [number, number, number];
+  scale: number;
+  color: string;
+  secondaryColor: string;
+  intensity: number;
+  spread: number;
+  vfxStartFrac: number;
+  vfxEndFrac: number;
+  trigger: CreatureSpecialTrigger;
+  triggerRadius: number;
+  cooldownSec: number;
+  impact: CreatureSpecialImpact;
+  sfx: CreatureSpecialSfxId;
+  motionClip?: CustomMotionPreset;
+  enabled: boolean;
+}
+
 export interface MonsterBlueprint {
   id: string;
   name: string;
@@ -552,6 +657,10 @@ export interface MonsterBlueprint {
   /** Custom authored motion presets & slot overrides assigned directly to this monster/boss */
   customAnimations?: CustomMotionPreset[];
   defaultSlotPresets?: Partial<Record<CustomClipSlot, string>>;
+  /** Procedural locomotion gait DNA (pace, trot, lumber, bound, tripodScuttle, waveRipple) */
+  gaitProfile?: MonsterGaitProfile;
+  /** Regional VFX + animation + trigger logic specials attached to this creature */
+  creatureSpecials?: CreatureSpecialDef[];
 }
 
 export type HeroAffinityRating = -2 | -1 | 0 | 1 | 2;

@@ -103,6 +103,12 @@ import {
 import {
   VertexPaintInspector,
 } from './VertexPaintInspector';
+import {
+  applyPbrTextureToObject3D,
+  CreatureTextureModal,
+  type CreatureTextureSettings,
+} from '../character/CreatureTextureModal';
+import { HumanoidSilhouettePicker } from './characterMaker/HumanoidSilhouettePicker';
 import type {
   CharacterBodyPartKey,
   CharacterEarStyle,
@@ -181,6 +187,22 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
     hueJitter: 18,
   });
   const paintStrokesRef = useRef<VertexPaintStroke[]>(paintStrokes);
+  const [textureModalOpen, setTextureModalOpen] = useState(false);
+  const [selectedExtremity, setSelectedExtremity] = useState<'hands' | 'feet' | null>(null);
+  const [textureSettings, setTextureSettings] = useState<CreatureTextureSettings>(() => ({
+    color: doc.head.color || '#F2C6A0',
+    customColorDataUrl: null,
+    roughness: 0.86,
+    metalness: 0.0,
+    emissiveGlow: 0.0,
+    bumpPreset: 'smooth',
+    bumpDepth: 0.02,
+    customBumpDataUrl: null,
+  }));
+
+  useEffect(() => {
+    applyPbrTextureToObject3D(studioRef.current?.charHolder, textureSettings);
+  }, [textureSettings, doc]);
   paintStrokesRef.current = paintStrokes;
 
   const [densityPaintActive, setDensityPaintActive] = useState(false);
@@ -1672,6 +1694,17 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
                 Organic SDF Clay &amp; Full Rig
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                store.openMonsterMaker();
+              }}
+              className="h-8 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap"
+              title="Switch to Creature Maker"
+            >
+              <span>🐾 Creature Maker</span>
+            </button>
             <input
               type="text"
               value={charName}
@@ -1903,10 +1936,27 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
         {/* BODY: LEFT ANATOMY DOCK + CENTER 3D STUDIO + RIGHT INSPECTOR */}
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
           {/* LEFT DOCK */}
-          <aside className="w-full lg:w-[228px] xl:w-[244px] shrink-0 border-b-[3px] lg:border-b-0 lg:border-r-[3px] border-[#365B43] bg-[#D3E3D0] dark:bg-[#111F16] p-2.5 overflow-y-auto maker-scroll space-y-3 max-h-48 lg:max-h-none">
+          <aside className="w-full lg:w-[244px] xl:w-[260px] shrink-0 border-b-[3px] lg:border-b-0 lg:border-r-[3px] border-[#365B43] bg-[#D3E3D0] dark:bg-[#111F16] p-2.5 overflow-y-auto maker-scroll space-y-3 max-h-48 lg:max-h-none">
+            {/* 1. NAME */}
+            <div className="space-y-1">
+              <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider inline-block shadow-sm">
+                NAME
+              </span>
+              <input
+                type="text"
+                value={charName}
+                onChange={(e) => setCharName(e.target.value)}
+                placeholder="Character name…"
+                className="w-full h-8 px-2.5 rounded-xl bg-[#E6F0E4] dark:bg-[#0F1C14] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-[#F7F3E9] focus:outline-none focus:border-[#F3C454]"
+              />
+            </div>
+
+            {/* 2. PRESETS (Right below NAME!) */}
             <div className="space-y-2.5" data-species-ver={speciesDefaultsVersion}>
-              <div className="text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB0A3] px-1">
-                Base Presets
+              <div>
+                <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider inline-block shadow-sm">
+                  PRESETS
+                </span>
               </div>
               {(
                 [
@@ -1993,10 +2043,10 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
               </div>
             </div>
 
-            <div className="space-y-1.5 pt-2 border-t-2 border-[#365B43]/60">
-              <div className="flex items-center justify-between gap-2 px-1">
-                <span className="text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB0A3]">
-                  Sculpt Segment Profile
+            <div className="space-y-2 pt-2 border-t-2 border-[#365B43]/60">
+              <div className="flex items-center justify-between gap-2">
+                <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider shadow-sm">
+                  BODY PARTS
                 </span>
                 <label
                   className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-800 dark:text-[#CBE0D2] cursor-pointer select-none"
@@ -2011,33 +2061,19 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
                   <span>Guides</span>
                 </label>
               </div>
-              <div className="grid grid-cols-3 lg:grid-cols-1 gap-1">
-                {BODY_PART_ITEMS.map((item) => {
-                  const active = activePart === item.key;
-                  const profColor =
-                    item.key === 'muzzle'
-                      ? ext.muzzle.color
-                      : getLimbProfile(doc, item.key).color;
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() => selectBodyPart(item.key, true)}
-                      className={`px-2 py-1.5 rounded-xl text-[11px] font-extrabold flex items-center justify-between border-2 transition-colors ${
-                        active
-                          ? 'bg-[#F3C454] text-[#171C18] border-[#2F503B]'
-                          : 'bg-[#E6F0E4] dark:bg-[#0F1C14] text-slate-800 dark:text-[#CBE0D2] border-[#365B43] hover:border-[#F3C454]/60'
-                      }`}
-                    >
-                      <span className="truncate">{item.label}</span>
-                      <span
-                        className="w-3 h-3 rounded-full border border-black/25 shrink-0"
-                        style={{ backgroundColor: profColor }}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
+              <HumanoidSilhouettePicker
+                activePart={activePart}
+                activeExtremity={inspectorTab === 'limbs' ? selectedExtremity : null}
+                onSelectPart={(key) => {
+                  setSelectedExtremity(null);
+                  selectBodyPart(key, true);
+                  setInspectorTab('body');
+                }}
+                onSelectExtremity={(extKind) => {
+                  setSelectedExtremity(extKind);
+                  setInspectorTab('limbs');
+                }}
+              />
             </div>
           </aside>
 
@@ -2048,8 +2084,8 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
             {/* Top Floating Viewport Controls: Animation Test + Blink + Skeleton + Camera */}
             <div className="absolute top-3 left-3 right-3 pointer-events-none flex flex-wrap items-center justify-between gap-2">
               <div className="pointer-events-auto flex flex-wrap items-center gap-1 p-1 rounded-2xl bg-[#111F16]/90 backdrop-blur-md border-2 border-[#365B43] shadow-lg">
-                <span className="px-2 text-[10px] font-black text-[#CBE0D2] inline-flex items-center gap-1">
-                  <Play size={11} className="text-[#F3C454]" /> Rig Test
+                <span className="px-2.5 py-1 rounded-xl bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider shadow-sm">
+                  POSE
                 </span>
                 {ANIM_OPTIONS.map((opt) => (
                   <button
@@ -2175,7 +2211,13 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
 
           {/* RIGHT CONTEXTUAL INSPECTOR */}
           <aside className="w-full lg:w-[325px] xl:w-[355px] shrink-0 border-t-[3px] lg:border-t-0 lg:border-l-[3px] border-[#365B43] bg-[#E6F0E4] dark:bg-[#15251B] flex flex-col min-h-0 max-h-80 lg:max-h-none">
-            <div className="shrink-0 p-1.5 border-b-[3px] border-[#365B43] grid grid-cols-6 gap-1 bg-[#D3E3D0] dark:bg-[#111F16]">
+            <div className="shrink-0 p-1.5 border-b-[3px] border-[#365B43] space-y-1.5 bg-[#D3E3D0] dark:bg-[#111F16]">
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider shadow-sm">
+                  PART SHAPER
+                </span>
+              </div>
+              <div className="grid grid-cols-6 gap-1">
               {(
                 [
                   { id: 'body', label: 'Body', Icon: Layers },
@@ -2200,22 +2242,56 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
                   <span>{label}</span>
                 </button>
               ))}
+              </div>
             </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-4 maker-scroll">
               {inspectorTab === 'body' && (
-                <BodyTab
-                  doc={doc}
-                  ext={ext}
-                  activePart={activePart}
-                  activeProfile={activeProfile}
-                  selectBodyPart={selectBodyPart}
-                  updateDoc={updateDoc}
-                  applyMuzzleUpdate={applyMuzzleUpdate}
-                  renderSliderRow={renderSliderRow}
-                  renderColorRow={renderColorRow}
-                  renderBrowRidgeToolSection={renderBrowRidgeToolSection}
-                />
+                <>
+                  <BodyTab
+                    doc={doc}
+                    ext={ext}
+                    activePart={activePart}
+                    activeProfile={activeProfile}
+                    selectBodyPart={selectBodyPart}
+                    updateDoc={updateDoc}
+                    applyMuzzleUpdate={applyMuzzleUpdate}
+                    renderSliderRow={renderSliderRow}
+                    renderColorRow={renderColorRow}
+                    renderBrowRidgeToolSection={renderBrowRidgeToolSection}
+                  />
+                  {/* TEXTURE Section Placed Cleanly Below Part Shaper Controls */}
+                  <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2">
+                    <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider inline-block shadow-sm">
+                      TEXTURE
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const partCol =
+                          activePart === 'muzzle'
+                            ? ext.muzzle.color
+                            : getLimbProfile(doc, activePart).color;
+                        setTextureSettings((prev) => ({ ...prev, color: partCol || doc.head.color }));
+                        setTextureModalOpen(true);
+                      }}
+                      className="w-full h-9 px-3 rounded-xl bg-[#162D1F] hover:bg-[#1E3B29] border-2 border-[#F3C454] text-xs font-extrabold text-white inline-flex items-center justify-between gap-2 shadow-sm"
+                    >
+                      <span className="inline-flex items-center gap-2 truncate">
+                        <span
+                          className="w-4 h-4 rounded-md border border-white/40 shrink-0"
+                          style={{ backgroundColor: textureSettings.color }}
+                        />
+                        <span className="truncate">
+                          {textureSettings.bumpPreset === 'smooth'
+                            ? 'Open Texture Studio (Color, Gloss, Bump)'
+                            : `Surface: ${textureSettings.bumpPreset}`}
+                        </span>
+                      </span>
+                      <span className="text-[10px] font-black text-[#F3C454] uppercase">Open</span>
+                    </button>
+                  </div>
+                </>
               )}
               {inspectorTab === 'limbs' && (
                 <LimbsTab
@@ -2348,6 +2424,61 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
           onClose={() => setShowingSketchModal(false)}
         />
       )}
+      <CreatureTextureModal
+        open={textureModalOpen}
+        partLabel={String(activePart).toUpperCase()}
+        settings={textureSettings}
+        onChange={(next) => {
+          setTextureSettings(next);
+          if (/^#[0-9a-fA-F]{6}$/.test(next.color)) {
+            if (activePart === 'muzzle') {
+              applyMuzzleUpdate((m) => ({ ...m, color: next.color }));
+            } else if (activePart === 'headCrown' && doc.headCrown) {
+              updateDoc((prev) => ({
+                ...prev,
+                headCrown: prev.headCrown ? { ...prev.headCrown, color: next.color } : prev.headCrown,
+              }));
+            } else if (activePart === 'headJaw' && doc.headJaw) {
+              updateDoc((prev) => ({
+                ...prev,
+                headJaw: prev.headJaw ? { ...prev.headJaw, color: next.color } : prev.headJaw,
+              }));
+            } else {
+              updateDoc((prev) => ({
+                ...prev,
+                [activePart]: {
+                  ...getLimbProfile(prev, activePart),
+                  color: next.color,
+                },
+              }));
+            }
+          }
+        }}
+        onApplyToAllParts={(next) => {
+          setTextureSettings(next);
+          if (/^#[0-9a-fA-F]{6}$/.test(next.color)) {
+            const col = next.color;
+            updateDoc(
+              (prev) => ({
+                ...prev,
+                head: { ...prev.head, color: col },
+                headCrown: prev.headCrown ? { ...prev.headCrown, color: col } : prev.headCrown,
+                headJaw: prev.headJaw ? { ...prev.headJaw, color: col } : prev.headJaw,
+                neck: { ...prev.neck, color: col },
+                torso: { ...prev.torso, color: col },
+                belly: { ...prev.belly, color: col },
+                hips: { ...prev.hips, color: col },
+                upperArm: { ...prev.upperArm, color: col },
+                lowerArm: { ...prev.lowerArm, color: col },
+                upperLeg: { ...prev.upperLeg, color: col },
+                lowerLeg: { ...prev.lowerLeg, color: col },
+              }),
+              true
+            );
+          }
+        }}
+        onClose={() => setTextureModalOpen(false)}
+      />
     </div>
   );
 };

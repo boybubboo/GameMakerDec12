@@ -58,6 +58,36 @@ export const SKEUO_YELLOW_SPOTLIGHT =
   'ring-[4px] ring-[#F3C454] ring-offset-[3px] ring-offset-[#0B1C12] shadow-[0_0_28px_rgba(243,196,84,0.72)]';
 
 /**
+ * Friendly animated yellow cartoon pointing hand for kid-first guided tutorials.
+ */
+export const FriendlyPointHand: React.FC<{
+  direction?: 'left' | 'right' | 'down' | 'up';
+  label?: string;
+  className?: string;
+}> = ({ direction = 'left', label, className = '' }) => {
+  const emoji =
+    direction === 'left'
+      ? '👈'
+      : direction === 'right'
+        ? '👉'
+        : direction === 'up'
+          ? '👆'
+          : '👇';
+  return (
+    <div
+      className={`pointer-events-none z-40 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gradient-to-b from-[#FDE047] to-[#F59E0B] border-[2.5px] border-[#1B3324] text-[#171C18] shadow-[0_6px_18px_rgba(0,0,0,0.5)] animate-bounce ${className}`}
+    >
+      <span className="text-lg leading-none drop-shadow-sm">{emoji}</span>
+      {label && (
+        <span className="text-[10px] font-black uppercase tracking-wider whitespace-nowrap">
+          {label}
+        </span>
+      )}
+    </div>
+  );
+};
+
+/**
  * Renders inline **emphasized** button names and key terms in high-contrast bold
  * while keeping surrounding helper text lighter so actions pop at a glance.
  */
@@ -200,9 +230,11 @@ export const SkeuoToolButton: React.FC<SkeuoToolButtonProps> = ({
     >
       <div className="relative">
         {highlighted && (
-          <div className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-20 px-2 py-0.5 rounded-md bg-[#F3C454] border-2 border-[#1B3324] text-[9px] font-black uppercase tracking-wider text-[#171C18] whitespace-nowrap shadow-md">
-            Try This
-          </div>
+          <FriendlyPointHand
+            direction="left"
+            label="Tap Me!"
+            className="absolute left-full top-1/2 -translate-y-1/2 ml-2.5"
+          />
         )}
         <button
           type="button"
@@ -249,6 +281,8 @@ export interface WorldGuideCardProps {
   guide: WorldGuideCopy;
   collapsed: boolean;
   onToggleCollapsed: () => void;
+  tutorialEnabled?: boolean;
+  onToggleTutorial?: () => void;
   onBoundsChange?: (bounds: WorldGuideBounds) => void;
   extraAction?: {
     label: string;
@@ -270,6 +304,8 @@ export const WorldGuideCard: React.FC<WorldGuideCardProps> = ({
   guide,
   collapsed,
   onToggleCollapsed,
+  tutorialEnabled = true,
+  onToggleTutorial,
   onBoundsChange,
   extraAction,
 }) => {
@@ -440,115 +476,68 @@ export const WorldGuideCard: React.FC<WorldGuideCardProps> = ({
       ref={cardRef}
       data-testid="world-guide-card"
       style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }}
-      className="pointer-events-auto absolute top-3 left-3 z-30 w-[340px] sm:w-[370px] max-w-[calc(100vw-24px)] rounded-3xl bg-gradient-to-b from-[#1B3827] to-[#112419] border-[3px] border-[#F3C454] text-[#F7F3E9] shadow-[inset_0_2px_0_rgba(255,255,255,0.22),0_8px_0_rgba(8,18,12,0.65),0_18px_36px_rgba(0,0,0,0.48)]"
+      className="pointer-events-auto absolute top-3 left-3 z-30 w-[290px] sm:w-[325px] max-w-[calc(100vw-24px)] rounded-3xl bg-gradient-to-b from-[#1B3827] to-[#112419] border-[3px] border-[#F3C454] text-[#F7F3E9] shadow-[inset_0_2px_0_rgba(255,255,255,0.22),0_8px_0_rgba(8,18,12,0.65),0_18px_36px_rgba(0,0,0,0.48)]"
     >
-      {/* Draggable Header Strip */}
+      {/* Clean Bold Mission Headline (Draggable) */}
       <div
         onPointerDown={handleDragStart}
         onPointerMove={handleDragMove}
         onPointerUp={handleDragEnd}
         onPointerCancel={handleDragEnd}
-        title="Drag to move guide anywhere on the map"
-        className={`rounded-t-[21px] px-3.5 py-2 bg-[#0F2116]/80 border-b-2 border-[#355D44] flex items-center justify-between gap-1.5 select-none touch-none ${
+        title="Drag to move anywhere"
+        className={`px-4 pt-3.5 pb-2.5 select-none touch-none ${
           isDragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >
-        <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
-          <GripHorizontal size={15} className="text-[#8FB09C] shrink-0" />
-          <span className="w-6 h-6 rounded-lg bg-[#F3C454] border-2 border-[#274432] text-[#171C18] flex items-center justify-center shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]">
-            <DrawnLightbulbIcon size={14} />
-          </span>
-          <span className="text-[10.5px] font-black uppercase tracking-wider text-[#F3C454] min-w-0 flex-1 leading-tight">
-            Step {guide.stepIndex} of 4 · {guide.stepName}
-          </span>
+        <div className="flex items-start justify-between gap-2">
+          <div className="text-[11px] font-black uppercase tracking-widest text-[#F3C454]">
+            Step {guide.stepIndex}
+          </div>
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            title="Collapse tutorial"
+            aria-label="Collapse tutorial"
+            className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#DCE8DF] transition-colors shrink-0"
+          >
+            <ChevronUp size={13} />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onToggleCollapsed}
-          title="Collapse guide"
-          aria-label="Collapse guide"
-          className="px-2 py-1 rounded-xl bg-white/10 hover:bg-white/18 text-[11px] font-extrabold text-[#DCE8DF] inline-flex items-center gap-1 transition-colors shrink-0"
-        >
-          <span>Hide</span>
-          <ChevronUp size={13} />
-        </button>
-      </div>
 
-      {/* Main Bold Friendly Guidance */}
-      <div className="px-4 py-3.5 space-y-2.5">
-        <h2 className="text-[17px] sm:text-[18px] font-display font-black uppercase tracking-tight text-white w-full leading-tight">
+        <h2 className="mt-1 text-[20px] sm:text-[22px] font-display font-black uppercase tracking-tight text-white leading-[1.12]">
           {guide.headline}
         </h2>
-        <p className="text-[12.5px] font-medium text-[#DCE8DF] leading-relaxed">
-          {renderEmphasisText(guide.body, 'dark')}
-        </p>
-        {guide.hint && (
-          <div className="pt-1.5 border-t border-white/12 text-[11.5px] font-semibold text-[#93EBBF] leading-snug">
-            {renderEmphasisText(guide.hint, 'darkHint')}
-          </div>
-        )}
-        {extraAction && (
-          <div className="pt-0.5">
-            <SkeuoHoverTip
-              title={extraAction.hoverTitle}
-              description={extraAction.hoverDescription}
-              placement="right"
-            >
-              <button
-                type="button"
-                onClick={extraAction.onClick}
-                className={`w-full min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl text-xs transition-colors ${
-                  extraAction.variant === 'subtle'
-                    ? 'bg-transparent hover:bg-white/5 text-[#DCE8DF] border border-white/20 dark:border-white/15 font-semibold'
-                    : `${EMBOSSED_TAB_BASE} ${
-                        extraAction.variant === 'green' ? EMBOSSED_TAB_GREEN : EMBOSSED_TAB_DARK
-                      }`
-                }`}
-              >
-                {extraAction.icon ?? <RotateCcw size={13} />}
-                <span>
-                  {extraAction.label}
-                  {extraAction.variant === 'subtle' && (
-                    <span className="opacity-60 text-[11px] font-normal ml-1.5">(optional)</span>
-                  )}
-                </span>
-              </button>
-            </SkeuoHoverTip>
-          </div>
+
+        {tutorialEnabled && guide.body && (
+          <p className="mt-1.5 text-[12px] font-bold text-[#CBE0D2] leading-snug">
+            {renderEmphasisText(guide.body, 'dark')}
+          </p>
         )}
       </div>
 
-      {/* Simple 4-Step Progress Track */}
-      <div className="rounded-b-[21px] px-4 py-1.5 bg-[#0D1E14]/80 border-t-2 border-[#2B4E38] grid grid-cols-4 gap-1.5">
-        {STEP_LABELS.map((stepLabel, idx) => {
-          const stepNum = idx + 1;
-          const isCurrent = stepNum === guide.stepIndex;
-          const isDone = stepNum < guide.stepIndex;
-          return (
-            <div key={stepLabel} className="space-y-1">
-              <div
-                className={`h-1.5 rounded-full transition-colors ${
-                  isCurrent
-                    ? 'bg-[#F3C454]'
-                    : isDone
-                    ? 'bg-[#2BB673]'
-                    : 'bg-white/15'
-                }`}
-              />
-              <div
-                className={`text-[10px] font-black text-center truncate ${
-                  isCurrent
-                    ? 'text-[#F3C454]'
-                    : isDone
-                    ? 'text-[#7BE4AE]'
-                    : 'text-[#89A393]'
-                }`}
-              >
-                {stepLabel}
-              </div>
-            </div>
-          );
-        })}
+      {/* Compact Footer: Tutorial Tick Box + Optional Demo World */}
+      <div className="px-4 py-2 bg-[#0F2116]/75 rounded-b-[21px] border-t border-[#355D44]/70 flex items-center justify-between gap-2">
+        <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[11px] font-extrabold text-[#DCE8DF]">
+          <input
+            type="checkbox"
+            checked={tutorialEnabled}
+            onChange={() => onToggleTutorial?.()}
+            className="w-3.5 h-3.5 rounded accent-[#F3C454] cursor-pointer"
+          />
+          <span>Tutorial</span>
+        </label>
+
+        {extraAction && (
+          <button
+            type="button"
+            onClick={extraAction.onClick}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/18 text-[10px] font-extrabold text-[#DCE8DF] transition-colors"
+            title={extraAction.hoverTitle}
+          >
+            {extraAction.icon}
+            <span>{extraAction.label}</span>
+          </button>
+        )}
       </div>
     </div>
   );

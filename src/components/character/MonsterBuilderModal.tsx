@@ -28,6 +28,12 @@ import {
   useRegisterStudioAiBridge,
 } from '../../ai/studioBridge';
 import { sanitizeMonsterResult } from '../../ai/aiAppliers';
+import { CreatureSilhouettePicker } from './CreatureSilhouettePicker';
+import {
+  applyPbrTextureToObject3D,
+  CreatureTextureModal,
+  type CreatureTextureSettings,
+} from './CreatureTextureModal';
 import type { MakerStore } from '../../store/useMakerStore';
 import type {
   BaddieWindupClueStyle,
@@ -469,6 +475,25 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
     () => initialBlueprint?.vertexPaintStrokes ?? []
   );
   const [paintRedoStack, setPaintRedoStack] = useState<VertexPaintStroke[]>([]);
+  const [textureModalOpen, setTextureModalOpen] = useState(false);
+  const [wingSubPart, setWingSubPart] = useState<'membrane' | 'bone' | 'tip'>('membrane');
+  const [textureSettings, setTextureSettings] = useState<CreatureTextureSettings>(() => ({
+    color: bp.bodyColor || '#B57B4C',
+    customColorDataUrl: null,
+    roughness: 0.88,
+    metalness: 0.0,
+    emissiveGlow: 0.0,
+    bumpPreset: 'smooth',
+    bumpDepth: 0.032,
+    customBumpDataUrl: null,
+  }));
+  const textureSettingsRef = useRef(textureSettings);
+  textureSettingsRef.current = textureSettings;
+
+  // Apply live PBR texture overrides (Matte-Gloss, Metallic, Glow, Seamless Bump & Color Maps) to the 3D creature mesh
+  useEffect(() => {
+    applyPbrTextureToObject3D(studioRef.current?.holder, textureSettings);
+  }, [textureSettings]);
   const [paintTool, setPaintTool] = useState<'paint' | 'orbit'>('paint');
   const [paintBrush, setPaintBrush] = useState<VertexPaintBrushSettings>({
     radius: 0.24,
@@ -1167,6 +1192,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
         }
       );
       st.holder.add(built);
+      // Immediately re-apply active Texture Studio PBR settings (Dragon Scales, Bump, Matte-Gloss, etc.)
+      applyPbrTextureToObject3D(st.holder, textureSettingsRef.current);
 
       if (!initialCamAppliedRef.current) {
         initialCamAppliedRef.current = true;
@@ -3240,6 +3267,17 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
           <div className="flex items-center gap-1.5 flex-wrap">
             <button
               type="button"
+              onClick={() => {
+                onClose();
+                store.openCharacterMaker();
+              }}
+              className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black inline-flex items-center gap-1.5 shadow-sm"
+              title="Switch to Character Maker"
+            >
+              <span>🧍 Character Maker</span>
+            </button>
+            <button
+              type="button"
               onClick={() => requestOpenContextualAiModal('creature')}
               title="AI Creature Designer"
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#EC4899]/40 bg-[#EC4899]/15 text-[#EC4899] dark:text-[#F472B6] hover:bg-[#EC4899]/25 text-xs font-bold whitespace-nowrap shrink-0"
@@ -3352,9 +3390,142 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
           </div>
         </div>
 
-        {/* Workspace */}
+        {/* Workspace: 3-Column Layout (LEFT: Name/Behavior/Body Parts | CENTER: 3D Creature | RIGHT: Part Shaper & Texture) */}
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
-          {/* Left: 3D SDF Turntable + Preset Shelf */}
+          {/* LEFT PANEL: NAME, BEHAVIOR & VISUAL BODY PARTS SELECTOR */}
+          <aside className="w-full lg:w-[275px] xl:w-[295px] shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C29] overflow-y-auto p-3.5 space-y-3.5 max-h-60 lg:max-h-none">
+            {/* 1. NAME */}
+            <div className="space-y-1">
+              <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider inline-block shadow-sm">
+                NAME
+              </span>
+              <input
+                type="text"
+                value={bp.name}
+                onChange={(e) => patchBp({ name: e.target.value })}
+                placeholder="Creature Name..."
+                className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#1E2434] text-xs font-bold text-slate-900 dark:text-white"
+              />
+            </div>
+
+            {/* 2. PRESETS (Right below NAME, matching Character Maker!) */}
+            <div className="space-y-1">
+              <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider inline-block shadow-sm">
+                PRESETS
+              </span>
+              <select
+                aria-label="Creature species preset"
+                value={
+                  savedMonsters.some((sm) => sm.id === bp.id)
+                    ? `saved:${bp.id}`
+                    : `preset:${bp.presetId ?? MONSTER_PRESETS[0].id}`
+                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setUndoStack((u) => [...u.slice(-24), bp]);
+                  if (val.startsWith('saved:')) {
+                    const id = val.slice(6);
+                    const found = savedMonsters.find((m) => m.id === id);
+                    if (found) {
+                      const nextSaved = resolveMonsterBlueprint({ ...found });
+                      setBp(nextSaved);
+                      setPaintStrokes(nextSaved.vertexPaintStrokes ?? []);
+                      setPaintRedoStack([]);
+                    }
+                  } else if (val.startsWith('preset:')) {
+                    const pid = val.slice(7);
+                    const nextPresetBp = resolveMonsterBlueprint(createDefaultMonsterBlueprint(pid));
+                    setBp(nextPresetBp);
+                    setPaintStrokes(nextPresetBp.vertexPaintStrokes ?? []);
+                    setPaintRedoStack([]);
+                    setPreviewAction(nextPresetBp.canFly ? 'fly' : 'idle');
+                  }
+                }}
+                className="w-full h-8 px-2.5 rounded-lg border-2 border-[#F3C454]/70 bg-slate-50 dark:bg-[#1E2434] text-xs font-bold text-slate-900 dark:text-white"
+              >
+                <optgroup label="Starter Species">
+                  {MONSTER_PRESETS.map((preset) => (
+                    <option key={preset.id} value={`preset:${preset.id}`}>
+                      {preset.label}
+                    </option>
+                  ))}
+                </optgroup>
+                {savedMonsters.length > 0 && (
+                  <optgroup label="Your Saved Creatures">
+                    {savedMonsters.map((sm) => (
+                      <option key={sm.id} value={`saved:${sm.id}`}>
+                        ★ {sm.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+            </div>
+
+            {/* 2. BEHAVIOR (Dropdown + Boss Toggle) */}
+            <div className="space-y-1">
+              <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider inline-block shadow-sm">
+                BEHAVIOR
+              </span>
+              <div className="flex items-center gap-1.5">
+                <select
+                  aria-label="Creature behavior role"
+                  value={bp.role}
+                  onChange={(e) => patchBp({ role: e.target.value as MonsterRole }, true)}
+                  className="flex-1 h-8 px-2 rounded-lg border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#1E2434] text-xs font-bold text-slate-900 dark:text-white"
+                >
+                  <option value="baddie">Foe / Baddie</option>
+                  <option value="buddy">Companion / Buddy</option>
+                  <option value="npc">Friendly NPC</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => patchBp({ isBoss: !bp.isBoss }, true)}
+                  className={`inline-flex items-center gap-1 h-8 px-2 rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 ${
+                    bp.isBoss
+                      ? 'bg-amber-400 border-amber-500 text-slate-950 shadow-sm'
+                      : 'border-slate-200 dark:border-white/15 text-slate-500 dark:text-slate-300'
+                  }`}
+                >
+                  <Skull className="w-3.5 h-3.5" />
+                  Boss
+                </button>
+              </div>
+            </div>
+
+            {/* 3. BODY PARTS (Large Visual Silhouette + 4 Yellow Category Tabs) */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider shadow-sm">
+                  BODY PARTS
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActivePart('paint')}
+                    className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-300 hover:underline whitespace-nowrap"
+                  >
+                    <Paintbrush className="w-3 h-3" />
+                    Paint
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActivePart('combat')}
+                    className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-amber-600 dark:text-amber-300 hover:underline whitespace-nowrap"
+                  >
+                    <Flame className="w-3 h-3" />
+                    Moves
+                  </button>
+                </div>
+              </div>
+              <CreatureSilhouettePicker
+                activePart={activePart}
+                onSelectPart={(p) => setActivePart(p)}
+              />
+            </div>
+          </aside>
+
+          {/* CENTER: 3D SDF Turntable + Preset Shelf */}
           <div className="relative flex-1 min-h-[320px] flex flex-col bg-[#131722] overflow-hidden">
             {/* Top viewport bar: Camera Views & Animation Tester */}
             <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#161B28]/90 border-b border-white/10 z-10 flex-wrap">
@@ -3378,7 +3549,10 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                 ))}
               </div>
 
-              <div className="flex items-center gap-1 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="px-2.5 py-1 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider shadow-sm shrink-0">
+                  POSE
+                </span>
                 {(
                   [
                     { id: 'idle', label: 'Alive Idle' },
@@ -3424,218 +3598,120 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                 Drag to orbit &middot; Scroll to zoom &middot; {bp.legPairs * 2} legs &middot; {bp.headCount} {bp.headCount === 1 ? 'head' : 'heads'}
               </div>
             </div>
-
-            {/* Bottom Preset Shelf */}
-            <div className="border-t border-white/10 bg-[#151A27] px-3 py-2 shrink-0">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                  Preset Species &amp; Saved Beasts
-                </span>
-                <span className="text-[10.5px] text-slate-500">
-                  Click any species to load &amp; sculpt
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                {MONSTER_PRESETS.map((preset) => {
-                  const active = bp.presetId === preset.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        setUndoStack((u) => [...u.slice(-24), bp]);
-                        const nextPresetBp = resolveMonsterBlueprint(createDefaultMonsterBlueprint(preset.id));
-                        setBp(nextPresetBp);
-                        setPaintStrokes(nextPresetBp.vertexPaintStrokes ?? []);
-                        setPaintRedoStack([]);
-                        setPreviewAction(preset.blueprint.canFly ? 'fly' : 'idle');
-                      }}
-                      title={preset.blurb}
-                      className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-left shrink-0 transition-all ${
-                        active
-                          ? 'bg-[#7C5CFF]/20 border-[#7C5CFF] text-white'
-                          : 'bg-white/[0.04] border-white/10 text-slate-300 hover:bg-white/[0.08]'
-                      }`}
-                    >
-                      <span
-                        className="w-3 h-3 rounded-full shrink-0 border border-white/25"
-                        style={{ backgroundColor: preset.blueprint.bodyColor }}
-                      />
-                      <span className="text-[11px] font-semibold whitespace-nowrap">{preset.label}</span>
-                    </button>
-                  );
-                })}
-                {savedMonsters.map((sm) => (
-                  <button
-                    key={sm.id}
-                    type="button"
-                    onClick={() => {
-                      setUndoStack((u) => [...u.slice(-24), bp]);
-                      const nextSaved = resolveMonsterBlueprint({ ...sm });
-                      setBp(nextSaved);
-                      setPaintStrokes(nextSaved.vertexPaintStrokes ?? []);
-                      setPaintRedoStack([]);
-                    }}
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border shrink-0 ${
-                      bp.id === sm.id
-                        ? 'bg-emerald-500/20 border-emerald-400 text-emerald-100'
-                        : 'bg-white/[0.04] border-white/10 text-slate-300 hover:bg-white/[0.08]'
-                    }`}
-                  >
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: sm.bodyColor }}
-                    />
-                    <span className="text-[11px] font-semibold whitespace-nowrap">{sm.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
 
-          {/* Right: Contextual Body Part Inspector */}
-          <div className="w-full lg:w-[400px] xl:w-[430px] flex flex-col border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C29] min-h-0">
-            {/* Creature Header + Body Part Dropdown */}
-            <div className="p-3.5 border-b border-slate-200 dark:border-white/10 space-y-2.5 shrink-0">
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={bp.name}
-                  onChange={(e) => patchBp({ name: e.target.value })}
-                  placeholder="Creature Name..."
-                  className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#1E2434] text-xs font-semibold text-slate-900 dark:text-white"
-                />
-                <button
-                  type="button"
-                  onClick={() => patchBp({ isBoss: !bp.isBoss }, true)}
-                  className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 ${
-                    bp.isBoss
-                      ? 'bg-amber-500/15 border-amber-500/60 text-amber-600 dark:text-amber-300'
-                      : 'border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400'
-                  }`}
-                >
-                  <Skull className="w-3.5 h-3.5" />
-                  Boss
-                </button>
+          {/* RIGHT PANEL: PART SHAPER + TEXTURE (Plenty of room, zero cutoff!) */}
+          <div className="w-full lg:w-[355px] xl:w-[385px] shrink-0 flex flex-col border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C29] min-h-0">
+            {/* Scrollable Part Shaper Controls */}
+            <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3">
+              <div>
+                <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider inline-block shadow-sm">
+                  PART SHAPER · {String(activePart).toUpperCase()}
+                </span>
               </div>
 
-              {/* Role + Leg Pairs + Heads + Material Finish */}
-              <div className="grid grid-cols-3 gap-1.5">
-                {ROLE_OPTIONS.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    title={r.desc}
-                    onClick={() => patchBp({ role: r.id }, true)}
-                    className={`px-2 py-1 rounded-lg border text-[11px] font-semibold whitespace-nowrap ${
-                      bp.role === r.id
-                        ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
-                        : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {r.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5">
-                <select
-                  aria-label="Leg count"
-                  value={bp.legPairs}
-                  onChange={(e) => patchBp({ legPairs: Number(e.target.value) as 2 | 3 | 4 }, true)}
-                  className="h-7 px-2 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#1E2434] text-[11px] font-semibold text-slate-700 dark:text-slate-200"
-                >
-                  <option value={2}>4 Legs (2 Pairs)</option>
-                  <option value={3}>6 Legs (3 Pairs)</option>
-                  <option value={4}>8 Legs (4 Pairs)</option>
-                </select>
-                <select
-                  aria-label="Head count"
-                  value={bp.headCount}
-                  onChange={(e) => patchBp({ headCount: Number(e.target.value) as 1 | 2 | 3 }, true)}
-                  className="h-7 px-2 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#1E2434] text-[11px] font-semibold text-slate-700 dark:text-slate-200"
-                >
-                  <option value={1}>1 Head</option>
-                  <option value={2}>2 Heads</option>
-                  <option value={3}>3 Heads</option>
-                </select>
-                <select
-                  aria-label="Clay finish"
-                  value={bp.materialFinish}
-                  onChange={(e) => patchBp({ materialFinish: e.target.value as CharacterMaterialFinish }, true)}
-                  className="h-7 px-2 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#1E2434] text-[11px] font-semibold text-slate-700 dark:text-slate-200"
-                >
-                  {FINISH_OPTIONS.map((f) => (
-                    <option key={f.id} value={f.id}>{f.label}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Contextual Body Part Dropdown */}
-              <div className="pt-1">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#7C5CFF]">
-                    Sculpt Body Part &amp; Controls
+              {/* Contextual Part-Specific Count / Sub-Part Selector */}
+              {activePart === 'head' && (
+                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1E2434] border border-slate-200 dark:border-white/10">
+                  <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200">
+                    Number of Heads
                   </span>
-                  <div className="flex items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setActivePart('paint')}
-                      className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-300 hover:underline whitespace-nowrap"
-                    >
-                      <Paintbrush className="w-3 h-3" />
-                      3D Paint
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActivePart('combat')}
-                      className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-amber-600 dark:text-amber-300 hover:underline whitespace-nowrap"
-                    >
-                      <Flame className="w-3 h-3" />
-                      Moves &amp; Ability
-                    </button>
+                  <select
+                    aria-label="Head count"
+                    value={bp.headCount}
+                    onChange={(e) => patchBp({ headCount: Number(e.target.value) as 1 | 2 | 3 }, true)}
+                    className="h-7 px-2 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#141926] text-xs font-bold text-slate-900 dark:text-white"
+                  >
+                    <option value={1}>1 Head</option>
+                    <option value={2}>2 Heads</option>
+                    <option value={3}>3 Heads</option>
+                  </select>
+                </div>
+              )}
+              {(activePart === 'frontLegs' || activePart === 'rearLegs' || activePart === 'midLegs') && (
+                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1E2434] border border-slate-200 dark:border-white/10">
+                  <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200">
+                    Number of Legs
+                  </span>
+                  <select
+                    aria-label="Leg count"
+                    value={bp.legPairs}
+                    onChange={(e) => patchBp({ legPairs: Number(e.target.value) as 2 | 3 | 4 }, true)}
+                    className="h-7 px-2 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#141926] text-xs font-bold text-slate-900 dark:text-white"
+                  >
+                    <option value={2}>4 Legs (2 Pairs)</option>
+                    <option value={3}>6 Legs (3 Pairs)</option>
+                    <option value={4}>8 Legs (4 Pairs)</option>
+                  </select>
+                </div>
+              )}
+              {activePart === 'wings' && (
+                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1E2434] border border-slate-200 dark:border-white/10">
+                  <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200">
+                    Wing Part
+                  </span>
+                  <div className="flex gap-1">
+                    {(
+                      [
+                        ['membrane', 'Membrane'],
+                        ['bone', 'Wing Bone'],
+                        ['tip', 'Wing Tip'],
+                      ] as const
+                    ).map(([id, lbl]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setWingSubPart(id)}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-extrabold ${
+                          wingSubPart === id
+                            ? 'bg-[#F3C454] text-[#171C18]'
+                            : 'bg-white/60 dark:bg-white/10 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => stepPartDropdown(-1)}
-                    title="Previous body part"
-                    className="h-9 w-8 flex items-center justify-center rounded-lg border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#1E2434] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shrink-0"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <select
-                    aria-label="Select creature body part to edit"
-                    value={activePart}
-                    onChange={(e) => setActivePart(e.target.value as MonsterPartKey)}
-                    className="flex-1 h-9 px-3 rounded-lg border-2 border-[#7C5CFF]/60 bg-slate-50 dark:bg-[#1E2434] text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#7C5CFF]"
-                  >
-                    {BODY_PART_GROUPS.map((grp) => (
-                      <optgroup key={grp.group} label={grp.group}>
-                        {grp.items.map((item) => (
-                          <option key={item.key} value={item.key}>
-                            {item.label}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => stepPartDropdown(1)}
-                    title="Next body part"
-                    className="h-9 w-8 flex items-center justify-center rounded-lg border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#1E2434] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shrink-0"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
+              )}
+
+              {renderContextualInspector()}
             </div>
 
-            {/* Scrollable Contextual Controls for Selected Body Part */}
-            <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
-              {renderContextualInspector()}
+            {/* Bottom Docked TEXTURE Section (Right below Part Shaper!) */}
+            <div className="shrink-0 p-3 border-t-2 border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#141926] space-y-2">
+              <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider inline-block shadow-sm">
+                TEXTURE
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const activeColor =
+                    activePart === 'wings'
+                      ? wingSubPart === 'bone'
+                        ? bp.wings.boneColor
+                        : wingSubPart === 'tip'
+                          ? bp.wings.tipColor
+                          : bp.wingColor
+                      : bp.bodyColor;
+                  setTextureSettings((prev) => ({ ...prev, color: activeColor || bp.bodyColor }));
+                  setTextureModalOpen(true);
+                }}
+                className="w-full h-9 px-3 rounded-xl bg-[#1E2434] hover:bg-[#283148] border-2 border-[#F3C454] text-xs font-extrabold text-white inline-flex items-center justify-between gap-2 shadow-sm"
+              >
+                <span className="inline-flex items-center gap-2 truncate">
+                  <span
+                    className="w-4 h-4 rounded-md border border-white/40 shrink-0"
+                    style={{ backgroundColor: textureSettings.color }}
+                  />
+                  <span className="truncate">
+                    {textureSettings.bumpPreset === 'smooth'
+                      ? 'Open Texture Studio (Color, Gloss, Bump)'
+                      : `Surface: ${textureSettings.bumpPreset}`}
+                  </span>
+                </span>
+                <span className="text-[10px] font-black text-[#F3C454] uppercase">Open</span>
+              </button>
             </div>
           </div>
         </div>
@@ -3654,6 +3730,63 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
           onClose={() => setShowingSketchModal(false)}
         />
       )}
+      <CreatureTextureModal
+        open={textureModalOpen}
+        partLabel={
+          activePart === 'wings'
+            ? `WINGS · ${wingSubPart.toUpperCase()}`
+            : String(activePart).toUpperCase()
+        }
+        settings={textureSettings}
+        onChange={(next) => {
+          setTextureSettings(next);
+          if (/^#[0-9a-fA-F]{6}$/.test(next.color)) {
+            if (activePart === 'wings') {
+              if (wingSubPart === 'bone') {
+                patchBp({ wings: { ...bp.wings, boneColor: next.color } });
+              } else if (wingSubPart === 'tip') {
+                patchBp({ wings: { ...bp.wings, tipColor: next.color } });
+              } else {
+                patchBp({ wingColor: next.color });
+              }
+            } else if (next.color !== bp.bodyColor) {
+              patchBp({ bodyColor: next.color });
+            }
+          }
+        }}
+        onApplyToAllParts={(next) => {
+          setTextureSettings(next);
+          const col = /^#[0-9a-fA-F]{6}$/.test(next.color) ? next.color : bp.bodyColor;
+          patchBp(
+            {
+              bodyColor: col,
+              chest: { ...bp.chest, color: col },
+              torso: { ...bp.torso, color: col },
+              hips: { ...bp.hips, color: col },
+              neck: { ...bp.neck, color: col },
+              head: { ...bp.head, color: col },
+              frontLegs: {
+                ...bp.frontLegs,
+                upper: { ...bp.frontLegs.upper, color: col },
+                lower: { ...bp.frontLegs.lower, color: col },
+              },
+              rearLegs: {
+                ...bp.rearLegs,
+                upper: { ...bp.rearLegs.upper, color: col },
+                lower: { ...bp.rearLegs.lower, color: col },
+              },
+              midLegs: {
+                ...bp.midLegs,
+                upper: { ...bp.midLegs.upper, color: col },
+                lower: { ...bp.midLegs.lower, color: col },
+              },
+              tail: { ...bp.tail, color: col },
+            },
+            true
+          );
+        }}
+        onClose={() => setTextureModalOpen(false)}
+      />
     </div>
   );
 };

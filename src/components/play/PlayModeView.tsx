@@ -344,6 +344,7 @@ import {
   type QuadrupedAnimState,
   type QuadrupedMonsterRig,
 } from '../../three/quadrupedMonsterBuilder';
+import { tickQuadrupedCreatureSpecials } from '../../three/quadruped/creatureSpecialRuntime';
 import {
   MonsterAttackVfxController,
 } from '../../three/rendering/monsterAttackVfx';
@@ -448,6 +449,7 @@ import { PlayCutawayOverlay } from '../../features/play/components/PlayCutawayOv
 import { PlayTopBarChrome } from '../../features/play/components/PlayTopBarChrome';
 import { PlayClockAndPerfHud } from '../../features/play/components/PlayClockAndPerfHud';
 import { PlayDrivingHudDeck } from '../../features/play/components/PlayDrivingHudDeck';
+import { CreatureRaceArena } from './CreatureRaceArena';
 import { PlayBottomActionBar } from '../../features/play/components/PlayBottomActionBar';
 import { useCustomFontsVersion } from '../../utils/vaults/customFontVault';
 import {
@@ -1990,6 +1992,7 @@ export const PlayModeView: React.FC<{ store: MakerStore }> = ({ store }) => {
 
   const envType = getEnvironmentType(activePlayLevel ?? currentLevel);
   const isDrivingMode = currentLevel?.gameplayMode === 'driving';
+  const [creatureRaceMode, setCreatureRaceMode] = useState<boolean>(true);
   const isBuddiesMode =
     currentLevel?.gameplayMode === 'buddies' || currentLevel?.completeCondition === 'gatherBuddies';
   const baseCamMode: CameraMode =
@@ -19172,6 +19175,12 @@ export const PlayModeView: React.FC<{ store: MakerStore }> = ({ store }) => {
                   qMood,
                   qMood
                 );
+                tickQuadrupedCreatureSpecials(
+                  rt.quadrupedRig,
+                  dt,
+                  qState,
+                  Math.hypot(rt.x - heroX, rt.z - heroZ)
+                );
               }
               if (rt.creatureRefs) {
                 const emCelebrates =
@@ -21444,6 +21453,12 @@ export const PlayModeView: React.FC<{ store: MakerStore }> = ({ store }) => {
                   bMood,
                   airborneFrac,
                   aiCfg.windupClueStyle
+                );
+                tickQuadrupedCreatureSpecials(
+                  qRig,
+                  dt,
+                  qState,
+                  Math.hypot(rt.x - heroX, rt.z - heroZ)
                 );
 
                 // Universal Motion Studio custom preset overlay for MonsterBlueprint / Quadruped Rig
@@ -26304,13 +26319,35 @@ export const PlayModeView: React.FC<{ store: MakerStore }> = ({ store }) => {
         </div>
       )}
 
-      {/* Driving HUD Deck: Speedometer, Boost, Checkpoints & Live Vehicle/Physics/Driver Switcher */}
-      {controlsActive && isDrivingMode && !activeBottomSpeech && (
-        <PlayDrivingHudDeck
-          driveHud={driveHud}
-          drivingCfg={drivingCfg}
-          setDrivingCfg={setDrivingCfg}
+      {/* Driving Mode: Creature Racing PoC (default) with 1-click Car Mode toggle */}
+      {isDrivingMode && creatureRaceMode && (
+        <CreatureRaceArena
+          store={store}
+          onExitPlay={() => store.setIsPlaying(false)}
+          onSwitchToCarMode={() => setCreatureRaceMode(false)}
+          onOpenCreatureMaker={() => {
+            store.setIsPlaying(false);
+            store.setSelectedTab('cast');
+          }}
         />
+      )}
+
+      {/* Driving HUD Deck: Speedometer, Boost, Checkpoints & Live Vehicle/Physics/Driver Switcher */}
+      {controlsActive && isDrivingMode && !creatureRaceMode && !activeBottomSpeech && (
+        <>
+          <button
+            type="button"
+            onClick={() => setCreatureRaceMode(true)}
+            className="fixed top-16 right-4 z-40 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow-xl border-2 border-white"
+          >
+            🐾 Switch to Creature Racing
+          </button>
+          <PlayDrivingHudDeck
+            driveHud={driveHud}
+            drivingCfg={drivingCfg}
+            setDrivingCfg={setDrivingCfg}
+          />
+        </>
       )}
 
       {/* World Interaction Prompts (hidden in controls-only Demo Village so no keyboard shortcut banners appear) */}

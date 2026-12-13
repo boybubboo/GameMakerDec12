@@ -131,6 +131,7 @@ import { MixamoImportModal } from '../motion/MixamoImportModal';
 import { MotionBrowserPanel } from '../motion/MotionBrowserPanel';
 import { ContextualObjectMotionsPanel } from '../motion/ContextualObjectMotionsPanel';
 import { VoiceLipSyncStage } from '../motion/VoiceLipSyncStage';
+import { MultiFootedMotionStudio } from '../motion/MultiFootedMotionStudio';
 import { PropPlacementPanel } from '../logic/PropPlacementPanel';
 import { HandPoseControlsCard, type HandEditTarget } from '../motion/HandPoseControlsCard';
 import {
@@ -763,6 +764,9 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
   // Motion Editor state
   const studioMode = store.motionSection;
   const setStudioMode = store.setMotionSection;
+  const [rigFootedMode, setRigFootedMode] = useState<'twoFooted' | 'multiFooted'>(() =>
+    store.currentEntity?.monsterConfig ? 'multiFooted' : 'twoFooted'
+  );
   const [gaitPaused, setGaitPaused] = useState<boolean>(false);
   const [gaitRigDraft, setGaitRigDraft] = useState<CustomRigSettings | null>(null);
   const [gaitDirty, setGaitDirty] = useState<boolean>(false);
@@ -2957,6 +2961,32 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
             </span>
           </div>
 
+          {/* Contextual Two-Footed vs Multi-Footed Creature Switcher */}
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
+            <button
+              type="button"
+              onClick={() => setRigFootedMode('twoFooted')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-extrabold inline-flex items-center gap-1 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${
+                rigFootedMode === 'twoFooted' ? EMBOSSED_TAB_GREEN : EMBOSSED_TAB_DARKER
+              }`}
+            >
+              <span>🧍 Two-Footed</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsPlaying(false);
+                setRigFootedMode('multiFooted');
+              }}
+              className={`px-2.5 py-1 rounded-lg text-xs font-extrabold inline-flex items-center gap-1 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${
+                rigFootedMode === 'multiFooted' ? EMBOSSED_TAB_GREEN : EMBOSSED_TAB_DARKER
+              }`}
+            >
+              <span>🐾 Multi-Footed</span>
+            </button>
+          </div>
+
+          {rigFootedMode === 'twoFooted' && (
           <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
             {selectedAsset && (
               <button
@@ -3045,8 +3075,9 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
               <span>Voice</span>
             </button>
           </div>
+          )}
 
-          {hasRig && studioMode === 'pose' && (
+          {rigFootedMode === 'twoFooted' && hasRig && studioMode === 'pose' && (
             <button
               type="button"
               onClick={handleStartNewBlankAnimation}
@@ -3058,7 +3089,7 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
             </button>
           )}
 
-          {hasRig && studioMode === 'pose' && (
+          {rigFootedMode === 'twoFooted' && hasRig && studioMode === 'pose' && (
             <input
               type="text"
               value={draft.name}
@@ -3078,7 +3109,11 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {studioMode === 'actions' ? (
+          {rigFootedMode === 'multiFooted' ? (
+            <span className="text-xs font-bold text-[#41644D] dark:text-[#9CB8A5]">
+              Multi-Footed Creature Motion &amp; Specials Studio
+            </span>
+          ) : studioMode === 'actions' ? (
             <span className="text-xs font-bold text-[#41644D] dark:text-[#9CB8A5] tabular-nums">
               {store.currentProject?.enabledActions.length ?? 0} hero moves enabled
             </span>
@@ -3233,7 +3268,7 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
             </>
           ) : null}
 
-          {studioMode !== 'actions' && studioMode !== 'chain' && studioMode !== 'voice' && (
+          {rigFootedMode === 'twoFooted' && studioMode !== 'actions' && studioMode !== 'chain' && studioMode !== 'voice' && (
             <>
               {hasRig && (
                 <>
@@ -3285,7 +3320,9 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
         </div>
       </div>
 
-      {studioMode === 'actions' ? (
+      {rigFootedMode === 'multiFooted' ? (
+        <MultiFootedMotionStudio store={store} />
+      ) : studioMode === 'actions' ? (
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
           {aiPanelState.isOpen && (
             <aside

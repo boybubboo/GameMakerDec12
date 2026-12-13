@@ -215,6 +215,7 @@ import {
   EMBOSSED_TAB_YELLOW,
 } from '../world/DrawnWorldIcons';
 import {
+  FriendlyPointHand,
   PaintLandsRightPanel,
   PaintWorldRightPanel,
   SKEUO_CHROME_BAR,
@@ -227,6 +228,7 @@ import {
   type WorldGuideBounds,
   type WorldGuideCopy,
 } from '../world/WorldBuilderGuide';
+import { CharacterOrCreaturePortalModal } from '../character/CharacterOrCreaturePortalModal';
 import { WorldViewport3D } from '../world/WorldViewport3D';
 
 const DropKinds: EntityKind[] = [
@@ -347,7 +349,12 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
   const [hasUsedOceanInStep1, setHasUsedOceanInStep1] = useState(false);
   const [hasCustomizedLandInStep2, setHasCustomizedLandInStep2] = useState(false);
   const [hasShapedLandInStep3, setHasShapedLandInStep3] = useState(false);
+  const [hasPaintedMountainsInStep3, setHasPaintedMountainsInStep3] = useState(false);
+  const [hasPaintedWaterInStep3, setHasPaintedWaterInStep3] = useState(false);
+  const [rightControlsCalloutDismissed, setRightControlsCalloutDismissed] = useState(false);
   const aiPanelState = useContextualAiPanelState();
+  const [tutorialEnabled, setTutorialEnabled] = useState(true);
+  const [characterPortalOpen, setCharacterPortalOpen] = useState(false);
   const isRightSheetVisible = aiPanelState.isOpen || rightSheetOpen;
 
   const syncedLandTool: Painter2DTool = useMemo(() => {
@@ -2234,9 +2241,40 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                     };
 
                     return (
-                      <div className="space-y-2 pt-2 border-t border-[#365B43]/50">
+                      <div className="space-y-2.5 pt-2 border-t border-[#365B43]/50">
+                        {/* Creature Racing PoC Hub Card */}
+                        <div className="p-2.5 rounded-xl bg-gradient-to-br from-amber-500/20 via-emerald-500/15 to-cyan-500/20 border-2 border-amber-400/70 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-black text-amber-700 dark:text-amber-300">
+                              🐾 Creature Racing
+                            </span>
+                            <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">
+                              NEW PoC
+                            </span>
+                          </div>
+                          <p className="text-[10px] leading-snug text-[#274031] dark:text-[#CBE0D1]">
+                            Pick a starter creature card (camel, 8-leg spider, hover dragon, stag, bear) or your own Creature Maker ride and race an AI rival!
+                          </p>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => store.setIsPlaying(true)}
+                              className="px-2 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black shadow"
+                            >
+                              🏁 Choose &amp; Race!
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => store.setSelectedTab('cast')}
+                              className="px-2 py-1.5 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-[11px] font-extrabold shadow"
+                            >
+                              🎨 Design Ride
+                            </button>
+                          </div>
+                        </div>
+
                         <div className="text-[11px] font-extrabold text-sky-600 dark:text-sky-400 flex items-center justify-between">
-                          <span>Vehicle &amp; Driving Setup</span>
+                          <span>Car Mode Setup (Optional)</span>
                           <span className="text-[9px] font-normal text-[#557761] dark:text-[#789681]">Phase 2 Engine</span>
                         </div>
 
@@ -2905,8 +2943,14 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
     prevTerrainRevRef.current = rev;
     if (effectiveBuildStep === 'shapeLand') {
       setHasShapedLandInStep3(true);
+      if (store.activeWorldDomain === 'mountains') {
+        setHasPaintedMountainsInStep3(true);
+      } else if (store.activeWorldDomain === 'water') {
+        setHasPaintedWaterInStep3(true);
+        setRightControlsCalloutDismissed(true);
+      }
     }
-  }, [currentLevel.terrain?.revision, effectiveBuildStep]);
+  }, [currentLevel.terrain?.revision, effectiveBuildStep, store.activeWorldDomain]);
 
   // Keep worldBuildStep in sync when user enters a Land (e.g. double-clicking in 2D Atlas)
   const prevScopeRef = useRef(store.worldEditorScope);
@@ -3140,16 +3184,22 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
   // --- CONTEXTUAL KID-FRIENDLY TUTORIAL GUIDE COPY & SPOTLIGHT ---
   const activeGuide: WorldGuideCopy = useMemo(() => {
     if (effectiveBuildStep === 'paintWorld') {
+      const hasPainted = landCellCount > 0 && (hasPaintedInStep1 || hasUsedOceanInStep1);
+      if (!hasPainted) {
+        return {
+          stepIndex: 1,
+          stepName: 'Paint Your World',
+          headline: 'PAINT YOUR WORLD',
+          body: '',
+          spotlight: 'paintWorldLand',
+        };
+      }
       return {
         stepIndex: 1,
         stepName: 'Paint Your World',
-        headline: 'SHAPE YOUR WORLD!',
-        body: 'Use the **Paint Land** brush to paint your entire world. Use **Paint Ocean** to clear away some of your world and divide it into smaller sections.',
-        hint: '**NEXT UP:** Paint your individual **Lands** within your world.',
-        spotlight:
-          landCellCount === 0 || (!hasPaintedInStep1 && !hasUsedOceanInStep1)
-            ? 'paintWorldLand'
-            : 'nextToPaintLands',
+        headline: 'NICE! NOW CLICK NEXT',
+        body: 'When your entire world is painted, click **Next** to give it individual Lands.',
+        spotlight: 'nextToPaintLands',
       };
     }
 
@@ -3158,101 +3208,63 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
         return {
           stepIndex: 2,
           stepName: 'Paint Your Lands',
-          headline: 'PAINT YOUR FIRST LAND!',
-          body: 'Now give your world its own neighborhoods! Drag the **Paint Land** brush over your golden ground to claim your first **Land**.',
-          hint: '**IDEA:** Paint a green forest, a sunny beach town, or a rocky mountain kingdom!',
+          headline: 'PAINT YOUR FIRST LAND',
+          body: '',
           spotlight: 'paintRegionBrush',
-        };
-      }
-      if (paintedRegionCount === 1 && !hasCustomizedLandInStep2) {
-        return {
-          stepIndex: 2,
-          stepName: 'Paint Your Lands',
-          headline: 'NICE JOB ON YOUR FIRST LAND!',
-          body: 'Give your Land a fun **Name** and pick its **Map Color** on the right. Then tap **ADD NEIGHBOR LAND** to paint a brand-new Land right next door!',
-          hint: 'Every **Land** gets its own color so you can tell your kingdoms apart.',
-          spotlight: 'landNameColorCard',
         };
       }
       if (paintedRegionCount === 1) {
         return {
           stepIndex: 2,
           stepName: 'Paint Your Lands',
-          headline: 'GIVE YOUR LAND A NEIGHBOR!',
-          body: 'Awesome name! Tap **NEW LAND** on the left (or **ADD NEIGHBOR LAND** on the right) to paint a second Land in a different color — or jump straight into shaping!',
-          hint: '**IDEAS:** Snowy Peaks, Pirate Cove, Whispering Woods, or Volcano Isle.',
+          headline: 'ADD ANOTHER LAND',
+          body: 'Tap **New Land** to paint another, or click **Next** to shape your lands!',
           spotlight: 'addNeighborLand',
         };
       }
       return {
         stepIndex: 2,
         stepName: 'Paint Your Lands',
-        headline: `${paintedRegionCount} LANDS PAINTED!`,
-        body: 'Your map looks like a real adventure atlas! Add more neighbors with **NEW LAND**, or click **NEXT: SHAPE YOUR LANDS** to sculpt mountains and lakes in **3D**!',
+        headline: 'SHAPE YOUR LANDS!',
+        body: 'When you have all your lands, press **Next: Shape Your Lands**!',
         spotlight: 'nextToShapeLand',
       };
     }
 
     if (effectiveBuildStep === 'shapeLand') {
-      const landName = currentLevel.name;
-      if (store.activeWorldDomain === 'water') {
+      // Stage 3A: Before mountains have been painted -> point friendly hand to Mountains
+      if (!hasPaintedMountainsInStep3) {
         return {
           stepIndex: 3,
           stepName: 'Shape Your Lands',
-          headline: `ADD LAKES & RIVERS TO ${landName.toUpperCase()}!`,
-          body: 'Click or drag with **Water** to carve sparkling lakes and winding creeks. Pick water **Colors** and **Depth** on the right!',
-          hint: '**TIP:** Right-click and drag (or use two fingers) to orbit around in **3D**.',
-          spotlight: hasShapedLandInStep3 ? 'nextToPopulate' : 'shapeTrees',
+          headline: 'TRY PAINTING SOME MOUNTAINS!',
+          body:
+            store.activeWorldDomain === 'mountains'
+              ? 'Drag on the ground to raise peaks! Use the controls on the right.'
+              : 'Tap **Mountains** on the left, then drag on the ground to raise peaks!',
+          spotlight: store.activeWorldDomain === 'mountains' ? null : 'shapeMountains',
         };
       }
-      if (store.activeWorldDomain === 'caves') {
+      // Stage 3B: Mountains painted, water not yet painted -> point friendly hand to Water
+      if (!hasPaintedWaterInStep3) {
         return {
           stepIndex: 3,
           stepName: 'Shape Your Lands',
-          headline: 'CARVE A SECRET CAVE!',
-          body: 'Drag **Caves** right into a hillside or mountain to tunnel out an underground cavern players can explore.',
-          hint: 'Add glowing **Crystals**, **Stalactites**, or **Torches** from the right panel!',
-          spotlight: hasShapedLandInStep3 ? 'nextToPopulate' : null,
+          headline: 'NOW ADD SOME WATER!',
+          body:
+            store.activeWorldDomain === 'water'
+              ? 'Drag on the ground to paint lakes & rivers!'
+              : 'Nice peaks! Tap **Water** on the left and drag on the ground.',
+          spotlight: store.activeWorldDomain === 'water' ? null : 'shapeWater',
         };
       }
-      if (store.activeWorldDomain === 'grass') {
-        return {
-          stepIndex: 3,
-          stepName: 'Shape Your Lands',
-          headline: 'PAINT LUSH MEADOWS!',
-          body: 'Brush **Grass** over hills and valleys to grow soft, swaying fields across your Land.',
-          spotlight: hasShapedLandInStep3 ? 'nextToPopulate' : null,
-        };
-      }
-      if (store.activeWorldDomain === 'dirtRoads') {
-        return {
-          stepIndex: 3,
-          stepName: 'Shape Your Lands',
-          headline: 'DRAW WINDING TRAILS!',
-          body: 'Paint **Trails** and cobblestone paths to guide adventurers from beaches up into the hills.',
-          spotlight: hasShapedLandInStep3 ? 'nextToPopulate' : null,
-        };
-      }
-      if (store.activeWorldDomain === 'flora') {
-        return {
-          stepIndex: 3,
-          stepName: 'Shape Your Lands',
-          headline: 'GROW FORESTS & WILDFLOWERS!',
-          body: 'Brush **Trees**, flowers, and plants across your hills! When your land feels magical, click **NEXT: POPULATE YOUR LANDS**.',
-          spotlight: 'nextToPopulate',
-        };
-      }
+      // Stage 3C: Both mountains & water tried -> kid gets the picture! No more left-tool hands.
       return {
         stepIndex: 3,
         stepName: 'Shape Your Lands',
-        headline: hasShapedLandInStep3
-          ? `${landName.toUpperCase()} IS TAKING SHAPE!`
-          : `SCULPT ${landName.toUpperCase()} IN 3D!`,
-        body: hasShapedLandInStep3
-          ? 'Looking awesome! Switch between **SCULPT**, **PAINT**, and **ROCKS** on the right, try **WATER** for rivers & lakes, or **FLORA** to grow a forest — then hit **NEXT: POPULATE YOUR LANDS**!'
-          : 'Click and drag on the ground with **TERRAIN** to raise peaks, dig valleys, and smooth hills! Use **SCULPT**, **PAINT**, and **ROCKS** tabs on the right.',
-        hint: 'Use **PAN** and **ROTATE** in the bottom bar to move around your **3D Land** anytime.',
-        spotlight: hasShapedLandInStep3 ? 'nextToPopulate' : 'shapeMountains',
+        headline: 'NEXT ADD A CAVE, GRASS, ROADS, OR TREES!',
+        body: 'Explore any tool on the left — when your land looks awesome, press **Next: Make Characters**!',
+        spotlight: null,
       };
     }
 
@@ -3449,7 +3461,8 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
     }
   };
 
-  const showSpotlight = !guideCollapsed;
+  const showSpotlight = !guideCollapsed && tutorialEnabled;
+  const hideRightPanelForCleanOcean = effectiveBuildStep === 'paintWorld' && !aiPanelState.isOpen;
 
   return (
     <div className="relative w-full h-full min-h-0 overflow-hidden select-none bg-[#081B2C]">
@@ -3866,7 +3879,8 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
           ) : null)}
       </div>
 
-      {/* HEFTY CENTERED TOP MAP BAR (ALIGNED BETWEEN LEFT RAIL & RIGHT CONTEXTUAL PANEL) */}
+      {/* HEFTY CENTERED TOP MAP BAR (HIDDEN ON STEP 1 OCEAN FOR A CLEAN, UNCLUTTERED CANVAS!) */}
+      {effectiveBuildStep !== 'paintWorld' && (
       <div
         className="pointer-events-none absolute top-3 z-30 flex justify-center px-2"
         style={{ left: worldViewportInsets.left, right: worldViewportInsets.right }}
@@ -3874,23 +3888,6 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
         <div
           className={`pointer-events-auto inline-flex items-center gap-2 px-3 py-2 rounded-2xl max-w-full overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${SKEUO_CHROME_BAR}`}
         >
-          {/* STEP 1: PAINT YOUR WORLD */}
-          {effectiveBuildStep === 'paintWorld' && (
-            <div className="inline-flex items-center gap-2.5 px-1.5 py-0.5">
-              <span className="w-8 h-8 rounded-xl bg-[#F3C454] border-2 border-[#254230] text-[#171C18] flex items-center justify-center shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]">
-                <DrawnWorldIcon size={19} />
-              </span>
-              <div className="leading-tight">
-                <div className="text-[10px] font-black uppercase tracking-wider text-[#F3C454]">
-                  Step 1 of 4
-                </div>
-                <div className="text-sm font-display font-black text-white whitespace-nowrap">
-                  Paint Your World
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* STEP 2: PAINT YOUR LANDS */}
           {effectiveBuildStep === 'paintLands' && (
             <>
@@ -4177,12 +4174,15 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
           )}
         </div>
       </div>
+      )}
 
       {/* UPPER-LEFT COLLAPSIBLE & MOVEABLE CONTEXTUAL TUTORIAL CARD */}
       <WorldGuideCard
         guide={activeGuide}
         collapsed={guideCollapsed}
         onToggleCollapsed={() => setGuideCollapsed((v) => !v)}
+        tutorialEnabled={tutorialEnabled}
+        onToggleTutorial={() => setTutorialEnabled((v) => !v)}
         onBoundsChange={setGuideBounds}
         extraAction={
           effectiveBuildStep === 'paintWorld'
@@ -4449,7 +4449,7 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
       </div>
 
       {/* EXPAND ARROW TAB WHEN RIGHT CONTEXTUAL PANEL IS COLLAPSED */}
-      {!isRightSheetVisible && (
+      {!isRightSheetVisible && !hideRightPanelForCleanOcean && (
         <div className="pointer-events-auto absolute right-3 top-3 z-25">
           <SkeuoHoverTip
             title={`Show ${sheetTitle}`}
@@ -4469,8 +4469,33 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
         </div>
       )}
 
-      {/* SINGLE COLLAPSIBLE SKEUOMORPHIC RIGHT CONTEXTUAL PANEL */}
-      {isRightSheetVisible && (
+      {/* FRIENDLY POP-UP CALLOUT JUST TO THE LEFT OF THE RIGHT PANEL WHEN STARTING STEP 3 */}
+      {showSpotlight &&
+        effectiveBuildStep === 'shapeLand' &&
+        isRightSheetVisible &&
+        !rightControlsCalloutDismissed &&
+        !hasPaintedWaterInStep3 && (
+          <div className="pointer-events-auto absolute right-[388px] top-16 z-30 w-64 rounded-2xl bg-gradient-to-b from-[#FDE047] to-[#F59E0B] border-[3px] border-[#1B3324] text-[#171C18] px-3.5 py-2.5 shadow-[0_10px_28px_rgba(0,0,0,0.55)]">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2">
+                <span className="text-xl leading-none shrink-0 animate-bounce">👉</span>
+                <p className="text-xs font-black uppercase leading-snug tracking-tight">
+                  Over here are your controls for whichever thing you&apos;re painting!
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRightControlsCalloutDismissed(true)}
+                className="px-1.5 py-0.5 rounded-md bg-black/15 hover:bg-black/25 text-[10px] font-black shrink-0"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        )}
+
+      {/* SINGLE COLLAPSIBLE SKEUOMORPHIC RIGHT CONTEXTUAL PANEL (HIDDEN ON CLEAN STEP 1 OCEAN) */}
+      {isRightSheetVisible && !hideRightPanelForCleanOcean && (
         <aside
           className={`pointer-events-auto absolute right-3 top-3 bottom-[76px] w-[336px] sm:w-[364px] max-w-[calc(100vw-124px)] z-20 rounded-3xl overflow-hidden flex flex-col ${SKEUO_LIGHT_PANEL}`}
         >
@@ -4753,81 +4778,125 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
       {/* BIG EMBOSSED YELLOW BOTTOM-RIGHT NEXT STEP CTA */}
       <div className="pointer-events-auto absolute bottom-3 right-3 w-[336px] sm:w-[364px] max-w-[calc(100vw-124px)] z-30">
         {effectiveBuildStep === 'paintWorld' && (
-          <SkeuoHoverTip
-            title="Next: Paint Your Lands"
-            description={
-              landCellCount === 0
-                ? 'Paint some golden land with **PAINT LAND** first, then click **NEXT: PAINT YOUR LANDS** to divide it into colorful Lands!'
-                : 'Splits your world landmass into named, colorful **LANDS** like kingdoms, forests, or islands.'
-            }
-            placement="top"
-          >
-            <button
-              type="button"
-              data-testid="next-paint-lands-btn"
-              disabled={landCellCount === 0}
-              onClick={enterPaintLandsStep}
-              className={`w-full py-3.5 px-5 rounded-2xl border-[3px] flex items-center justify-center gap-2.5 text-sm font-display font-black uppercase tracking-wide transition-transform active:translate-y-[3px] disabled:opacity-45 disabled:cursor-not-allowed ${
-                EMBOSSED_TAB_YELLOW
-              } ${
-                showSpotlight && activeGuide.spotlight === 'nextToPaintLands'
-                  ? SKEUO_YELLOW_SPOTLIGHT
-                  : ''
-              }`}
+          <div className="relative">
+            {showSpotlight && activeGuide.spotlight === 'nextToPaintLands' && (
+              <FriendlyPointHand
+                direction="down"
+                label="Click Next!"
+                className="absolute -top-12 left-1/2 -translate-x-1/2"
+              />
+            )}
+            <SkeuoHoverTip
+              title="Next: Paint Your Lands"
+              description={
+                landCellCount === 0
+                  ? 'Paint some golden land with **PAINT LAND** first, then click **NEXT: PAINT YOUR LANDS** to divide it into colorful Lands!'
+                  : 'Splits your world landmass into named, colorful **LANDS** like kingdoms, forests, or islands.'
+              }
+              placement="top"
             >
-              <span>Next: Paint Your Lands</span>
-              <ArrowRight size={19} strokeWidth={3} />
-            </button>
-          </SkeuoHoverTip>
+              <button
+                type="button"
+                data-testid="next-paint-lands-btn"
+                disabled={landCellCount === 0}
+                onClick={enterPaintLandsStep}
+                className={`w-full py-3.5 px-5 rounded-2xl border-[3px] flex items-center justify-center gap-2.5 text-sm font-display font-black uppercase tracking-wide transition-transform active:translate-y-[3px] disabled:opacity-45 disabled:cursor-not-allowed ${
+                  EMBOSSED_TAB_YELLOW
+                } ${
+                  showSpotlight && activeGuide.spotlight === 'nextToPaintLands'
+                    ? SKEUO_YELLOW_SPOTLIGHT
+                    : ''
+                }`}
+              >
+                <span>Next: Paint Your Lands</span>
+                <ArrowRight size={19} strokeWidth={3} />
+              </button>
+            </SkeuoHoverTip>
+          </div>
         )}
 
         {effectiveBuildStep === 'paintLands' && (
-          <SkeuoHoverTip
-            title="Next: Shape Your Lands"
-            description="Opens your selected Land in **3D** so you can sculpt **MOUNTAINS**, **WATER**, **CAVES**, and **TREES**!"
-            placement="top"
-          >
-            <button
-              type="button"
-              data-testid="next-shape-lands-btn"
-              onClick={() => enterShapeLandStep(selectedColorRegion?.levelId)}
-              className={`w-full py-3.5 px-5 rounded-2xl border-[3px] flex items-center justify-center gap-2.5 text-sm font-display font-black uppercase tracking-wide transition-transform active:translate-y-[3px] ${
-                EMBOSSED_TAB_YELLOW
-              } ${
-                showSpotlight && activeGuide.spotlight === 'nextToShapeLand'
-                  ? SKEUO_YELLOW_SPOTLIGHT
-                  : ''
-              }`}
+          <div className="relative">
+            {showSpotlight && activeGuide.spotlight === 'nextToShapeLand' && (
+              <FriendlyPointHand
+                direction="down"
+                label="Click Next!"
+                className="absolute -top-12 left-1/2 -translate-x-1/2"
+              />
+            )}
+            <SkeuoHoverTip
+              title="Next: Shape Your Lands"
+              description="Opens your selected Land in **3D** so you can sculpt **MOUNTAINS**, **WATER**, **CAVES**, and **TREES**!"
+              placement="top"
             >
-              <span>Next: Shape Your Lands</span>
-              <ArrowRight size={19} strokeWidth={3} />
-            </button>
-          </SkeuoHoverTip>
+              <button
+                type="button"
+                data-testid="next-shape-lands-btn"
+                onClick={() => enterShapeLandStep(selectedColorRegion?.levelId)}
+                className={`w-full py-3.5 px-5 rounded-2xl border-[3px] flex items-center justify-center gap-2.5 text-sm font-display font-black uppercase tracking-wide transition-transform active:translate-y-[3px] ${
+                  EMBOSSED_TAB_YELLOW
+                } ${
+                  showSpotlight && activeGuide.spotlight === 'nextToShapeLand'
+                    ? SKEUO_YELLOW_SPOTLIGHT
+                    : ''
+                }`}
+              >
+                <span>Next: Shape Your Lands</span>
+                <ArrowRight size={19} strokeWidth={3} />
+              </button>
+            </SkeuoHoverTip>
+          </div>
         )}
 
         {effectiveBuildStep === 'shapeLand' && (
-          <SkeuoHoverTip
-            title="Next: Populate Your Lands"
-            description="Move on to adding **CAST & PROPS**, your **HERO**, **BUILDINGS**, **EFFECTS**, and **SKY & MOOD**!"
-            placement="top"
-          >
-            <button
-              type="button"
-              data-testid="next-populate-lands-btn"
-              onClick={enterPopulateLandStep}
-              className={`w-full py-3.5 px-5 rounded-2xl border-[3px] flex items-center justify-center gap-2.5 text-sm font-display font-black uppercase tracking-wide transition-transform active:translate-y-[3px] ${
-                EMBOSSED_TAB_YELLOW
-              } ${
-                showSpotlight && activeGuide.spotlight === 'nextToPopulate'
-                  ? SKEUO_YELLOW_SPOTLIGHT
-                  : ''
-              }`}
+          <div className="relative">
+            {showSpotlight && activeGuide.spotlight === 'nextToPopulate' && (
+              <FriendlyPointHand
+                direction="down"
+                label="Make Characters!"
+                className="absolute -top-12 left-1/2 -translate-x-1/2"
+              />
+            )}
+            <SkeuoHoverTip
+              title="Next: Make Characters & Creatures"
+              description="Create your **HERO**, **CHARACTERS**, or **CREATURES** first — or jump straight into populating your land!"
+              placement="top"
             >
-              <span>Next: Populate Your Lands</span>
-              <ArrowRight size={19} strokeWidth={3} />
-            </button>
-          </SkeuoHoverTip>
+              <button
+                type="button"
+                data-testid="next-populate-lands-btn"
+                onClick={() => setCharacterPortalOpen(true)}
+                className={`w-full py-3.5 px-5 rounded-2xl border-[3px] flex items-center justify-center gap-2.5 text-sm font-display font-black uppercase tracking-wide transition-transform active:translate-y-[3px] ${
+                  EMBOSSED_TAB_YELLOW
+                } ${
+                  showSpotlight && activeGuide.spotlight === 'nextToPopulate'
+                    ? SKEUO_YELLOW_SPOTLIGHT
+                    : ''
+                }`}
+              >
+                <span>Next: Make Characters</span>
+                <ArrowRight size={19} strokeWidth={3} />
+              </button>
+            </SkeuoHoverTip>
+          </div>
         )}
+
+        <CharacterOrCreaturePortalModal
+          open={characterPortalOpen}
+          onClose={() => setCharacterPortalOpen(false)}
+          onChooseCharacter={() => {
+            setCharacterPortalOpen(false);
+            store.openCharacterMaker();
+          }}
+          onChooseCreature={() => {
+            setCharacterPortalOpen(false);
+            store.openMonsterMaker();
+          }}
+          onSkipToPopulate={() => {
+            setCharacterPortalOpen(false);
+            enterPopulateLandStep();
+          }}
+        />
 
         {effectiveBuildStep === 'populateLand' && (
           <SkeuoHoverTip

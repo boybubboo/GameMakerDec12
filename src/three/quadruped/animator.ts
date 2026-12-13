@@ -1,13 +1,79 @@
 import * as THREE from 'three';
 import type {
   BaddieWindupClueStyle,
+  BonePoseAngles,
   CreatureExpressionMood,
   MonsterAttackType,
+  MonsterGaitPattern,
 } from '../../types/maker';
 import {
   resolveEffectiveWindupClueStyle,
 } from '../../data/baddieActionLibrary';
 import type { QuadrupedAnimState, QuadrupedMonsterRig } from './types';
+
+function resolveEffectiveGaitPattern(rig: QuadrupedMonsterRig): Exclude<MonsterGaitPattern, 'auto'> {
+  const explicit = rig.blueprint.gaitProfile?.pattern;
+  if (explicit && explicit !== 'auto') return explicit;
+  if (rig.legPairs >= 4) return 'waveRipple';
+  if (rig.legPairs === 3) return 'tripodScuttle';
+  const cues = `${rig.blueprint.name ?? ''} ${rig.blueprint.presetId ?? ''}`.toLowerCase();
+  if (/\b(camel|dromedary|bactrian|giraffe|llama|alpaca)\b/.test(cues)) return 'pace';
+  if (/\b(bear|grizzly|panda|polar|mammoth|elephant|rhino|hippo)\b/.test(cues)) return 'lumber';
+  if (/\b(stag|deer|elk|moose|fox|cheetah|rabbit|hare)\b/.test(cues)) return 'bound';
+  return 'trot';
+}
+
+/**
+ * Applies additive/blended bone pose offsets (in degrees) from a keyframe clip
+ * onto a QuadrupedMonsterRig's named bones, used by both Multi-Footed Motion Studio
+ * and open-world Creature Specials playback.
+ */
+export function applyQuadrupedPoseOverlay(
+  rig: QuadrupedMonsterRig,
+  boneAngles: Record<string, BonePoseAngles> | undefined,
+  weight = 1.0,
+  hipsOffsetY = 0
+): void {
+  if (!boneAngles || weight <= 0.001) return;
+  const w = THREE.MathUtils.clamp(weight, 0, 1);
+  if (Math.abs(hipsOffsetY) > 1e-4) {
+    rig.bodyPivot.position.y += hipsOffsetY * w;
+  }
+  const byName = new Map<string, THREE.Object3D>();
+  byName.set(rig.bodyPivot.name || 'MonsterBodyPivot', rig.bodyPivot);
+  byName.set(rig.chestBone.name || 'MonsterChest', rig.chestBone);
+  byName.set(rig.torsoBone.name || 'MonsterTorso', rig.torsoBone);
+  const hipsBoneObj = rig.root.getObjectByName('MonsterHips');
+  if (hipsBoneObj) byName.set('MonsterHips', hipsBoneObj);
+  rig.heads.forEach((h, hi) => {
+    h.neckBones.forEach((nb, ni) => byName.set(nb.name || `MonsterNeck_${hi}_${ni}`, nb));
+    byName.set(h.headPivot.name || `MonsterHead_${hi}`, h.headPivot);
+    byName.set(h.jawPivot.name || `MonsterJaw_${hi}`, h.jawPivot);
+  });
+  rig.legs.forEach((l) => {
+    const s = l.side < 0 ? 'L' : 'R';
+    byName.set(l.hipPivot.name || `Leg_${l.pairIndex}_${s}_Hip`, l.hipPivot);
+    byName.set(l.kneePivot.name || `Leg_${l.pairIndex}_${s}_Knee`, l.kneePivot);
+    byName.set(l.pawGroup.name || `Leg_${l.pairIndex}_${s}_Paw`, l.pawGroup);
+  });
+  rig.tailSegments.forEach((tb, ti) => byName.set(tb.name || `MonsterTail_${ti}`, tb));
+  if (rig.wingL) {
+    byName.set(rig.wingL.innerPivot.name || 'Wing_L_Inner', rig.wingL.innerPivot);
+    byName.set(rig.wingL.outerPivot.name || 'Wing_L_Outer', rig.wingL.outerPivot);
+  }
+  if (rig.wingR) {
+    byName.set(rig.wingR.innerPivot.name || 'Wing_R_Inner', rig.wingR.innerPivot);
+    byName.set(rig.wingR.outerPivot.name || 'Wing_R_Outer', rig.wingR.outerPivot);
+  }
+
+  for (const [bName, deg] of Object.entries(boneAngles)) {
+    const bone = byName.get(bName);
+    if (!bone || !Array.isArray(deg) || deg.length < 3) continue;
+    bone.rotation.x += THREE.MathUtils.degToRad(deg[0] || 0) * w;
+    bone.rotation.y += THREE.MathUtils.degToRad(deg[1] || 0) * w;
+    bone.rotation.z += THREE.MathUtils.degToRad(deg[2] || 0) * w;
+  }
+}
 
 export function setQuadrupedExpressionMood(
   rig: QuadrupedMonsterRig,
@@ -131,6 +197,15 @@ export function animateQuadrupedMonster(
     moveAttack === 'shadowBeam' ||
     moveAttack === 'solarBeam';
 
+  const gait = rig.blueprint.gaitProfile;
+  const gaitPattern = resolveEffectiveGaitPattern(rig);
+  const gStride = THREE.MathUtils.clamp(gait?.strideLength ?? 1.0, 0.5, 1.8);
+  const gSway = THREE.MathUtils.clamp(gait?.bodySwayRoll ?? (gaitPattern === 'pace' || gaitPattern === 'lumber' ? 1.4 : 1.0), 0, 2.0);
+  const gBounce = THREE.MathUtils.clamp(gait?.hipBounce ?? 1.0, 0, 2.0);
+  const gKnee = THREE.MathUtils.clamp(gait?.kneeLift ?? 1.0, 0.45, 2.0);
+  const gSpeedScale = THREE.MathUtils.clamp(gait?.speedScale ?? 1.0, 0.5, 1.8);
+  const effectiveWalkPhase = walkPhase * gSpeedScale;
+
   // 1. Body Root Bounce / Flight Hover / Breath & Weight-Shift Idle
   let targetBodyY = rig.groundClearance + Math.max(rig.blueprint.chest.midRadius, rig.blueprint.torso.midRadius) * 0.58;
   let targetBodyPitch = slopePitch + recoilPitch;
@@ -221,10 +296,14 @@ export function animateQuadrupedMonster(
       targetBodyY += 0.08 * p;
     }
   } else if (state === 'walk' || state === 'run') {
-    const amp = state === 'run' ? 0.095 : 0.042;
-    targetBodyY += Math.abs(Math.sin(walkPhase)) * amp * speedNorm;
-    targetBodyPitch += Math.cos(walkPhase) * (state === 'run' ? 0.11 : 0.038) * speedNorm;
-    targetBodyRoll += Math.sin(walkPhase * 0.5) * (state === 'run' ? 0.04 : 0.025) * speedNorm;
+    const amp = (state === 'run' ? 0.095 : 0.042) * gBounce;
+    const rollBase = gaitPattern === 'pace' ? 0.068 : gaitPattern === 'lumber' ? 0.075 : state === 'run' ? 0.04 : 0.025;
+    targetBodyY += Math.abs(Math.sin(effectiveWalkPhase)) * amp * speedNorm;
+    targetBodyPitch +=
+      Math.cos(effectiveWalkPhase) *
+      (gaitPattern === 'bound' ? 0.13 : state === 'run' ? 0.11 : 0.038) *
+      speedNorm;
+    targetBodyRoll += Math.sin(effectiveWalkPhase * (gaitPattern === 'pace' ? 1.0 : 0.5)) * rollBase * gSway * speedNorm;
   } else {
     // Lifelike Idle: gentle breathing chest expansion & weight shift
     const breath = Math.sin(elapsed * 2.1);
@@ -243,7 +322,7 @@ export function animateQuadrupedMonster(
   rig.chestBone.scale.set(chestBreathScale, chestBreathScale, 1 + (chestBreathScale - 1) * 0.6);
 
   // 2. Biomechanical 4-Phase Gait (Lift & Knee Bend -> Forward Extension -> Ground Strike -> Body Pull)
-  const cyclesPerTau = walkPhase / (Math.PI * 2);
+  const cyclesPerTau = effectiveWalkPhase / (Math.PI * 2);
   for (const leg of rig.legs) {
     let hipX = 0;
     let hipZ = 0;
@@ -306,7 +385,20 @@ export function animateQuadrupedMonster(
     } else if (state === 'walk' || state === 'run') {
       const isRun = state === 'run';
       let pairOffset = 0;
-      if (isRun) {
+      if (gaitPattern === 'waveRipple') {
+        pairOffset = (leg.pairIndex * (1 / Math.max(2, rig.legPairs)) + (leg.side > 0 ? 0.5 : 0.0)) % 1;
+      } else if (gaitPattern === 'tripodScuttle') {
+        pairOffset = (leg.pairIndex + (leg.side > 0 ? 1 : 0)) % 2 === 0 ? 0.0 : 0.5;
+      } else if (gaitPattern === 'pace' && !isRun) {
+        // Camel / giraffe pacing gait: same-side front & rear swing together with subtle lag
+        pairOffset = (leg.side < 0 ? 0.0 : 0.5) + (leg.pairIndex === 0 ? 0.0 : 0.07);
+      } else if (gaitPattern === 'lumber' && !isRun) {
+        // Heavy staggered 4-beat lumbering stomp
+        pairOffset =
+          leg.pairIndex === 0
+            ? leg.side < 0 ? 0.0 : 0.52
+            : leg.side < 0 ? 0.28 : 0.78;
+      } else if (isRun || gaitPattern === 'bound') {
         // Bounding / canter gallop phase
         pairOffset =
           leg.pairIndex === 0
@@ -315,11 +407,11 @@ export function animateQuadrupedMonster(
               ? leg.side > 0 ? 0.64 : 0.52
               : leg.side > 0 ? 0.4 : 0.28;
       } else {
-        // Natural 4-beat diagonal-sequence walk
+        // Brisk diagonal trot
         if (rig.legPairs === 2) {
           pairOffset = leg.pairIndex === 0
             ? leg.side < 0 ? 0.0 : 0.5
-            : leg.side < 0 ? 0.75 : 0.25;
+            : leg.side < 0 ? 0.5 : 0.0;
         } else {
           pairOffset = (leg.pairIndex * 0.34 + (leg.side > 0 ? 0.5 : 0.0)) % 1;
         }
@@ -327,9 +419,9 @@ export function animateQuadrupedMonster(
 
       const rawU = (cyclesPerTau + pairOffset) % 1;
       const u = rawU < 0 ? rawU + 1 : rawU;
-      const swingEnd = isRun ? 0.48 : 0.42;
-      const hipAmp = (isRun ? 0.62 : 0.42) * THREE.MathUtils.clamp(speedNorm, 0.25, 1.0);
-      const kneeLiftAmp = (isRun ? 1.15 : 0.88) * THREE.MathUtils.clamp(speedNorm, 0.25, 1.0);
+      const swingEnd = isRun ? 0.48 : gaitPattern === 'lumber' ? 0.36 : 0.42;
+      const hipAmp = (isRun ? 0.62 : 0.42) * gStride * THREE.MathUtils.clamp(speedNorm, 0.25, 1.0);
+      const kneeLiftAmp = (isRun ? 1.15 : 0.88) * gKnee * THREE.MathUtils.clamp(speedNorm, 0.25, 1.0);
       const isRear = leg.pairIndex === rig.legPairs - 1 && !rig.isSpider;
 
       if (rig.isSpider) {

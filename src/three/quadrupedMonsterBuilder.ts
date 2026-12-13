@@ -122,6 +122,7 @@ export {
 } from './quadruped/presetsAndResolve';
 export {
   animateQuadrupedMonster,
+  applyQuadrupedPoseOverlay,
   setQuadrupedExpressionMood,
 } from './quadruped/animator';
 

@@ -49,59 +49,6 @@ export const BodyTab: React.FC<BodyTabProps> = ({
   renderBrowRidgeToolSection,
 }) => (
                 <>
-                  {/* Global Clay Smoothness & Surface Finish */}
-                  <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-3">
-                    <div className="text-xs font-extrabold flex items-center justify-between">
-                      <span>Organic Clay Blend</span>
-                      <span className="text-[10px] font-bold text-[#1D8A52] dark:text-[#F3C454]">SDF smin</span>
-                    </div>
-                    {renderSliderRow(
-                      'Clay Blend Smoothness',
-                      doc.blendSmoothness,
-                      0.015,
-                      0.16,
-                      0.005,
-                      (val) => updateDoc((d) => ({ ...d, blendSmoothness: val }))
-                    )}
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {(
-                        [
-                          { id: 'clay', label: 'Matte Clay' },
-                          { id: 'toonSatin', label: 'Toon Satin' },
-                          { id: 'glossySlime', label: 'Glossy Slime' },
-                          { id: 'velvetCreature', label: 'Soft Velvet' },
-                        ] as { id: CharacterMaterialFinish; label: string }[]
-                      ).map((fin) => (
-                        <button
-                          key={fin.id}
-                          type="button"
-                          onClick={() => updateDoc((d) => ({ ...d, materialFinish: fin.id }), true)}
-                          className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border ${
-                            doc.materialFinish === fin.id
-                              ? 'bg-[#F3C454] text-[#171C18] border-[#2F503B]'
-                              : 'bg-[#E6F0E4] dark:bg-[#1B2F23] border-[#365B43] text-slate-900 dark:text-[#EFE9DB]'
-                          }`}
-                        >
-                          {fin.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Unified Main Body Color (Head, Neck, Torso, Limbs, Tail & Outer Ears; excludes patches & face details) */}
-                  <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-extrabold text-slate-900 dark:text-[#EFE9DB]">Color All Main Body Parts</span>
-                      <span className="text-[10px] font-bold text-[#26734D] dark:text-[#F3C454]">Base Coat</span>
-                    </div>
-                    {renderColorRow('Main Body Color', doc.torso.color, (hex) =>
-                      updateDoc((d) => applyMainBodyColor(d, hex))
-                    )}
-                    <p className="text-[10px] leading-snug text-[#3C5C47] dark:text-[#9CB0A3]">
-                      Colors head, neck, chest, waist, hips, arms, legs, tail &amp; outer ears. Keeps belly patch, muzzle, inner ears, tips &amp; eyes/beak/mouth unchanged.
-                    </p>
-                  </div>
-
                   {/* Active Segment Editor: 5-Segment Muzzle OR 3-Point Limb/Neck/Body Sculptor */}
                   <div className="p-3 rounded-2xl border-2 border-[#F3C454]/70 bg-[#F3C454]/10 dark:bg-[#17291E] space-y-3">
                     <div className="flex items-center justify-between gap-2">
@@ -415,20 +362,6 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                             </div>
                           );
                         })()}
-                        <div className="space-y-1.5">
-                          {renderColorRow('Part Color (Blends at Joints)', activeProfile.color, (hex) =>
-                            updateDoc((d) => setLimbProfile(d, activePart, (p) => ({ ...p, color: hex })))
-                          )}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateDoc((d) => applyMainBodyColor(d, activeProfile.color), true)
-                            }
-                            className="w-full py-1.5 px-2.5 rounded-xl bg-[#E6F0E4] dark:bg-[#1B2F23] border-2 border-[#365B43] text-[11px] font-extrabold text-[#1D8A52] dark:text-[#F3C454] hover:border-[#F3C454] transition-colors"
-                          >
-                            Apply This Color to All Main Body Parts
-                          </button>
-                        </div>
                       </>
                     )}
                   </div>

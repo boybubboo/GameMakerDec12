@@ -16,6 +16,7 @@ export const MOUTH_MORPH_TARGET_NAMES = [
   'mouthSmile',
   'mouthSnarl',
   'mouthUpperCurve',
+  'mouthScale',
 ] as const;
 
 export type MouthMorphTargetName = (typeof MOUTH_MORPH_TARGET_NAMES)[number];
@@ -1315,7 +1316,7 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
   geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(buf.skinWeights, 4));
   geo.setIndex(keptTris);
 
-  // 9b. Generate 7 smooth, localized relative GPU morph targets for real-time speech lip-sync
+  // 9b. Generate 8 smooth, localized relative GPU morph targets for real-time speech lip-sync
   const finalVertCount = buf.positions.length / 3;
   const dClose = new Float32Array(finalVertCount * 3);
   const dOpenAh = new Float32Array(finalVertCount * 3);
@@ -1324,6 +1325,9 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
   const dSmile = new Float32Array(finalVertCount * 3);
   const dSnarl = new Float32Array(finalVertCount * 3);
   const dUpperCurve = new Float32Array(finalVertCount * 3);
+  const dMouthScale = new Float32Array(finalVertCount * 3);
+
+  const vMouthCenter = loop.vCorner - 0.5 * (loop.effSmile + dropH);
 
   const openTravel = THREE.MathUtils.clamp(Math.max(dropH * 1.15, 0.024), 0.018, 0.056);
   const closeTravel = dropH * 0.96;
@@ -1475,6 +1479,13 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
     const upperCurveDv = upperSide * upperVertFade * frontMask * sideLockedDome * upperCurveLift;
     const upperCurveDn = upperSide * upperVertFade * ooFrontSurface * sideLockedDome * (ooPuckerAmt * 0.35);
     writeDelta(dUpperCurve, idx3, 0, upperCurveDv, upperCurveDn);
+
+    // 8. mouthScale: uniform radial scale around mouth center (0, vMouthCenter) so any pose shrinks or enlarges cleanly
+    const sizeMaskU = 1 - THREE.MathUtils.smoothstep(absU, lipSpanU * 1.05, uLimit);
+    const sizeMaskVTop = 1 - THREE.MathUtils.smoothstep(v, vTop + 0.004, vTopLimit);
+    const sizeMaskVBot = 1 - THREE.MathUtils.smoothstep(-v, -(vBot - 0.005), -vBotLimit);
+    const sizeMask = sizeMaskU * (upperSide * sizeMaskVTop + lowerSide * sizeMaskVBot) * frontMask;
+    writeDelta(dMouthScale, idx3, u * sizeMask, (v - vMouthCenter) * sizeMask, 0);
   }
 
   const morphBuffers: Array<[MouthMorphTargetName, Float32Array]> = [
@@ -1485,6 +1496,7 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
     ['mouthSmile', dSmile],
     ['mouthSnarl', dSnarl],
     ['mouthUpperCurve', dUpperCurve],
+    ['mouthScale', dMouthScale],
   ];
   geo.morphAttributes.position = morphBuffers.map(([name, arr]) => {
     const attr = new THREE.Float32BufferAttribute(arr, 3);

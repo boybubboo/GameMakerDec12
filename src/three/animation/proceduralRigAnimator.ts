@@ -2622,6 +2622,8 @@ export class ProceduralRigController {
       this.speechVisemeFrame.snarl = m.snarl;
       this.speechVisemeFrame.upperMouthCurve = m.upperMouthCurve ?? 0;
       this.speechVisemeFrame.upperTeethCurve = m.upperTeethCurve ?? 0;
+      this.speechVisemeFrame.lowerTeethCurve = m.lowerTeethCurve ?? 0;
+      this.speechVisemeFrame.mouthSize = m.mouthSize ?? 0;
       this.speechVisemeFrame.teeth = m.teeth ?? 0;
       this.speechVisemeFrame.pursed = m.pursed ?? 0;
       this.speechVisemeFrame.upperTeeth = m.upperTeeth ?? 0;
@@ -2670,6 +2672,8 @@ export class ProceduralRigController {
         this.hadVoiceOverride = false;
         this.speechVisemeFrame.upperMouthCurve = 0;
         this.speechVisemeFrame.upperTeethCurve = 0;
+        this.speechVisemeFrame.lowerTeethCurve = 0;
+        this.speechVisemeFrame.mouthSize = 0;
         this.speechVisemeFrame.teeth = 0;
         this.speechVisemeFrame.pursed = 0;
         this.speechVisemeFrame.upperTeeth = 0;

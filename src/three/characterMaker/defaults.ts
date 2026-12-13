@@ -1262,7 +1262,7 @@ export function createDefaultMouthTeethConfig(): CharacterMouthTeethConfig {
   return {
     enabled: true,
     style: 'roundedTeeth',
-    archMode: 'upperOnly',
+    archMode: 'both',
     toothCount: 6,
     widthScale: 0.92,
     heightScale: 1.0,

@@ -86,12 +86,14 @@ const ENVELOPE_PEAK = 0.25;
 
 const MouthIcon: React.FC<{ shape: MouthShape }> = ({ shape }) => {
   const pur = shape.pursed ?? 0;
-  const w = Math.max(3, 10 + shape.wideEe * 12 - shape.roundOo * 5 + shape.smile * 2 - pur * 5);
-  const h = Math.max(0.6, 1.5 + shape.openAh * 12 + shape.roundOo * 3 - shape.close * 1.2 + pur * 2);
-  const curve = shape.smile * 5;
+  const sz = Math.max(0.35, 1 + (shape.mouthSize ?? 0));
+  const w = Math.max(2, (10 + shape.wideEe * 12 - shape.roundOo * 5 + shape.smile * 2 - pur * 5) * sz);
+  const h = Math.max(0.5, (1.5 + shape.openAh * 12 + shape.roundOo * 3 - shape.close * 1.2 + pur * 2) * sz);
+  const curve = shape.smile * 5 * sz;
   const upperCurve = shape.upperMouthCurve ?? 0;
-  const topArchY = -h * 0.7 + 1 - upperCurve * 4.5;
+  const topArchY = -h * 0.7 + 1 * sz - upperCurve * 4.5 * sz;
   const teethCurve = shape.upperTeethCurve ?? 0;
+  const lowerTeethCurve = shape.lowerTeethCurve ?? 0;
   return (
     <svg viewBox="-16 -12 32 24" className="h-9 w-12" aria-hidden="true">
       <path
@@ -101,7 +103,22 @@ const MouthIcon: React.FC<{ shape: MouthShape }> = ({ shape }) => {
         strokeWidth="1.4"
       />
       {shape.teeth > 0.3 && (shape.upperTeeth ?? 0) > -0.5 && (
-        <rect x={-w * 0.55} y={-1.5 - teethCurve * 1.6} width={w * 1.1} height={2.2} fill="#f3ead3" />
+        <rect
+          x={-w * 0.55}
+          y={(-1.5 - teethCurve * 1.6) * sz}
+          width={w * 1.1}
+          height={Math.max(0.7, (2.2 + (shape.upperTeethThickness ?? 0) * 1.1) * sz)}
+          fill="#f3ead3"
+        />
+      )}
+      {h > 2 * sz && (shape.teeth > 0.3 || (shape.lowerTeeth ?? 0) > 0.1 || Math.abs(lowerTeethCurve) > 0.05) && (shape.lowerTeeth ?? 0) > -0.5 && (
+        <rect
+          x={-w * 0.5}
+          y={(h * 0.45 - 1 - lowerTeethCurve * 1.6) * sz}
+          width={w}
+          height={Math.max(0.6, (1.8 + (shape.lowerTeethThickness ?? 0) * 0.9) * sz)}
+          fill="#e7dec6"
+        />
       )}
     </svg>
   );
@@ -1024,7 +1041,13 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
   };
 
   const setTeethBoneSlider = (
-    key: 'upperTeeth' | 'upperTeethDepth' | 'lowerTeeth' | 'lowerTeethDepth',
+    key:
+      | 'upperTeeth'
+      | 'upperTeethDepth'
+      | 'upperTeethThickness'
+      | 'lowerTeeth'
+      | 'lowerTeethDepth'
+      | 'lowerTeethThickness',
     v: number
   ) => {
     previewSourceRef.current = 'phoneme';
@@ -1037,6 +1060,24 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
               shape: {
                 ...p.shape,
                 [key]: clean,
+              },
+            }
+          : p
+      )
+    );
+  };
+
+  const setMouthSizeSlider = (v: number) => {
+    previewSourceRef.current = 'phoneme';
+    const clean = Math.round(Math.max(-0.65, Math.min(0.55, v)) * 100) / 100;
+    setLibrary((lib) =>
+      lib.map((p) =>
+        p.id === activePhonemeId
+          ? {
+              ...p,
+              shape: {
+                ...p.shape,
+                mouthSize: clean,
               },
             }
           : p
@@ -1081,10 +1122,14 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
                 jawBoneAmount: 0,
                 upperMouthCurve: 0,
                 upperTeethCurve: 0,
+                lowerTeethCurve: 0,
+                mouthSize: 0,
                 upperTeeth: 0,
                 upperTeethDepth: 0,
+                upperTeethThickness: 0,
                 lowerTeeth: 0,
                 lowerTeethDepth: 0,
+                lowerTeethThickness: 0,
               },
             }
           : p
@@ -1937,6 +1982,28 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
                 </button>
               </div>
 
+              <div className="rounded-xl bg-[#0e1d18] p-2 border border-[#2d584b]">
+                <label className="block" title="Shrinks or enlarges the whole mouth shape around its center while keeping its current pose">
+                  <div className="flex justify-between text-xs font-black text-[#f2b84b]">
+                    <span>Mouth size</span>
+                    <span className="tabular-nums">{Math.round((1 + (selShape.mouthSize ?? 0)) * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-0.65}
+                    max={0.55}
+                    step={0.01}
+                    value={selShape.mouthSize ?? 0}
+                    onChange={(e) => setMouthSizeSlider(Number(e.target.value))}
+                    className="w-full accent-[#f2b84b]"
+                  />
+                  <div className="flex justify-between text-[10px] text-[#f3ead3]/55">
+                    <span>Smaller</span>
+                    <span>Larger</span>
+                  </div>
+                </label>
+              </div>
+
               {rigReport?.jawBoneName && (
                 <div className="rounded-xl bg-[#0e1d18] p-2 border border-[#2d584b]">
                   <label className="block">
@@ -1965,8 +2032,10 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
                       type="button"
                       onClick={() => {
                         setTeethBoneSlider('upperTeeth', 0);
+                        setTeethBoneSlider('upperTeethThickness', 0);
                         setTeethBoneSlider('upperTeethDepth', 0);
                         setTeethBoneSlider('lowerTeeth', 0);
+                        setTeethBoneSlider('lowerTeethThickness', 0);
                         setTeethBoneSlider('lowerTeethDepth', 0);
                       }}
                       className="text-[10px] font-bold text-[#f3ead3]/70 hover:text-[#f2b84b]"
@@ -1993,6 +2062,25 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
                       <div className="flex justify-between text-[10px] text-[#f3ead3]/55">
                         <span>Up</span>
                         <span>Down</span>
+                      </div>
+                    </label>
+                    <label className="block">
+                      <div className="flex justify-between text-[11px] font-bold text-[#f3ead3]">
+                        <span>Height</span>
+                        <span className="tabular-nums text-[#f2b84b]">{(selShape.upperTeethThickness ?? 0).toFixed(2)}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-1}
+                        max={1}
+                        step={0.01}
+                        value={selShape.upperTeethThickness ?? 0}
+                        onChange={(e) => setTeethBoneSlider('upperTeethThickness', Number(e.target.value))}
+                        className="w-full accent-[#f2b84b]"
+                      />
+                      <div className="flex justify-between text-[10px] text-[#f3ead3]/55">
+                        <span>Short</span>
+                        <span>Tall</span>
                       </div>
                     </label>
                     <label className="block">
@@ -2034,6 +2122,25 @@ export const VoiceLipSyncStage: React.FC<VoiceLipSyncStageProps> = ({ store, ini
                       <div className="flex justify-between text-[10px] text-[#f3ead3]/55">
                         <span>Down</span>
                         <span>Up</span>
+                      </div>
+                    </label>
+                    <label className="block">
+                      <div className="flex justify-between text-[11px] font-bold text-[#f3ead3]">
+                        <span>Height</span>
+                        <span className="tabular-nums text-[#f2b84b]">{(selShape.lowerTeethThickness ?? 0).toFixed(2)}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-1}
+                        max={1}
+                        step={0.01}
+                        value={selShape.lowerTeethThickness ?? 0}
+                        onChange={(e) => setTeethBoneSlider('lowerTeethThickness', Number(e.target.value))}
+                        className="w-full accent-[#f2b84b]"
+                      />
+                      <div className="flex justify-between text-[10px] text-[#f3ead3]/55">
+                        <span>Short</span>
+                        <span>Tall</span>
                       </div>
                     </label>
                     <label className="block">

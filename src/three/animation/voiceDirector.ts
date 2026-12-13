@@ -13,6 +13,10 @@ export interface MouthShape {
   upperMouthCurve?: number;
   /** Side-locked upper teeth arch: -1 curves down, +1 arches center upper teeth up while locking outer sides */
   upperTeethCurve?: number;
+  /** Side-locked lower teeth arch: -1.25 curves center lower teeth down (O), +1 arches center up while locking outer sides */
+  lowerTeethCurve?: number;
+  /** Overall mouth scale around mouth center: -0.65 shrinks the current shape, +0.55 enlarges it */
+  mouthSize?: number;
   /** Teeth reveal only; moves teeth without bending the lips */
   teeth: number;
   /** Tiny circle lips, like whistling or saying "wow" (0..1) */
@@ -65,14 +69,16 @@ export const MOUTH_SHAPE_KEYS: MouthSliderDef[] = [
   { key: 'smile', label: 'Smile corners', hint: 'Pull the corners up', group: 'Lips and jaw', min: 0, max: 1.4 },
   { key: 'upperMouthCurve', label: 'Upper mouth curve', hint: 'Locks the mouth sides and curves the top lip up into an inverted-smile arch for O and W shapes (left curves down)', group: 'Lips and jaw', min: -1, max: 1.25, lo: 'Smile down', hi: 'Arch up (O)' },
   { key: 'snarl', label: 'Snarl / lip flare', hint: 'Left: pulls corners down. Right: lifts and flares canines, like f and v', group: 'Lips and jaw', min: -1, max: 1, lo: 'Curl down', hi: 'Flare up' },
+  { key: 'mouthSize', label: 'Mouth size', hint: 'Shrinks or enlarges the whole mouth shape around its center while keeping its current pose', group: 'Lips and jaw', min: -0.65, max: 0.55, lo: 'Smaller', hi: 'Larger' },
   { key: 'teeth', label: 'Part the teeth', hint: 'Opens the teeth only. The lips stay put', group: 'Teeth', min: 0, max: 1.4 },
-  { key: 'upperTeeth', label: 'Upper teeth', hint: 'Slide the top teeth up to hide them, or down to show them', group: 'Teeth', min: -1, max: 1, lo: 'Hidden', hi: 'Dropped' },
+  { key: 'upperTeeth', label: 'Upper teeth position', hint: 'Slide the top teeth up to hide them, or down to show them', group: 'Teeth', min: -1, max: 1, lo: 'Hidden', hi: 'Dropped' },
   { key: 'upperTeethCurve', label: 'Upper teeth curve', hint: 'Locks the outer teeth at the sides and curves the top center teeth up to follow the upper lip in O and W shapes', group: 'Teeth', min: -1, max: 1.25, lo: 'Curve down', hi: 'Arch up (O)' },
-  { key: 'lowerTeeth', label: 'Lower teeth', hint: 'Slide the bottom teeth down to hide them, or up to show them', group: 'Teeth', min: -1, max: 1, lo: 'Hidden', hi: 'Raised' },
+  { key: 'upperTeethThickness', label: 'Upper teeth height', hint: 'Make the top teeth shorter or taller. The gum line stays put', group: 'Teeth', min: -1, max: 1, lo: 'Short', hi: 'Tall' },
+  { key: 'lowerTeeth', label: 'Lower teeth position', hint: 'Slide the bottom teeth down to hide them, or up to show them', group: 'Teeth', min: -1, max: 1, lo: 'Hidden', hi: 'Raised' },
+  { key: 'lowerTeethCurve', label: 'Lower teeth curve', hint: 'Locks the outer lower teeth at the sides and curves the bottom center teeth down (O) or up while keeping the sides anchored', group: 'Teeth', min: -1.25, max: 1, lo: 'Curve down (O)', hi: 'Arch up' },
+  { key: 'lowerTeethThickness', label: 'Lower teeth height', hint: 'Make the bottom teeth shorter or taller. The gum line stays put', group: 'Teeth', min: -1, max: 1, lo: 'Short', hi: 'Tall' },
   { key: 'upperTeethDepth', label: 'Upper teeth depth', hint: 'Push the top teeth back inside the mouth or forward past the lip', group: 'Teeth', min: -1, max: 1, lo: 'Back', hi: 'Forward' },
   { key: 'lowerTeethDepth', label: 'Lower teeth depth', hint: 'Push the bottom teeth back inside the mouth or forward past the lip', group: 'Teeth', min: -1, max: 1, lo: 'Back', hi: 'Forward' },
-  { key: 'upperTeethThickness', label: 'Upper teeth thickness', hint: 'Make the top teeth shorter or taller. The gum line stays put', group: 'Teeth', min: -1, max: 1, lo: 'Short', hi: 'Tall' },
-  { key: 'lowerTeethThickness', label: 'Lower teeth thickness', hint: 'Make the bottom teeth shorter or taller. The gum line stays put', group: 'Teeth', min: -1, max: 1, lo: 'Short', hi: 'Tall' },
   { key: 'tongueWidth', label: 'Tongue thickness', hint: 'Thin to thick', group: 'Tongue', min: -1, max: 1, lo: 'Thin', hi: 'Thick' },
   { key: 'tongueOut', label: 'Tongue in or out', hint: 'Pull the tongue back or poke it out', group: 'Tongue', min: -1, max: 1, lo: 'In', hi: 'Out' },
   { key: 'tongueLift', label: 'Tongue up or down', hint: 'Raise or lower the whole tongue', group: 'Tongue', min: -1, max: 1, lo: 'Down', hi: 'Up' },
@@ -88,6 +94,8 @@ export const NEUTRAL_MOUTH: MouthShape = {
   snarl: 0,
   upperMouthCurve: 0,
   upperTeethCurve: 0,
+  lowerTeethCurve: 0,
+  mouthSize: 0,
   teeth: 0,
   pursed: 0,
   upperTeeth: 0,
@@ -124,7 +132,8 @@ export const PHONEME_LIBRARY: Phoneme[] = [
   { id: 'fv', label: 'F V', sounds: 'fish, very', shape: { ...NEUTRAL_MOUTH, openAh: 0.12, roundOo: 0, wideEe: 0.1, close: 0.3, smile: 0, snarl: 0, teeth: 0.7 } },
   { id: 'lth', label: 'L TH', sounds: 'lull, think, the', shape: { ...NEUTRAL_MOUTH, openAh: 0.4, roundOo: 0, wideEe: 0.25, close: 0, smile: 0, snarl: 0, teeth: 0.2 } },
   { id: 'sh', label: 'SH CH J', sounds: 'ship, chop, jam', shape: { ...NEUTRAL_MOUTH, openAh: 0.28, roundOo: 0.55, wideEe: 0, close: 0, smile: 0, snarl: 0, teeth: 0.15 } },
-  { id: 'cdg', label: 'C D G K N R S T', sounds: 'dog, sit, run', shape: { ...NEUTRAL_MOUTH, openAh: 0.28, roundOo: 0, wideEe: 0.45, close: 0, smile: 0.05, snarl: 0, teeth: 0.1 } },
+  { id: 'r', label: 'R', sounds: 'run, red, car', shape: { ...NEUTRAL_MOUTH, openAh: 0.25, roundOo: 0.55, wideEe: 0, close: 0, smile: 0, snarl: 0, upperMouthCurve: 0.35, upperTeethCurve: 0.35, teeth: 0.12 } },
+  { id: 'cdg', label: 'C D G K N S T', sounds: 'dog, sit, cat', shape: { ...NEUTRAL_MOUTH, openAh: 0.28, roundOo: 0, wideEe: 0.45, close: 0, smile: 0.05, snarl: 0, teeth: 0.1 } },
 ];
 
 export function getPhoneme(id: string, library: Phoneme[] = PHONEME_LIBRARY): Phoneme {
@@ -268,23 +277,24 @@ export function seedDirectMorphsFromAutoShape(
     }
   };
 
+  const mouthSizeScale = Math.max(0.35, 1 + THREE.MathUtils.clamp(shape.mouthSize ?? 0, -0.65, 0.55));
   const close = THREE.MathUtils.clamp(shape.close ?? 0, 0, 1);
   const openFade = 1 - close;
   const pursed = THREE.MathUtils.clamp(shape.pursed ?? 0, 0, 1);
-  const openAh = THREE.MathUtils.clamp(shape.openAh ?? 0, 0, 1.4) * openFade * (1 - pursed * 0.85);
+  const openAh = THREE.MathUtils.clamp(shape.openAh ?? 0, 0, 1.4) * openFade * (1 - pursed * 0.85) * mouthSizeScale;
   const roundOo = THREE.MathUtils.clamp((shape.roundOo ?? 0) + pursed * 0.9, 0, 1.4) * openFade;
-  const wideEe = THREE.MathUtils.clamp(shape.wideEe ?? 0, 0, 1.4) * openFade * (1 - pursed);
-  const smile = THREE.MathUtils.clamp(shape.smile ?? 0, 0, 1.4) * (1 - pursed * 0.8);
-  const snarl = THREE.MathUtils.clamp(shape.snarl ?? 0, -1, 1) * openFade;
-  const upperMouthCurve = THREE.MathUtils.clamp(shape.upperMouthCurve ?? 0, -1, 1.35) * openFade;
-  const teeth = THREE.MathUtils.clamp(shape.teeth ?? 0, 0, 1.4) * openFade;
+  const wideEe = THREE.MathUtils.clamp(shape.wideEe ?? 0, 0, 1.4) * openFade * (1 - pursed) * mouthSizeScale;
+  const smile = THREE.MathUtils.clamp(shape.smile ?? 0, 0, 1.4) * (1 - pursed * 0.8) * mouthSizeScale;
+  const snarl = THREE.MathUtils.clamp(shape.snarl ?? 0, -1, 1) * openFade * mouthSizeScale;
+  const upperMouthCurve = THREE.MathUtils.clamp(shape.upperMouthCurve ?? 0, -1, 1.35) * openFade * mouthSizeScale;
+  const teeth = THREE.MathUtils.clamp(shape.teeth ?? 0, 0, 1.4) * openFade * mouthSizeScale;
 
-  const rawOpenVal = openAh * 0.92 + roundOo * 0.32 + wideEe * 0.22 + teeth * 0.25 - close * 0.65;
+  const rawOpenVal = openAh * 0.92 + roundOo * 0.32 * mouthSizeScale + wideEe * 0.22 + teeth * 0.25 - close * 0.65;
   put('open', Math.min(1, rawOpenVal));
   put('openExtreme', Math.max(0, (rawOpenVal - 0.85) * 1.4));
   put('close', close);
-  put('round', roundOo * (1 - pursed * 0.35));
-  put('pucker', Math.max(pursed, roundOo * 0.6));
+  put('round', roundOo * (1 - pursed * 0.35) * mouthSizeScale);
+  put('pucker', Math.max(pursed, roundOo * 0.6) + Math.max(0, 1 - mouthSizeScale) * 0.5);
   put('wide', wideEe);
   put('smile', smile);
   put('snarlUp', Math.max(0, snarl) + Math.max(0, upperMouthCurve) * 0.75 + teeth * 0.35);
@@ -295,7 +305,7 @@ export function seedDirectMorphsFromAutoShape(
   const jawBoneAmount =
     Math.round(
       THREE.MathUtils.clamp(
-        (openAh * 0.8 + roundOo * 0.35 + wideEe * 0.2 + teeth * 0.2 + Math.max(0, snarl) * 0.12) *
+        (openAh * 0.8 + roundOo * 0.35 * mouthSizeScale + wideEe * 0.2 + teeth * 0.2 + Math.max(0, snarl) * 0.12) *
           (1 - close * 0.92) *
           scale,
         0,
@@ -354,6 +364,7 @@ export function guessPhonemes(rawWord: string): string[] {
     else if (c === 'o') push('o');
     else if (c === 'u') push('u');
     else if ('j'.includes(c)) push('sh');
+    else if (c === 'r') push('r');
     else push('cdg');
     i += 1;
   }

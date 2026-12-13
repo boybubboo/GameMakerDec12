@@ -364,7 +364,7 @@ function makeHeroHumanAestheticBase(
       teeth: {
         enabled: true,
         style: 'smoothArch',
-        archMode: 'upperOnly',
+        archMode: 'both',
         toothCount: 6,
         widthScale: 1.22,
         heightScale: 1,

@@ -32,14 +32,15 @@ function createOrganicTowerGeometry(
   height: number,
   segments = 24
 ): THREE.BufferGeometry {
-  const geo = new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments, 12, true);
+  const safeH = Math.max(0.001, height);
+  const geo = new THREE.CylinderGeometry(radiusTop, radiusBottom, safeH, segments, 12, true);
   const pos = geo.attributes.position;
   const v = new THREE.Vector3();
-  const halfH = height * 0.5;
+  const halfH = safeH * 0.5;
 
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
-    const ny = (v.y + halfH) / height; // 0 at bottom, 1 at top
+    const ny = THREE.MathUtils.clamp((v.y + halfH) / safeH, 0, 1); // 0 at bottom, 1 at top
     // Base plinth flare (bottom 20% flares outward)
     if (ny < 0.22) {
       const f = 1 - ny / 0.22;
@@ -54,6 +55,8 @@ function createOrganicTowerGeometry(
     pos.setXYZ(i, v.x, v.y, v.z);
   }
   geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
   return geo;
 }
 
@@ -62,19 +65,20 @@ function createOrganicTowerGeometry(
  */
 function createFlaredConicalRoofGeometry(
   bottomR: number,
-  topR: number,
+  _topR: number,
   height: number,
   eaveFlare = 0.45,
   segments = 24
 ): THREE.BufferGeometry {
-  const geo = new THREE.ConeGeometry(bottomR + eaveFlare, height, segments, 10, true);
+  const safeH = Math.max(0.001, height);
+  const geo = new THREE.ConeGeometry(bottomR + eaveFlare, safeH, segments, 10, true);
   const pos = geo.attributes.position;
   const v = new THREE.Vector3();
-  const halfH = height * 0.5;
+  const halfH = safeH * 0.5;
 
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
-    const ny = (v.y + halfH) / height; // 0 at bottom, 1 at apex
+    const ny = THREE.MathUtils.clamp((v.y + halfH) / safeH, 0, 1); // 0 at bottom, 1 at apex
     // Flared skirt curve: bows outward near eaves, slightly sagged pitch in middle
     const rCurrent = Math.hypot(v.x, v.z);
     if (rCurrent > 0.001) {
@@ -86,6 +90,8 @@ function createFlaredConicalRoofGeometry(
     pos.setXYZ(i, v.x, v.y, v.z);
   }
   geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
   return geo;
 }
 

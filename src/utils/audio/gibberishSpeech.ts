@@ -19,6 +19,8 @@ export interface SpeechVisemeFrame {
   snarl: number;
   upperMouthCurve?: number;
   upperTeethCurve?: number;
+  lowerTeethCurve?: number;
+  mouthSize?: number;
   teeth?: number;
   pursed?: number;
   upperTeeth?: number;
@@ -56,6 +58,8 @@ export function createNeutralSpeechVisemeFrame(): SpeechVisemeFrame {
     snarl: 0,
     upperMouthCurve: 0,
     upperTeethCurve: 0,
+    lowerTeethCurve: 0,
+    mouthSize: 0,
     energy: 0,
     headBob: 0,
     headTilt: 0,
@@ -1043,6 +1047,8 @@ class SpeechVisemeBusImpl {
       out.snarl = 0;
       out.upperMouthCurve = 0;
       out.upperTeethCurve = 0;
+      out.lowerTeethCurve = 0;
+      out.mouthSize = 0;
       out.energy = 0;
       out.headBob = 0;
       out.headTilt = 0;
@@ -1072,6 +1078,8 @@ class SpeechVisemeBusImpl {
       out.close = energy < 0.08 ? 0.55 : 0;
       out.upperMouthCurve = 0;
       out.upperTeethCurve = 0;
+      out.lowerTeethCurve = 0;
+      out.mouthSize = 0;
       applyMoodCorners(track.mood, expr, out);
       out.energy = energy;
       out.headBob = energy * Math.sin(t * 6.5) * 0.7 * expr;
@@ -1098,6 +1106,8 @@ class SpeechVisemeBusImpl {
       out.snarl = 0;
       out.upperMouthCurve = 0;
       out.upperTeethCurve = 0;
+      out.lowerTeethCurve = 0;
+      out.mouthSize = 0;
       out.energy = 0;
       out.headBob = 0;
       out.headTilt = 0;
@@ -1127,6 +1137,8 @@ class SpeechVisemeBusImpl {
       out.close = 0.68;
       out.upperMouthCurve = 0;
       out.upperTeethCurve = 0;
+      out.lowerTeethCurve = 0;
+      out.mouthSize = 0;
       out.energy = 0.08;
       out.headBob = 0;
       out.headTilt = Math.sin(elapsed * 2.6) * 0.18 * expr;
@@ -1145,6 +1157,8 @@ class SpeechVisemeBusImpl {
     out.wideEe = 0;
     out.upperMouthCurve = 0;
     out.upperTeethCurve = 0;
+    out.lowerTeethCurve = 0;
+    out.mouthSize = 0;
 
     if (active.vowel === 'ah') {
       out.openAh = openStrength;

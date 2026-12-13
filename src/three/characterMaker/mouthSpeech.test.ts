@@ -23,6 +23,7 @@ import {
   inspectModelSkeleton,
 } from '../animation/proceduralRigAnimator';
 import { computeCharacterMakerRigSettings } from './rigSettings';
+import { PHONEME_LIBRARY, guessPhonemes } from '../animation/voiceDirector';
 
 test('inferVoiceArchetype maps character roles, presets, and names to expected archetypes', () => {
   assert.equal(
@@ -136,7 +137,7 @@ test('planGibberishUtterance orders pitches by archetype and maps vowels and que
   );
 });
 
-test('3D sculpted mouth generates 7 localized relative morph targets and synchronizes teeth & tongue during speech', () => {
+test('3D sculpted mouth generates all localized relative morph targets and synchronizes teeth & tongue during speech', () => {
   const doc = createCharacterPresetDoc('standardHumanoid');
   doc.mouthStyle = 'smile';
   doc.mouthOpenAmount = 0.25;
@@ -164,7 +165,7 @@ test('3D sculpted mouth generates 7 localized relative morph targets and synchro
   assert.equal(
     geo.morphAttributes.position.length,
     MOUTH_MORPH_TARGET_NAMES.length,
-    'Should generate all 7 mouth morph targets',
+    'Should generate all mouth morph targets',
   );
 
   for (const name of MOUTH_MORPH_TARGET_NAMES) {
@@ -368,6 +369,217 @@ test('3D sculpted mouth generates 7 localized relative morph targets and synchro
   }
   assert.ok(teethCenterLift > 0.005, `Upper teeth center must arch up in mouthUpperCurve (got ${teethCenterLift})`);
   assert.equal(teethEdgeDelta, 0, 'Outermost upper teeth sides must lock at 0 in mouthUpperCurve');
+
+  // Verify lowerTeethCurve drives Mouth3DLowerTeeth's side-locked mouthLowerCurve morph independently
+  for (let i = 0; i < 12; i++) {
+    applySpeechVisemeToMouth(
+      targets,
+      {
+        openAh: 0.45,
+        roundOo: 0.9,
+        wideEe: 0,
+        close: 0,
+        smile: 0,
+        snarl: 0,
+        upperTeethCurve: 0.4,
+        lowerTeethCurve: -0.85,
+        energy: 0.85,
+        headBob: 0,
+        headTilt: 0,
+        isSpeaking: true,
+        mood: 'friendly',
+      },
+      0.032,
+    );
+  }
+  assert.ok(
+    lowerInfl[lowerDict.mouthLowerCurve] < -0.6,
+    `Lower teeth mouthLowerCurve should track negative lowerTeethCurve (${lowerInfl[lowerDict.mouthLowerCurve]})`,
+  );
+  assert.equal(
+    upperInfl[upperDict.mouthLowerCurve],
+    0,
+    'Upper teeth mouthLowerCurve should stay 0',
+  );
+  const lowerPosAttr = lowerMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+  assert.ok(Array.isArray(lowerMesh.geometry.morphAttributes.position));
+  const lowerCurveAttr = lowerMesh.geometry.morphAttributes.position[lowerDict.mouthLowerCurve] as THREE.BufferAttribute;
+  let lowerCenterLift = 0;
+  let lowerEdgeDelta = 0;
+  let maxLowerX = 0;
+  for (let i = 0; i < lowerPosAttr.count; i++) {
+    maxLowerX = Math.max(maxLowerX, Math.abs(lowerPosAttr.getX(i)));
+  }
+  for (let i = 0; i < lowerPosAttr.count; i++) {
+    const absX = Math.abs(lowerPosAttr.getX(i));
+    const dy = lowerCurveAttr.getY(i);
+    if (absX < maxLowerX * 0.25 && dy > lowerCenterLift) lowerCenterLift = dy;
+    if (absX >= maxLowerX * 0.985) lowerEdgeDelta = Math.max(lowerEdgeDelta, Math.abs(dy));
+  }
+  assert.ok(lowerCenterLift > 0.005, `Lower teeth center must curve in mouthLowerCurve (got ${lowerCenterLift})`);
+  assert.equal(lowerEdgeDelta, 0, 'Outermost lower teeth sides must lock at 0 in mouthLowerCurve');
+
+  // Verify upperTeethThickness & lowerTeethThickness adjust crown height while keeping gum line anchored
+  for (let i = 0; i < 15; i++) {
+    applySpeechVisemeToMouth(
+      targets,
+      {
+        openAh: 0,
+        roundOo: 0,
+        wideEe: 0,
+        close: 0,
+        smile: 0,
+        snarl: 0,
+        upperTeethThickness: -0.6,
+        lowerTeethThickness: 0.7,
+        energy: 0.5,
+        headBob: 0,
+        headTilt: 0,
+        isSpeaking: true,
+        mood: 'friendly',
+      },
+      0.032,
+    );
+  }
+  assert.ok(targets.upperTeeth!.scale.y < 0.65, `Upper teeth scale.y should shrink when short (${targets.upperTeeth!.scale.y})`);
+  assert.ok(targets.lowerTeeth!.scale.y > 1.45, `Lower teeth scale.y should grow when tall (${targets.lowerTeeth!.scale.y})`);
+  const upperGumWorldY = targets.upperTeethRootY * targets.upperTeeth!.scale.y + targets.upperTeeth!.position.y;
+  const lowerGumWorldY = targets.lowerTeethRootY * targets.lowerTeeth!.scale.y + targets.lowerTeeth!.position.y;
+  assert.ok(
+    Math.abs(upperGumWorldY - (targets.upperTeethRestPos.y + targets.upperTeethRootY)) < 0.001,
+    'Upper teeth gum line should remain anchored while upper teeth height changes',
+  );
+  assert.ok(
+    Math.abs(lowerGumWorldY - (targets.lowerTeethRestPos.y + targets.lowerTeethRootY)) < 0.001,
+    'Lower teeth gum line should remain anchored while lower teeth height changes',
+  );
+
+  // Also verify external GLB teeth bone rigs scale vertically with upperTeethThickness / lowerTeethThickness
+  const extRoot = new THREE.Group();
+  const extHead = new THREE.Bone();
+  extHead.name = 'CC_Base_Head';
+  const extUpperToothBone = new THREE.Bone();
+  extUpperToothBone.name = 'CC_Base_Teeth01';
+  extUpperToothBone.position.set(0, 0.05, 0.02);
+  const extLowerToothBone = new THREE.Bone();
+  extLowerToothBone.name = 'CC_Base_Teeth02';
+  extLowerToothBone.position.set(0, -0.05, 0.02);
+  extHead.add(extUpperToothBone, extLowerToothBone);
+  extRoot.add(extHead);
+  const extTargets = collectMouthAnimTargets(extRoot);
+  for (let i = 0; i < 15; i++) {
+    applySpeechVisemeToMouth(
+      extTargets,
+      {
+        openAh: 0,
+        roundOo: 0,
+        wideEe: 0,
+        close: 0,
+        smile: 0,
+        snarl: 0,
+        upperTeethThickness: 0.8,
+        lowerTeethThickness: -0.7,
+        energy: 0.5,
+        headBob: 0,
+        headTilt: 0,
+        isSpeaking: true,
+        mood: 'friendly',
+      },
+      0.032,
+    );
+  }
+  assert.ok(extUpperToothBone.scale.y > 1.4, `External upper teeth bone should scale taller (${extUpperToothBone.scale.y})`);
+  assert.ok(extLowerToothBone.scale.y < 0.6, `External lower teeth bone should scale shorter (${extLowerToothBone.scale.y})`);
+
+  // Verify mouthSize scales the exact active mouth pose proportionally around mouth center (e.g. pursed W/Wow)
+  for (let i = 0; i < 20; i++) {
+    applySpeechVisemeToMouth(
+      targets,
+      {
+        openAh: 0.6,
+        roundOo: 0.9,
+        wideEe: 0,
+        close: 0,
+        smile: 0,
+        snarl: 0,
+        upperMouthCurve: 0.7,
+        upperTeethCurve: 0.5,
+        mouthSize: 0,
+        energy: 0.8,
+        headBob: 0,
+        headTilt: 0,
+        isSpeaking: true,
+        mood: 'friendly',
+      },
+      0.032,
+    );
+  }
+  const baseOpenAh = infl[dict.mouthOpenAh];
+  const baseRoundOo = infl[dict.mouthRoundOo];
+  const baseUpperCurve = infl[dict.mouthUpperCurve];
+  assert.ok(Math.abs(infl[dict.mouthScale]) < 0.02, `Base mouthScale should be ~0 (got ${infl[dict.mouthScale]})`);
+
+  for (let i = 0; i < 20; i++) {
+    applySpeechVisemeToMouth(
+      targets,
+      {
+        openAh: 0.6,
+        roundOo: 0.9,
+        wideEe: 0,
+        close: 0,
+        smile: 0,
+        snarl: 0,
+        upperMouthCurve: 0.7,
+        upperTeethCurve: 0.5,
+        mouthSize: -0.4,
+        energy: 0.8,
+        headBob: 0,
+        headTilt: 0,
+        isSpeaking: true,
+        mood: 'friendly',
+      },
+      0.032,
+    );
+  }
+  assert.ok(infl[dict.mouthScale] < -0.35, `Shrinking mouthSize should drive negative mouthScale (${infl[dict.mouthScale]})`);
+  assert.ok(upperInfl[upperDict.mouthScale] < -0.35, 'Upper teeth mouthScale should shrink with mouthSize');
+  assert.ok(lowerInfl[lowerDict.mouthScale] < -0.35, 'Lower teeth mouthScale should shrink with mouthSize');
+  assert.ok(
+    Math.abs(infl[dict.mouthOpenAh] - baseOpenAh * 0.6) < 0.05 &&
+      Math.abs(infl[dict.mouthRoundOo] - baseRoundOo * 0.6) < 0.06 &&
+      Math.abs(infl[dict.mouthUpperCurve] - baseUpperCurve * 0.6) < 0.05,
+    'Active mouth morphs should scale proportionally (~0.6x) when mouthSize = -0.4',
+  );
+
+  for (let i = 0; i < 20; i++) {
+    applySpeechVisemeToMouth(
+      targets,
+      {
+        openAh: 0.6,
+        roundOo: 0.9,
+        wideEe: 0,
+        close: 0,
+        smile: 0,
+        snarl: 0,
+        upperMouthCurve: 0.7,
+        upperTeethCurve: 0.5,
+        mouthSize: 0.4,
+        energy: 0.8,
+        headBob: 0,
+        headTilt: 0,
+        isSpeaking: true,
+        mood: 'friendly',
+      },
+      0.032,
+    );
+  }
+  assert.ok(infl[dict.mouthScale] > 0.35, `Enlarging mouthSize should drive positive mouthScale (${infl[dict.mouthScale]})`);
+  assert.ok(
+    Math.abs(infl[dict.mouthOpenAh] - baseOpenAh * 1.4) < 0.07 &&
+      Math.abs(infl[dict.mouthRoundOo] - baseRoundOo * 1.4) < 0.09 &&
+      Math.abs(infl[dict.mouthUpperCurve] - baseUpperCurve * 1.4) < 0.07,
+    'Active mouth morphs should scale proportionally (~1.4x) when mouthSize = +0.4',
+  );
 });
 
 test('ProceduralRigController integrates with SpeechVisemeBus for live lip-sync and head bob', () => {
@@ -416,4 +628,28 @@ test('ProceduralRigController integrates with SpeechVisemeBus for live lip-sync 
     infl[dict.mouthRoundOo] +
     infl[dict.mouthWideEe];
   assert.ok(settledInfluence < 0.02, 'Mouth morphs should settle back to 0 when speech stops');
+});
+
+test('Lower teeth build by default on all preset characters and R viseme is separated from C D G', () => {
+  const doc = createCharacterPresetDoc('standardHumanoid');
+  doc.mouthRecessEnabled = true;
+  if (doc.mouthRecess) doc.mouthRecess.enabled = true;
+  assert.equal(
+    doc.mouthRecess?.teeth?.archMode,
+    'both',
+    'Default character teeth archMode should include both upper and lower teeth',
+  );
+  const built = buildCharacterRigAndMesh(doc);
+  const targets = collectMouthAnimTargets(built.root);
+  assert.ok(targets.upperTeeth, 'Default character should build Mouth3DUpperTeeth');
+  assert.ok(targets.lowerTeeth, 'Default character should build Mouth3DLowerTeeth');
+
+  const rPhoneme = PHONEME_LIBRARY.find((p) => p.id === 'r');
+  const cdgPhoneme = PHONEME_LIBRARY.find((p) => p.id === 'cdg');
+  assert.ok(rPhoneme && rPhoneme.label === 'R', 'PHONEME_LIBRARY should include a dedicated R viseme');
+  assert.ok(
+    cdgPhoneme && !cdgPhoneme.label.split(/\s+/).includes('R'),
+    `C D G K N S T viseme label should not contain R (got "${cdgPhoneme?.label}")`,
+  );
+  assert.deepEqual(guessPhonemes('run'), ['r', 'u', 'cdg']);
 });

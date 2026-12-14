@@ -274,6 +274,7 @@ export const NOSTRIL_STYLE_OPTIONS: { id: CharacterNostrilStyle; label: string }
   { id: 'teardrop', label: 'Teardrop' },
   { id: 'round', label: 'Round' },
   { id: 'slit', label: 'Slit' },
+  { id: 'oval', label: 'Oval' },
 ];
 
 export const TEETH_OPTIONS: { id: CharacterTeethStyle; label: string }[] = [

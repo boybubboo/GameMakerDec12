@@ -143,13 +143,21 @@ export const LimbsTab: React.FC<LimbsTabProps> = ({
                             '×'
                           )}
                           {renderSliderRow(
-                            'Finger Thickness (Base)',
+                            'Finger Chubbiness / Thickness',
                             ext.fingerThickness,
-                            0.6,
-                            1.55,
+                            0.5,
+                            2.5,
                             0.05,
                             (val) => updateDoc((d) => ({ ...d, fingerThickness: val })),
                             '×'
+                          )}
+                          {renderSliderRow(
+                            'Fingertip Puff (Spherical Bulb)',
+                            ext.fingertipPuff,
+                            0,
+                            1.5,
+                            0.05,
+                            (val) => updateDoc((d) => ({ ...d, fingertipPuff: val }))
                           )}
                           {renderSliderRow(
                             'Finger Depth (Lengthwise)',

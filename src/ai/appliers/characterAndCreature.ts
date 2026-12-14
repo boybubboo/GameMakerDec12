@@ -51,6 +51,7 @@ import type {
   CharacterMustacheStyle,
   CharacterMuzzlePresetId,
   CharacterNoseStyle,
+  CharacterNostrilStyle,
   CharacterPresetId,
   CharacterSideburnsStyle,
   CharacterSpikesStyle,
@@ -758,6 +759,25 @@ export function sanitizeCharacterMakerResult(
     snoutWidth: normalizedSnoutWidth,
     snoutColor: snoutColorResolved,
     muzzle: resolvedMuzzle,
+    nostrilsEnabled:
+      typeof raw.nostrilsEnabled === 'boolean'
+        ? raw.nostrilsEnabled
+        : (base.nostrilsEnabled ?? false),
+    nostrilStyle: oneOf<CharacterNostrilStyle>(
+      raw.nostrilStyle,
+      ['teardrop', 'round', 'slit', 'oval'],
+      base.nostrilStyle ?? 'teardrop'
+    ),
+    nostrilDepth: num(raw.nostrilDepth, base.nostrilDepth ?? 0.55, 0, 1),
+    nostrilEdgeSoftness: num(raw.nostrilEdgeSoftness, base.nostrilEdgeSoftness ?? 0.65, 0, 1),
+    nostrilRimPuff: num(raw.nostrilRimPuff, base.nostrilRimPuff ?? 0.65, 0, 1.5),
+    nostrilScaleX: num(raw.nostrilScaleX, base.nostrilScaleX ?? 1.0, 0.4, 2.5),
+    nostrilScaleY: num(raw.nostrilScaleY, base.nostrilScaleY ?? 1.0, 0.4, 2.5),
+    nostrilSize: num(raw.nostrilSize, base.nostrilSize ?? 1.0, 0.4, 2.5),
+    nostrilSideAngleDeg: num(raw.nostrilSideAngleDeg, base.nostrilSideAngleDeg ?? 36, 4, 92),
+    nostrilHeightOffset: num(raw.nostrilHeightOffset, base.nostrilHeightOffset ?? 0.015, -0.05, 0.05),
+    nostrilForwardOffset: num(raw.nostrilForwardOffset, base.nostrilForwardOffset ?? 0, -0.06, 0.05),
+    nostrilColor: hexColor(raw.nostrilColor, base.nostrilColor ?? '#1B1112'),
     head: applyScale(base.head, 'head', headColor),
     headCrown: base.headCrown
       ? {
@@ -806,6 +826,14 @@ export function sanitizeCharacterMakerResult(
       base.handStyle
     ),
     handScale: num(raw.handScale, base.handScale, 0.75, 1.45),
+    fingerThickness:
+      raw.fingerThickness !== undefined
+        ? num(raw.fingerThickness, base.fingerThickness ?? 1.0, 0.5, 2.6)
+        : base.fingerThickness,
+    fingertipPuff:
+      raw.fingertipPuff !== undefined
+        ? num(raw.fingertipPuff, base.fingertipPuff ?? 0.0, 0, 2.0)
+        : base.fingertipPuff,
     footStyle: oneOf<CharacterFootStyle>(
       raw.footStyle,
       ['biped', 'paw', 'claw', 'hoof'],

@@ -308,7 +308,7 @@ function measureHandMeshInBoneBindFrame(
   minU: number,
   maxU: number,
   maxPerpR = 0.028
-): { spanY: number; spanZ: number; count: number } {
+): { spanY: number; spanZ: number; count: number; minY: number; maxY: number; minZ: number; maxZ: number } {
   const boneIdx = palmMesh.skeleton.bones.findIndex((b) => b.name === boneName);
   assert.ok(boneIdx >= 0, `Expected bone ${boneName} in ${palmMesh.name} skeleton`);
   const toBoneBind = palmMesh.skeleton.boneInverses[boneIdx].clone().multiply(palmMesh.bindMatrix);
@@ -329,7 +329,15 @@ function measureHandMeshInBoneBindFrame(
       count++;
     }
   }
-  return { spanY: count > 0 ? maxY - minY : 0, spanZ: count > 0 ? maxZ - minZ : 0, count };
+  return {
+    spanY: count > 0 ? maxY - minY : 0,
+    spanZ: count > 0 ? maxZ - minZ : 0,
+    count,
+    minY: count > 0 ? minY : 0,
+    maxY: count > 0 ? maxY : 0,
+    minZ: count > 0 ? minZ : 0,
+    maxZ: count > 0 ? maxZ : 0,
+  };
 }
 
 test('seamless skinned lower-forearm sleeve flows into slender oval wrist and palm, and thumb tapers anatomically from muscular base to tip', () => {
@@ -1436,6 +1444,65 @@ test('Rake, Sweep, Hoe, and Dig use staggered two-hand grip with shaft passing t
     );
   }
 });
+
+test('fingertipPuff creates gentle cartoon spherical bulbs with smooth slope while preserving seamless wrist', () => {
+  const buildHand = (patch: Partial<ReturnType<typeof createCharacterPresetDoc>>) => {
+    const d = createCharacterPresetDoc('standardHumanoid');
+    d.handStyle = 'fingers5';
+    Object.assign(d, patch);
+    return buildCharacterRigAndMesh(d, 20, false).root;
+  };
+
+  const normalHand = buildHand({ fingertipPuff: 0 });
+  const puffedHand = buildHand({ fingertipPuff: 1.2 });
+  const chubbyHand = buildHand({ fingerThickness: 2.1, fingertipPuff: 1.0 });
+
+  const normalMesh = normalHand.getObjectByName('RightHandPalm') as THREE.SkinnedMesh;
+  const puffedMesh = puffedHand.getObjectByName('RightHandPalm') as THREE.SkinnedMesh;
+  const chubbyMesh = chubbyHand.getObjectByName('RightHandPalm') as THREE.SkinnedMesh;
+  assert.ok(normalMesh && puffedMesh && chubbyMesh);
+
+  // Measure distal fingertip in bone bind frame of RightHandFingerDistal_0
+  const normalTip = measureHandMeshInBoneBindFrame(normalMesh, 'RightHandFingerDistal_0', 0.024, 0.042, 0.035);
+  const puffedTip = measureHandMeshInBoneBindFrame(puffedMesh, 'RightHandFingerDistal_0', 0.024, 0.042, 0.045);
+  const chubbyTip = measureHandMeshInBoneBindFrame(chubbyMesh, 'RightHandFingerDistal_0', 0.024, 0.042, 0.055);
+
+  assert.ok(normalTip.count > 0 && puffedTip.count > 0, `Expected tip vertices (normal=${normalTip.count}, puffed=${puffedTip.count})`);
+  assert.ok(
+    puffedTip.spanY > normalTip.spanY * 1.25,
+    `Expected fingertipPuff to expand distal tip Y (${normalTip.spanY.toFixed(4)} -> ${puffedTip.spanY.toFixed(4)})`
+  );
+  assert.ok(
+    puffedTip.spanZ > normalTip.spanZ * 2.0,
+    `Expected fingertipPuff to more than double distal tip thickness Z into sphere (${normalTip.spanZ.toFixed(4)} -> ${puffedTip.spanZ.toFixed(4)})`
+  );
+  // Free lateral radius in Y and palmar/dorsal radius in Z form a balanced spherical bulb
+  const puffedRadiusY = Math.abs(puffedTip.minY);
+  const puffedRadiusZ = Math.abs(puffedTip.minZ);
+  const radialSphereRatio = puffedRadiusZ / Math.max(1e-4, puffedRadiusY);
+  assert.ok(
+    radialSphereRatio > 0.82 && radialSphereRatio < 1.25,
+    `Expected puffed tip radius to be spherical (ratio ${radialSphereRatio.toFixed(3)})`
+  );
+
+  // Chubby fingerThickness produces thick sausage fingers
+  const normalShaft = measureHandMeshInBoneBindFrame(normalMesh, 'RightFingerProx_0', 0.012, 0.028, 0.025);
+  const chubbyShaft = measureHandMeshInBoneBindFrame(chubbyMesh, 'RightFingerProx_0', 0.012, 0.028, 0.045);
+  assert.ok(
+    chubbyShaft.spanY > normalShaft.spanY * 1.5,
+    `Expected fingerThickness 2.1 to make fingers much chubbier (${normalShaft.spanY.toFixed(4)} -> ${chubbyShaft.spanY.toFixed(4)})`
+  );
+
+  // Wrist join remains intact and seamless (no cuff or bevel added to wrist)
+  const wristX = -computeForearmWristPull(createCharacterPresetDoc('standardHumanoid').lowerArm.endRadius);
+  const normalJoin = measureRingRadialExtent(normalMesh.geometry.getAttribute('position') as THREE.BufferAttribute, wristX + 0.001, wristX + 0.006);
+  const puffedJoin = measureRingRadialExtent(puffedMesh.geometry.getAttribute('position') as THREE.BufferAttribute, wristX + 0.001, wristX + 0.006);
+  assert.ok(
+    Math.abs(puffedJoin.maxAbsY - normalJoin.maxAbsY) < 0.002,
+    `Expected wrist to remain seamless with zero cuff/bevel (normal=${normalJoin.maxAbsY.toFixed(4)}, puffed=${puffedJoin.maxAbsY.toFixed(4)})`
+  );
+});
+
 
 
 

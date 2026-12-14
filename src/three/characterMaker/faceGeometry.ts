@@ -1264,3 +1264,225 @@ export function buildOpenMouthGroup(
   return g;
 }
 
+/**
+ * Procedural 3D Muzzle Nostril with:
+ * - Inner Recess Pit: Sinks inward into the snout along -Z with depth control (nostrilDepth).
+ * - Edge Softness: Crisp sharp crease (0) <-> smooth rounded filleted bevel (1).
+ * - Fleshy Rim: Flush / no rim (0) <-> plump puffy bovine / equine donut lip (1+).
+ * - Dimensions: Master scale, Width (scaleX), and Height (scaleY).
+ * - Interior Color: Dark pit shading with nostrilColor.
+ */
+export function buildSculptedMuzzleNostrilGroup(
+  ext: ResolvedCharacterExtras,
+  side: -1 | 1,
+  skinColor: string
+): THREE.Group {
+  const g = new THREE.Group();
+  g.name = `CharSculptedNostril_${side > 0 ? 'L' : 'R'}`;
+
+  const ns = Math.max(0.2, ext.nostrilSize);
+  const sx = Math.max(0.2, ext.nostrilScaleX);
+  const sy = Math.max(0.2, ext.nostrilScaleY);
+
+  const baseRx =
+    ext.nostrilStyle === 'slit'
+      ? 0.0042
+      : ext.nostrilStyle === 'teardrop'
+      ? 0.0072
+      : ext.nostrilStyle === 'oval'
+      ? 0.0062
+      : 0.0082;
+  const baseRy =
+    ext.nostrilStyle === 'slit'
+      ? 0.0125
+      : ext.nostrilStyle === 'teardrop'
+      ? 0.0112
+      : ext.nostrilStyle === 'oval'
+      ? 0.0092
+      : 0.0082;
+
+  const rx = baseRx * sx * ns;
+  const ry = baseRy * sy * ns;
+  const rMean = (rx + ry) * 0.5;
+
+  const depthNorm = THREE.MathUtils.clamp(ext.nostrilDepth, 0, 1);
+  const edgeSoftness = THREE.MathUtils.clamp(ext.nostrilEdgeSoftness, 0, 1);
+  const rimPuff = THREE.MathUtils.clamp(ext.nostrilRimPuff, 0, 1.5);
+
+  // Recess depth into the snout cavity (along negative Z)
+  const recessDepth = (0.0022 + 0.024 * depthNorm) * ns;
+
+  // 1. Inner Recess Pit Geometry (sinks into -Z)
+  const pitSegments = 24;
+  const pitRings = 7;
+  const pitPositions: number[] = [];
+  const pitNormals: number[] = [];
+  const pitIndices: number[] = [];
+
+  for (let ring = 0; ring <= pitRings; ring++) {
+    const t = ring / pitRings; // 0 at aperture, 1 at cavity base
+    // Parabolic recess profile into negative Z
+    const z = -recessDepth * (t * 0.25 + t * t * 0.75);
+    // Radius factor: 1.0 at aperture, tapers down to 0 at the closed base
+    const radFactor = ring === pitRings ? 0 : Math.sqrt(Math.max(0, 1 - Math.pow(t, 2.4)));
+
+    for (let seg = 0; seg <= pitSegments; seg++) {
+      const angle = (seg / pitSegments) * Math.PI * 2;
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+
+      // Subtle teardrop shape taper along Y
+      let shapeX = cosA;
+      if (ext.nostrilStyle === 'teardrop') {
+        shapeX *= 1.0 - 0.22 * sinA;
+      }
+
+      const px = rx * radFactor * shapeX;
+      const py = ry * radFactor * sinA;
+      const pz = z;
+
+      pitPositions.push(px, py, pz);
+
+      // Inward-facing normals for cavity illumination
+      const nx = -px / Math.max(0.0001, rx);
+      const ny = -py / Math.max(0.0001, ry);
+      const nz = 0.55 + 0.45 * (1 - t);
+      const len = Math.hypot(nx, ny, nz) || 1;
+      pitNormals.push(nx / len, ny / len, nz / len);
+    }
+  }
+
+  for (let ring = 0; ring < pitRings; ring++) {
+    for (let seg = 0; seg < pitSegments; seg++) {
+      const i0 = ring * (pitSegments + 1) + seg;
+      const i1 = i0 + 1;
+      const i2 = (ring + 1) * (pitSegments + 1) + seg;
+      const i3 = i2 + 1;
+      // Inward facing winding
+      pitIndices.push(i0, i1, i2);
+      pitIndices.push(i1, i3, i2);
+    }
+  }
+
+  const pitGeo = new THREE.BufferGeometry();
+  pitGeo.setAttribute('position', new THREE.Float32BufferAttribute(pitPositions, 3));
+  pitGeo.setAttribute('normal', new THREE.Float32BufferAttribute(pitNormals, 3));
+  pitGeo.setIndex(pitIndices);
+
+  const pitMat = new THREE.MeshStandardMaterial({
+    color: ext.nostrilColor,
+    roughness: 0.88,
+    metalness: 0.02,
+    side: THREE.DoubleSide,
+  });
+  const pitMesh = new THREE.Mesh(pitGeo, pitMat);
+  pitMesh.name = 'NostrilPit';
+
+  if (ext.nostrilStyle === 'teardrop') {
+    pitMesh.rotation.z = side * 0.22;
+  }
+  g.add(pitMesh);
+
+  // 2. Fleshy Rim / Bevel Transition Geometry
+  // When rimPuff > 0.01: A plump fleshy lip rolls around the nostril aperture.
+  // When rimPuff <= 0.01 and edgeSoftness > 0.05: A smooth filleted bevel collar transitions into the recess.
+  const hasRim = rimPuff > 0.01;
+  const hasSoftBevel = !hasRim && edgeSoftness > 0.05;
+
+  if (hasRim || hasSoftBevel) {
+    const rimRadialSegs = 24;
+    const rimProfileRings = 7;
+    const rimPositions: number[] = [];
+    const rimNormals: number[] = [];
+    const rimIndices: number[] = [];
+
+    const crestZ = hasRim ? (0.0014 + 0.0062 * rimPuff) * ns : 0.0003 * ns;
+    const outerRimW = hasRim ? rMean * (0.16 + 0.44 * rimPuff) : rMean * 0.12 * edgeSoftness;
+    const innerDropZ = -recessDepth * 0.15 * edgeSoftness;
+
+    for (let pIdx = 0; pIdx <= rimProfileRings; pIdx++) {
+      const u = pIdx / rimProfileRings; // 0 = outer skin boundary, 0.45 = crest, 1 = inner aperture throat
+      let radOffset: number;
+      let z: number;
+
+      if (u < 0.45) {
+        // Outer flank rising up from skin (z=0) to crest
+        const k = u / 0.45;
+        const sinK = Math.sin(k * (Math.PI / 2));
+        radOffset = outerRimW * (1 - sinK);
+        z = crestZ * sinK;
+      } else {
+        // Inner flank descending from crest down into aperture / throat
+        const k = (u - 0.45) / 0.55;
+        // Edge softness determines the curve shape:
+        // Sharp (0): straight steep drop down to 0
+        // Soft (1): rounded fillet rolling smoothly down into negative Z
+        const curveK = THREE.MathUtils.lerp(k, Math.sin(k * (Math.PI / 2)), edgeSoftness);
+        radOffset = -outerRimW * 0.22 * curveK;
+        z = THREE.MathUtils.lerp(crestZ, innerDropZ, curveK);
+      }
+
+      for (let seg = 0; seg <= rimRadialSegs; seg++) {
+        const angle = (seg / rimRadialSegs) * Math.PI * 2;
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+
+        let shapeX = cosA;
+        if (ext.nostrilStyle === 'teardrop') {
+          shapeX *= 1.0 - 0.22 * sinA;
+        }
+
+        const baseR = Math.hypot(rx * shapeX, ry * sinA);
+        const rCurrent = Math.max(0.0001, baseR + radOffset);
+        const scaleFac = rCurrent / baseR;
+
+        const px = rx * shapeX * scaleFac;
+        const py = ry * sinA * scaleFac;
+        const pz = z;
+
+        rimPositions.push(px, py, pz);
+
+        // Outward/upward facing normals
+        const nx = px / Math.max(0.0001, rx);
+        const ny = py / Math.max(0.0001, ry);
+        const nz = u < 0.45 ? 0.45 + 0.55 * (u / 0.45) : 0.45 + 0.55 * (1 - (u - 0.45) / 0.55);
+        const len = Math.hypot(nx, ny, nz) || 1;
+        rimNormals.push(nx / len, ny / len, nz / len);
+      }
+    }
+
+    for (let r = 0; r < rimProfileRings; r++) {
+      for (let seg = 0; seg < rimRadialSegs; seg++) {
+        const i0 = r * (rimRadialSegs + 1) + seg;
+        const i1 = i0 + 1;
+        const i2 = (r + 1) * (rimRadialSegs + 1) + seg;
+        const i3 = i2 + 1;
+        rimIndices.push(i0, i2, i1);
+        rimIndices.push(i1, i2, i3);
+      }
+    }
+
+    const rimGeo = new THREE.BufferGeometry();
+    rimGeo.setAttribute('position', new THREE.Float32BufferAttribute(rimPositions, 3));
+    rimGeo.setAttribute('normal', new THREE.Float32BufferAttribute(rimNormals, 3));
+    rimGeo.setIndex(rimIndices);
+    rimGeo.computeVertexNormals();
+
+    const rimMat = new THREE.MeshStandardMaterial({
+      color: skinColor,
+      roughness: 0.58,
+      metalness: 0.02,
+    });
+    const rimMesh = new THREE.Mesh(rimGeo, rimMat);
+    rimMesh.name = 'NostrilRim';
+
+    if (ext.nostrilStyle === 'teardrop') {
+      rimMesh.rotation.z = side * 0.22;
+    }
+    g.add(rimMesh);
+  }
+
+  return g;
+}
+
+

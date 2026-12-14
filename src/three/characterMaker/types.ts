@@ -104,6 +104,11 @@ export interface ResolvedCharacterExtras {
   nostrilHeightOffset: number;
   nostrilForwardOffset: number;
   nostrilSize: number;
+  nostrilDepth: number;
+  nostrilEdgeSoftness: number;
+  nostrilRimPuff: number;
+  nostrilScaleX: number;
+  nostrilScaleY: number;
   nostrilColor: string;
   mouthStyle: CharacterMouthStyle;
   mouthWidthScale: number;
@@ -185,6 +190,7 @@ export interface ResolvedCharacterExtras {
   palmRoundness: number;
   fingerLength: number;
   fingerThickness: number;
+  fingertipPuff: number;
   fingerDepth: number;
   fingerRootSink: number;
   thumbLength: number;

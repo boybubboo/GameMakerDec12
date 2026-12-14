@@ -1218,7 +1218,7 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
 
                     <div className="pt-2 border-t border-[#365B43]/60 space-y-2.5">
                       <label className="flex items-center justify-between text-xs font-extrabold">
-                        <span>Movable Nostrils (Horse / Moose)</span>
+                        <span>Muzzle &amp; Snout Nostrils (Cow / Horse / Bull / Critter)</span>
                         <input
                           type="checkbox"
                           checked={ext.nostrilsEnabled}
@@ -1230,7 +1230,7 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                       </label>
                       {ext.nostrilsEnabled && (
                         <>
-                          <div className="grid grid-cols-3 gap-1">
+                          <div className="grid grid-cols-4 gap-1">
                             {NOSTRIL_STYLE_OPTIONS.map((opt) => (
                               <button
                                 key={opt.id}
@@ -1246,11 +1246,64 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                               </button>
                             ))}
                           </div>
+
+                          {renderSliderRow(
+                            'Recess Cavity Depth',
+                            ext.nostrilDepth,
+                            0,
+                            1.0,
+                            0.02,
+                            (val) => updateDoc((d) => ({ ...d, nostrilDepth: val }))
+                          )}
+                          {renderSliderRow(
+                            'Edge Softness (Sharp ↔ Soft)',
+                            ext.nostrilEdgeSoftness,
+                            0,
+                            1.0,
+                            0.02,
+                            (val) => updateDoc((d) => ({ ...d, nostrilEdgeSoftness: val }))
+                          )}
+                          {renderSliderRow(
+                            'Rim Puff (Flush / None ↔ Puffy Lip)',
+                            ext.nostrilRimPuff,
+                            0,
+                            1.5,
+                            0.02,
+                            (val) => updateDoc((d) => ({ ...d, nostrilRimPuff: val })),
+                            '×'
+                          )}
+                          {renderSliderRow(
+                            'Nostril Master Size',
+                            ext.nostrilSize,
+                            0.4,
+                            2.2,
+                            0.05,
+                            (val) => updateDoc((d) => ({ ...d, nostrilSize: val })),
+                            '×'
+                          )}
+                          {renderSliderRow(
+                            'Nostril Width',
+                            ext.nostrilScaleX,
+                            0.4,
+                            2.5,
+                            0.05,
+                            (val) => updateDoc((d) => ({ ...d, nostrilScaleX: val })),
+                            '×'
+                          )}
+                          {renderSliderRow(
+                            'Nostril Height',
+                            ext.nostrilScaleY,
+                            0.4,
+                            2.5,
+                            0.05,
+                            (val) => updateDoc((d) => ({ ...d, nostrilScaleY: val })),
+                            '×'
+                          )}
                           {renderSliderRow(
                             'Front ↔ Side Wrap Angle',
                             ext.nostrilSideAngleDeg,
                             4,
-                            90,
+                            92,
                             1,
                             (val) => updateDoc((d) => ({ ...d, nostrilSideAngleDeg: val })),
                             '°'
@@ -1273,16 +1326,7 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                             (val) => updateDoc((d) => ({ ...d, nostrilForwardOffset: val })),
                             'm'
                           )}
-                          {renderSliderRow(
-                            'Nostril Size',
-                            ext.nostrilSize,
-                            0.4,
-                            2.2,
-                            0.05,
-                            (val) => updateDoc((d) => ({ ...d, nostrilSize: val })),
-                            '×'
-                          )}
-                          {renderColorRow('Nostril Pit Color', ext.nostrilColor, (hex) =>
+                          {renderColorRow('Nostril Inside Pit Color', ext.nostrilColor, (hex) =>
                             updateDoc((d) => ({ ...d, nostrilColor: hex }))
                           )}
                         </>

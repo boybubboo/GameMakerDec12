@@ -105,7 +105,7 @@ export type CharacterNoseStyle =
   | 'triangleAnimal'
   | 'wideSnoutNose';
 
-export type CharacterNostrilStyle = 'teardrop' | 'round' | 'slit';
+export type CharacterNostrilStyle = 'teardrop' | 'round' | 'slit' | 'oval';
 
 export type CharacterTeethStyle =
   | 'none'
@@ -532,6 +532,8 @@ export type CharacterPresetId =
   | 'alienExplorer'
   | 'hornedMonster'
   | 'storyHorse'
+  | 'storyCat'
+  | 'storyDog'
   | 'storySquirrel'
   | 'storyRabbit'
   | 'storyFox'
@@ -673,8 +675,10 @@ export interface CharacterMakerDoc {
   palmRoundness?: number;
   /** Finger length multiplier (0.65..1.6) */
   fingerLength?: number;
-  /** Finger base thickness multiplier (0.65..1.6) */
+  /** Finger base thickness multiplier (0.5..2.6) */
   fingerThickness?: number;
+  /** How much the finger ends puff up into gentle cartoon spheres sloping to the shaft (0..2; 0 = natural taper, >0.8 = Mickey Mouse bulbous tips) */
+  fingertipPuff?: number;
   /** How deep finger bases sink into the palm ridge lengthwise (0..1) */
   fingerDepth?: number;
   /** How much finger root ends sink thickness-wise into the palm so they hide seamlessly (0..1) */
@@ -815,6 +819,16 @@ export interface CharacterMakerDoc {
   nostrilHeightOffset?: number;
   nostrilForwardOffset?: number;
   nostrilSize?: number;
+  /** Recess depth into muzzle/snout cavity (0 = flush surface, 1.0 = deep recessed cavity) */
+  nostrilDepth?: number;
+  /** Sharpness vs softness of the rim edge and cavity transition (0 = sharp crisp edge, 1.0 = rounded soft smooth fillet) */
+  nostrilEdgeSoftness?: number;
+  /** Fleshy rim around nostril (0 = no rim/flush, 1.0+ = puffy fleshy bovine/equine rim) */
+  nostrilRimPuff?: number;
+  /** Width scaling multiplier (0.4 .. 2.5) */
+  nostrilScaleX?: number;
+  /** Height scaling multiplier (0.4 .. 2.5) */
+  nostrilScaleY?: number;
   nostrilColor?: string;
 
   /** Surface-mounted Eyes, Full-closing Eyelids, Eyebrows & Mouth */

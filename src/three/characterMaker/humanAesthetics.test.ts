@@ -10,7 +10,8 @@ import {
   resolveCastProfileForEntity,
   shouldUseFloatingIslandHumanoidForEntity,
 } from '../characters/floatingIslandHumanoidCast';
-import { createDefaultCharacterDoc } from './defaults';
+import { createDefaultCharacterDoc, resolveCharacterExtras } from './defaults';
+import { buildSculptedMuzzleNostrilGroup } from './faceGeometry';
 import { createEntity } from '../../data/registries/catalogs';
 import { projectFromTemplate, starterProjects } from '../../data/registries/starterProjects';
 
@@ -689,4 +690,95 @@ test('Detail texture & finish settings drive material roughness/metalness and ha
   assert.equal(sanitized.doc.detailMaterials?.hair?.preset, 'glossy');
   assert.equal(sanitized.doc.detailMaterials?.hair?.roughness, 0.14);
 });
+
+test('sculpted muzzle nostrils support recess depth, edge softness, rim puff, dimensions and species muzzles', () => {
+  const baseDoc = createCharacterPresetDoc('storyHorse');
+  const ext = resolveCharacterExtras(baseDoc);
+
+  // Verify storyHorse starts with Nigel's flared muzzle and nostril configuration
+  assert.equal(baseDoc.presetId, 'storyHorse');
+  assert.ok(baseDoc.muzzle);
+  assert.equal(baseDoc.muzzle.preset, 'horseMuzzle');
+  assert.ok(baseDoc.muzzle.length >= 0.18, `Expected long horse muzzle length >= 0.18, got ${baseDoc.muzzle.length}`);
+  assert.equal(baseDoc.nostrilsEnabled, true);
+  assert.ok(ext.nostrilDepth >= 0.5, `Expected horse nostril depth >= 0.5, got ${ext.nostrilDepth}`);
+  assert.ok(ext.nostrilRimPuff >= 0.5, `Expected horse nostril rim puff >= 0.5, got ${ext.nostrilRimPuff}`);
+  assert.ok(ext.nostrilEdgeSoftness >= 0.5, `Expected horse nostril edge softness >= 0.5, got ${ext.nostrilEdgeSoftness}`);
+  assert.equal(baseDoc.mouthTeethStyle, 'strips');
+
+  // Verify other animal presets start with species-appropriate muzzles & beaks
+  const rabbit = createCharacterPresetDoc('storyRabbit');
+  assert.ok(rabbit.muzzle);
+  assert.equal(rabbit.muzzle.preset, 'bunnySplit');
+  assert.ok(rabbit.muzzle.length <= 0.08, 'Rabbit should have short muzzle');
+
+  const squirrel = createCharacterPresetDoc('storySquirrel');
+  assert.ok(squirrel.muzzle);
+  assert.equal(squirrel.muzzle.preset, 'squirrelPuff');
+  assert.ok(squirrel.muzzle.length <= 0.08, 'Squirrel should have short muzzle');
+
+  const cat = createCharacterPresetDoc('storyCat');
+  assert.ok(cat.muzzle);
+  assert.equal(cat.muzzle.preset, 'catWhiskerPad');
+  assert.ok(cat.muzzle.length <= 0.08, 'Cat should have short fat muzzle');
+
+  const dog = createCharacterPresetDoc('storyDog');
+  assert.ok(dog.muzzle);
+  assert.equal(dog.muzzle.preset, 'dogSnout');
+  assert.ok(dog.muzzle.length >= 0.12, 'Dog should have longer snout');
+
+  const fox = createCharacterPresetDoc('storyFox');
+  assert.ok(fox.muzzle);
+  assert.equal(fox.muzzle.preset, 'foxTaper');
+  assert.ok(fox.muzzle.length >= 0.13, 'Fox should have longer tapered snout');
+
+  const bird = createCharacterPresetDoc('storyTweety');
+  assert.equal(bird.beakStyle, 'songbird');
+
+  const owl = createCharacterPresetDoc('storyOwl');
+  assert.equal(owl.beakStyle, 'owl');
+
+  // Verify 3D Geometry of buildSculptedMuzzleNostrilGroup:
+  // 1. Recess pit geometry sinks into negative Z
+  const horseNostril = buildSculptedMuzzleNostrilGroup(ext, 1, '#E6AC85');
+  const pitMesh = horseNostril.getObjectByName('NostrilPit') as THREE.Mesh | undefined;
+  assert.ok(pitMesh && pitMesh.geometry, 'Expected NostrilPit mesh with geometry');
+
+  const pitPos = pitMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+  let minZ = 0;
+  let maxZ = 0;
+  for (let i = 0; i < pitPos.count; i++) {
+    const z = pitPos.getZ(i);
+    minZ = Math.min(minZ, z);
+    maxZ = Math.max(maxZ, z);
+  }
+  assert.ok(minZ < -0.015, `Expected pit cavity to sink into negative Z < -0.015, got ${minZ}`);
+  assert.ok(maxZ <= 1e-4, `Expected pit cavity aperture to end at Z <= 0, got ${maxZ}`);
+
+  // 2. Fleshy rim geometry bulges into positive Z
+  const rimMesh = horseNostril.getObjectByName('NostrilRim') as THREE.Mesh | undefined;
+  assert.ok(rimMesh && rimMesh.geometry, 'Expected NostrilRim mesh with geometry');
+  const rimPos = rimMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+  let rimMaxZ = 0;
+  for (let i = 0; i < rimPos.count; i++) {
+    rimMaxZ = Math.max(rimMaxZ, rimPos.getZ(i));
+  }
+  assert.ok(rimMaxZ > 0.003, `Expected rim to bulge into positive Z > 0.003, got ${rimMaxZ}`);
+
+  // 3. Test rimPuff = 0 (flush nostril with no protruding rim)
+  const flushExt = { ...ext, nostrilRimPuff: 0, nostrilEdgeSoftness: 0 };
+  const flushNostril = buildSculptedMuzzleNostrilGroup(flushExt, 1, '#E6AC85');
+  const flushRim = flushNostril.getObjectByName('NostrilRim');
+  assert.equal(flushRim, undefined, 'Expected no rim mesh when rimPuff=0 and edgeSoftness=0');
+
+  // 4. Test width and height scaling
+  const wideExt = { ...ext, nostrilScaleX: 2.0, nostrilScaleY: 0.5 };
+  const wideNostril = buildSculptedMuzzleNostrilGroup(wideExt, 1, '#E6AC85');
+  const widePit = wideNostril.getObjectByName('NostrilPit') as THREE.Mesh;
+  const wideBox = new THREE.Box3().setFromObject(widePit);
+  const wideWidth = wideBox.max.x - wideBox.min.x;
+  const wideHeight = wideBox.max.y - wideBox.min.y;
+  assert.ok(wideWidth > wideHeight * 1.5, `Expected wide nostril (width ${wideWidth} > height ${wideHeight} * 1.5)`);
+});
+
 

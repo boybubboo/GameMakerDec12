@@ -31,6 +31,7 @@ import {
   buildNoseGroup,
   buildOpenMouthGroup,
   buildSculptedBrowRidgeMesh,
+  buildSculptedMuzzleNostrilGroup,
   createArchBrowGroup,
   createConformingSphereDiscGeometry,
   createRoundedCurveMesh,
@@ -3922,6 +3923,7 @@ export function buildCharacterRigAndMesh(
       palmRoundness: ext.palmRoundness,
       fingerLength: ext.fingerLength,
       fingerThickness: ext.fingerThickness,
+      fingertipPuff: ext.fingertipPuff,
       fingerDepth: ext.fingerDepth,
       fingerRootSink: ext.fingerRootSink,
       thumbLength: ext.thumbLength,
@@ -4704,16 +4706,10 @@ export function buildCharacterRigAndMesh(
     placeSurfaceHit(noseProj, noseGroup, bias, 0.55);
   }
 
-  // Separate Movable Surface-Hugging Nostrils (Horses, Moose, Dragons, Lizards)
+  // Separate Movable Surface-Hugging Nostrils (Horses, Cows, Bulls, Bears, Dogs, Creatures)
   if (ext.nostrilsEnabled) {
-    const rimMat = new THREE.MeshStandardMaterial({
-      color: hasMuzzle ? muzzleCfg.color : doc.head.color,
-      roughness: 0.6,
-      metalness: 0.02,
-    });
-    const pitMat = new THREE.MeshBasicMaterial({ color: ext.nostrilColor });
+    const muzzleColor = hasMuzzle ? muzzleCfg.color : doc.head.color;
     const ang = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(ext.nostrilSideAngleDeg, 4, 92));
-    const ns = ext.nostrilSize;
 
     // Position centerline inside the muzzle near the front tip (adjustable forward/back & up/down)
     const axisZ =
@@ -4725,37 +4721,10 @@ export function buildCharacterRigAndMesh(
     const centerPt = new THREE.Vector3(0, axisY, axisZ);
 
     ([-1, 1] as const).forEach((side) => {
-      const nostrilGroup = new THREE.Group();
-      nostrilGroup.name = `CharNostril_${side > 0 ? 'L' : 'R'}`;
-
-      const rx =
-        ext.nostrilStyle === 'slit'
-          ? 0.0048 * ns
-          : ext.nostrilStyle === 'teardrop'
-          ? 0.0075 * ns
-          : 0.0085 * ns;
-      const ry =
-        ext.nostrilStyle === 'slit'
-          ? 0.0125 * ns
-          : ext.nostrilStyle === 'teardrop'
-          ? 0.0115 * ns
-          : 0.0085 * ns;
-
-      const rim = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), rimMat);
-      rim.scale.set(rx * 1.42, ry * 1.38, 0.0055 * ns);
-      nostrilGroup.add(rim);
-
-      const pit = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), pitMat);
-      pit.scale.set(rx, ry, 0.003 * ns);
-      pit.position.z = 0.0042 * ns;
-      if (ext.nostrilStyle === 'teardrop') {
-        pit.rotation.z = side * 0.25;
-      }
-      nostrilGroup.add(pit);
-
+      const nostrilGroup = buildSculptedMuzzleNostrilGroup(ext, side, muzzleColor);
       // Ray starts inside muzzle centerline and marches outward at +/- ang to kiss the exact surface normal!
       const dir = new THREE.Vector3(side * Math.sin(ang), 0.12, Math.cos(ang)).normalize();
-      attachFromSkullInterior(centerPt, dir, centerPt, nostrilGroup, 0.001, 0.12);
+      attachFromSkullInterior(centerPt, dir, centerPt, nostrilGroup, -0.0008, 0.12);
     });
   }
 

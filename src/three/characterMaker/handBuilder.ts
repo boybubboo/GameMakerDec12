@@ -139,6 +139,7 @@ export interface SculptedHandBuildOptions {
   palmRoundness?: number;
   fingerLength?: number;
   fingerThickness?: number;
+  fingertipPuff?: number;
   fingerDepth?: number;
   fingerRootSink?: number;
   thumbLength?: number;
@@ -576,6 +577,7 @@ interface UnifiedHandSdfSpec {
   bDepth: number;
   fSink: number;
   tSink: number;
+  fingertipPuff: number;
   fingersX: number;
   fingers: FingerSdfSpec[];
   thumb: ThumbSdfSpec;
@@ -590,7 +592,13 @@ interface UnifiedHandSdfSpec {
  * Evaluates a single finger's smooth 3-phalanx anatomical SDF (proximal waist, PIP swell,
  * middle waist, DIP swell, rounded palmar fingertip pad, gently flattened dorsal back).
  */
-function evalFingerSdf(px: number, py: number, pz: number, f: FingerSdfSpec): number {
+function evalFingerSdf(
+  px: number,
+  py: number,
+  pz: number,
+  f: FingerSdfSpec,
+  fingertipPuff = 0
+): number {
   const rx = px - f.rootX;
   const ry = py - f.rootY;
   const rz = pz - f.rootZ;
@@ -623,25 +631,37 @@ function evalFingerSdf(px: number, py: number, pz: number, f: FingerSdfSpec): nu
     rzLoc = f.rDipZ + (f.rTipZ - f.rDipZ) * s;
   }
 
-  // Subtle organic joint swells & shaft waists (Ref #1, #2, #3)
+  // Subtle organic joint swells & shaft waists (smoothed out into continuous tube as puff increases)
+  const jointBlend = Math.max(0, 1 - fingertipPuff * 0.75);
   const proxWaist = Math.exp(-Math.pow((uNorm - proxFrac * 0.48) / 0.14, 2));
   const pipSwell = Math.exp(-Math.pow((uNorm - proxFrac) / 0.065, 2));
   const midWaist = Math.exp(-Math.pow((uNorm - (proxFrac + dipFrac) * 0.5) / 0.09, 2));
   const dipSwell = Math.exp(-Math.pow((uNorm - dipFrac) / 0.055, 2));
   const tipPad = Math.exp(-Math.pow((uNorm - 0.9) / 0.11, 2));
 
-  ryLoc *= 1 - 0.03 * proxWaist + 0.045 * pipSwell - 0.025 * midWaist + 0.035 * dipSwell;
-  rzLoc *= 1 - 0.022 * proxWaist + 0.035 * pipSwell - 0.02 * midWaist + 0.028 * dipSwell;
+  ryLoc *= 1 + (-0.03 * proxWaist + 0.045 * pipSwell - 0.025 * midWaist + 0.035 * dipSwell) * jointBlend;
+  rzLoc *= 1 + (-0.022 * proxWaist + 0.035 * pipSwell - 0.02 * midWaist + 0.028 * dipSwell) * jointBlend;
 
-  // Gently flattened dorsal back (-w), fuller soft palmar pads (+w)
+  // Gentle spherical fingertip puff with continuous slope back to the finger shaft (Mickey Mouse / cartoon hands)
+  if (fingertipPuff > 0.01) {
+    const puffSlope = smoothStep01((uNorm - 0.50) / 0.50);
+    const puffExpansion = fingertipPuff * (0.42 * puffSlope + 0.48 * Math.pow(puffSlope, 2.2));
+    const tipTargetR = Math.max(ryLoc, rzLoc) * (1 + puffExpansion);
+    ryLoc = THREE.MathUtils.lerp(ryLoc, tipTargetR, puffSlope * Math.min(1, fingertipPuff * 0.85));
+    rzLoc = THREE.MathUtils.lerp(rzLoc, tipTargetR, puffSlope * Math.min(1, fingertipPuff * 0.85));
+  }
+
+  // Gently flattened dorsal back (-w), fuller soft palmar pads (+w) (softens to spherical roundness when puffed)
+  const dorsalFlatFactor = Math.max(0, 1 - fingertipPuff * 0.9);
   const wEff =
     w < 0
-      ? w * (1.06 + 0.07 * smoothStep01((uNorm - 0.72) / 0.28))
+      ? w * (1 + (0.06 + 0.07 * smoothStep01((uNorm - 0.72) / 0.28)) * dorsalFlatFactor)
       : w * (0.95 - 0.08 * tipPad);
 
   const du = u - uClamped;
-  // Smooth rounded anatomical fingertip dome (not pointy!)
-  const duScaled = du > 0 ? du * 0.96 : du;
+  // Smooth rounded anatomical/spherical fingertip dome (not pointy!)
+  const domeRoundness = THREE.MathUtils.lerp(0.96, 1.0, Math.min(1, fingertipPuff));
+  const duScaled = du > 0 ? du * domeRoundness : du;
   const rAvg = 0.5 * (ryLoc + rzLoc);
   const dEllip = Math.hypot(
     duScaled / Math.max(1e-4, rAvg),
@@ -652,7 +672,14 @@ function evalFingerSdf(px: number, py: number, pz: number, f: FingerSdfSpec): nu
 }
 
 /** Evaluates the opposable thumb's smooth anatomical SDF (muscular CMC base -> IP joint -> gently curved tapered distal thumb pad). */
-function evalThumbSdf(px: number, py: number, pz: number, th: ThumbSdfSpec, thumbSign: 1 | -1): number {
+function evalThumbSdf(
+  px: number,
+  py: number,
+  pz: number,
+  th: ThumbSdfSpec,
+  thumbSign: 1 | -1,
+  fingertipPuff = 0
+): number {
   const rx = px - th.rootX;
   const ry = py - th.rootY;
   const rz = pz - th.rootZ;
@@ -682,21 +709,31 @@ function evalThumbSdf(px: number, py: number, pz: number, th: ThumbSdfSpec, thum
     rzLoc = th.rIpZ + (th.rTipZ - th.rIpZ) * s;
   }
 
+  const jointBlend = Math.max(0, 1 - fingertipPuff * 0.75);
   const proxWaist = Math.exp(-Math.pow((uNorm - ipFrac * 0.52) / 0.16, 2));
   const ipSwell = Math.exp(-Math.pow((uNorm - ipFrac) / 0.085, 2));
   const thumbPad = Math.exp(-Math.pow((uNorm - 0.82) / 0.18, 2));
 
-  ryLoc *= 1 - 0.035 * proxWaist + 0.04 * ipSwell + 0.035 * thumbPad;
-  rzLoc *= 1 - 0.025 * proxWaist + 0.03 * ipSwell;
+  ryLoc *= 1 + (-0.035 * proxWaist + 0.04 * ipSwell + 0.035 * thumbPad) * jointBlend;
+  rzLoc *= 1 + (-0.025 * proxWaist + 0.03 * ipSwell) * jointBlend;
 
-  // Gently flattened dorsal thumbnail plane (-w), fuller soft thumb pad (+w)
+  if (fingertipPuff > 0.01) {
+    const puffSlope = smoothStep01((uNorm - 0.48) / 0.52);
+    const puffExpansion = fingertipPuff * (0.38 * puffSlope + 0.44 * Math.pow(puffSlope, 2.2));
+    const tipTargetR = Math.max(ryLoc, rzLoc) * (1 + puffExpansion);
+    ryLoc = THREE.MathUtils.lerp(ryLoc, tipTargetR, puffSlope * Math.min(1, fingertipPuff * 0.85));
+    rzLoc = THREE.MathUtils.lerp(rzLoc, tipTargetR, puffSlope * Math.min(1, fingertipPuff * 0.85));
+  }
+
+  const dorsalFlatFactor = Math.max(0, 1 - fingertipPuff * 0.9);
   const wEff =
     w < 0
-      ? w * (1.08 + 0.09 * smoothStep01((uNorm - 0.58) / 0.42))
+      ? w * (1 + (0.08 + 0.09 * smoothStep01((uNorm - 0.58) / 0.42)) * dorsalFlatFactor)
       : w * (0.94 - 0.08 * thumbPad);
 
   const du = u - uClamped;
-  const duScaled = du > 0 ? du * 0.96 : du;
+  const domeRoundness = THREE.MathUtils.lerp(0.96, 1.0, Math.min(1, fingertipPuff));
+  const duScaled = du > 0 ? du * domeRoundness : du;
   const rAvg = 0.5 * (ryLoc + rzLoc);
   const dEllip = Math.hypot(
     duScaled / Math.max(1e-4, rAvg),
@@ -724,6 +761,7 @@ function evalUnifiedHandSdf(px: number, py: number, pz: number, spec: UnifiedHan
     palmThickMul,
     bSize,
     bDepth,
+    fingertipPuff,
     fingers,
     thumb,
     forearmJoinProfile,
@@ -969,7 +1007,7 @@ function evalUnifiedHandSdf(px: number, py: number, pz: number, spec: UnifiedHan
   }
 
   // 4. Opposable Thumb + Clean Low Concave Purlicue Web Bridge (Ref #2 & #3: open U-trough at ~55% palm height!)
-  const dThumb = evalThumbSdf(px, py, pz, thumb, thumbSign);
+  const dThumb = evalThumbSdf(px, py, pz, thumb, thumbSign, fingertipPuff);
   const thumbWebEndX = thumb.rootX + thumb.dirX * thumb.proxLen * 0.28;
   const thumbWebEndY = thumb.rootY + thumb.dirY * thumb.proxLen * 0.28;
   const thumbWebEndZ = thumb.rootZ + thumb.dirZ * thumb.proxLen * 0.28;
@@ -1013,7 +1051,7 @@ function evalUnifiedHandSdf(px: number, py: number, pz: number, spec: UnifiedHan
   // while using crisp min() BETWEEN separate fingers so adjacent full fingers stay cleanly separated!
   let dAllFingers = 1e6;
   for (let i = 0; i < fingers.length; i++) {
-    const df = evalFingerSdf(px, py, pz, fingers[i]);
+    const df = evalFingerSdf(px, py, pz, fingers[i], fingertipPuff);
     if (df < dAllFingers) dAllFingers = df;
   }
 
@@ -1086,24 +1124,26 @@ function buildUnifiedSdfHandGeometry(spec: UnifiedHandSdfSpec): THREE.BufferGeom
   let maxZ = Math.max(palmHalfT * 1.85, wristT * 1.45, forearmJoinProfile?.fallbackRadius ?? 0.03) + 0.018 * hs;
 
   for (const f of fingers) {
-    const tipX = f.rootX + f.dirX * (f.proxLen + f.distLen) + f.rTipY * 1.8;
+    const tipPuffMult = 1 + (spec.fingertipPuff ?? 0) * 0.85;
+    const tipX = f.rootX + f.dirX * (f.proxLen + f.distLen) + f.rTipY * 1.8 * tipPuffMult;
     const tipY = f.rootY + f.dirY * (f.proxLen + f.distLen);
     if (tipX > maxX) maxX = tipX;
-    minY = Math.min(minY, tipY - f.rBaseY * 2.2, f.rootY - f.rBaseY * 2.2);
-    maxY = Math.max(maxY, tipY + f.rBaseY * 2.2, f.rootY + f.rBaseY * 2.2);
-    minZ = Math.min(minZ, f.rootZ - f.rBaseZ * 2.4);
-    maxZ = Math.max(maxZ, f.rootZ + f.rBaseZ * 2.4);
+    minY = Math.min(minY, tipY - f.rBaseY * 2.2 * tipPuffMult, f.rootY - f.rBaseY * 2.2);
+    maxY = Math.max(maxY, tipY + f.rBaseY * 2.2 * tipPuffMult, f.rootY + f.rBaseY * 2.2);
+    minZ = Math.min(minZ, f.rootZ - f.rBaseZ * 2.4 * tipPuffMult);
+    maxZ = Math.max(maxZ, f.rootZ + f.rBaseZ * 2.4 * tipPuffMult);
   }
   {
+    const tipPuffMult = 1 + (spec.fingertipPuff ?? 0) * 0.85;
     const thLen = thumb.proxLen + thumb.distLen;
     const tx = thumb.rootX + thumb.dirX * thLen;
     const ty = thumb.rootY + thumb.dirY * thLen;
     const tz = thumb.rootZ + thumb.dirZ * thLen;
-    maxX = Math.max(maxX, tx + thumb.rBaseY * 2.2);
-    minY = Math.min(minY, ty - thumb.rBaseY * 2.4, thumb.rootY - thumb.rBaseY * 2.4);
-    maxY = Math.max(maxY, ty + thumb.rBaseY * 2.4, thumb.rootY + thumb.rBaseY * 2.4);
-    minZ = Math.min(minZ, tz - thumb.rBaseZ * 2.4, thumb.rootZ - thumb.rBaseZ * 2.4);
-    maxZ = Math.max(maxZ, tz + thumb.rBaseZ * 2.4, thumb.rootZ + thumb.rBaseZ * 2.4);
+    maxX = Math.max(maxX, tx + thumb.rBaseY * 2.2 * tipPuffMult);
+    minY = Math.min(minY, ty - thumb.rBaseY * 2.4 * tipPuffMult, thumb.rootY - thumb.rBaseY * 2.4);
+    maxY = Math.max(maxY, ty + thumb.rBaseY * 2.4 * tipPuffMult, thumb.rootY + thumb.rBaseY * 2.4);
+    minZ = Math.min(minZ, tz - thumb.rBaseZ * 2.4 * tipPuffMult, thumb.rootZ - thumb.rBaseZ * 2.4);
+    maxZ = Math.max(maxZ, tz + thumb.rBaseZ * 2.4 * tipPuffMult, thumb.rootZ + thumb.rBaseZ * 2.4);
   }
 
   const pad = 0.008 * hs;
@@ -1435,7 +1475,7 @@ function buildUnifiedSdfHandGeometry(spec: UnifiedHandSdfSpec): THREE.BufferGeom
 
     for (let fIdx = 0; fIdx < fingers.length; fIdx++) {
       const f = fingers[fIdx];
-      const df = evalFingerSdf(vx, vy, vz, f);
+      const df = evalFingerSdf(vx, vy, vz, f, spec.fingertipPuff);
       if (df < bestFingerSdf) {
         secondFingerSdf = bestFingerSdf;
         bestFingerSdf = df;
@@ -1451,7 +1491,7 @@ function buildUnifiedSdfHandGeometry(spec: UnifiedHandSdfSpec): THREE.BufferGeom
     }
 
     // Thumb exact SDF + local projection (matching evalThumbSdf curve)
-    const dThumbExact = evalThumbSdf(vx, vy, vz, thumb, thumbSign);
+    const dThumbExact = evalThumbSdf(vx, vy, vz, thumb, thumbSign, spec.fingertipPuff);
     const trx = vx - thumb.rootX;
     const try_ = vy - thumb.rootY;
     const trz = vz - thumb.rootZ;
@@ -1501,8 +1541,9 @@ function buildUnifiedSdfHandGeometry(spec: UnifiedHandSdfSpec): THREE.BufferGeom
           1 / 2.2
         );
         const dorsalFace = smoothStep01((-bestFingerW / Math.max(1e-4, f.rTipZ) - 0.26) / 0.46);
-        nailGrooveMask = Math.exp(-Math.pow((metric - 1.0) / 0.17, 2)) * dorsalFace;
-        nailPlateMask = (1 - smoothStep01((metric - 0.84) / 0.15)) * dorsalFace;
+        const nailFade = Math.max(0, 1 - (spec.fingertipPuff ?? 0) * 1.15);
+        nailGrooveMask = Math.exp(-Math.pow((metric - 1.0) / 0.17, 2)) * dorsalFace * nailFade;
+        nailPlateMask = (1 - smoothStep01((metric - 0.84) / 0.15)) * dorsalFace * nailFade;
         vz += (nailGrooveMask * 0.00072 - nailPlateMask * 0.00042) * hs;
         posArr[i3 + 2] = vz;
       }
@@ -1526,8 +1567,9 @@ function buildUnifiedSdfHandGeometry(spec: UnifiedHandSdfSpec): THREE.BufferGeom
           1 / 2.2
         );
         const dorsalFace = smoothStep01((-thW / Math.max(1e-4, thumb.rTipZ) - 0.24) / 0.46);
-        nailGrooveMask = Math.exp(-Math.pow((metric - 1.0) / 0.17, 2)) * dorsalFace;
-        nailPlateMask = (1 - smoothStep01((metric - 0.84) / 0.15)) * dorsalFace;
+        const nailFade = Math.max(0, 1 - (spec.fingertipPuff ?? 0) * 1.15);
+        nailGrooveMask = Math.exp(-Math.pow((metric - 1.0) / 0.17, 2)) * dorsalFace * nailFade;
+        nailPlateMask = (1 - smoothStep01((metric - 0.84) / 0.15)) * dorsalFace * nailFade;
         const disp = (nailGrooveMask * 0.0008 - nailPlateMask * 0.00048) * hs;
         vx += thumb.palmX * disp;
         vy += thumb.palmY * disp;
@@ -1799,6 +1841,7 @@ export function buildSculptedHandGroup(opts: SculptedHandBuildOptions): Sculpted
     palmRoundness = 0.45,
     fingerLength = 1.0,
     fingerThickness = 1.0,
+    fingertipPuff = 0.0,
     fingerDepth = 0.45,
     fingerRootSink = 0.78,
     thumbLength = 1.0,
@@ -1822,7 +1865,8 @@ export function buildSculptedHandGroup(opts: SculptedHandBuildOptions): Sculpted
   const palmBaseMul = THREE.MathUtils.clamp(palmBaseThickness, 0.55, 1.65);
   const roundness = THREE.MathUtils.clamp(palmRoundness, 0, 1);
   const fLenMul = THREE.MathUtils.clamp(fingerLength, 0.5, 1.7);
-  const fThickMul = THREE.MathUtils.clamp(fingerThickness, 0.55, 1.75);
+  const fThickMul = THREE.MathUtils.clamp(fingerThickness, 0.5, 2.6);
+  const fPuff = THREE.MathUtils.clamp(fingertipPuff, 0, 2.0);
   const fDepth = THREE.MathUtils.clamp(fingerDepth, 0, 1);
   const fSink = THREE.MathUtils.clamp(fingerRootSink, 0, 1);
   const tLenMul = THREE.MathUtils.clamp(thumbLength, 0.5, 1.7);
@@ -1924,9 +1968,12 @@ export function buildSculptedHandGroup(opts: SculptedHandBuildOptions): Sculpted
   const radTable = radiusScalesByCount[fingerCount] ?? radiusScalesByCount[4];
 
   const spreadClamped = THREE.MathUtils.clamp(fingerSpread, 0.1, 1.0);
-  // Subtle natural finger separation so fingers read parallel & realistic like Ref #2 & #3 without touching
-  const fanSpanRad = (spreadClamped - 0.1) * 0.075;
-  const usableEdgeW = palmHalfW * (fingerCount === 1 ? 0 : 0.78);
+  // Subtle natural finger separation with extra breathing space for chubby & puffed fingers
+  const chubbinessSpreadBonus = Math.max(0, fThickMul - 1.2) * 0.07 + fPuff * 0.025;
+  const fanSpanRad = (spreadClamped - 0.1) * 0.075 + chubbinessSpreadBonus;
+  const usableEdgeW =
+    palmHalfW *
+    (fingerCount === 1 ? 0 : Math.min(0.88, 0.78 + Math.max(0, fThickMul - 1.2) * 0.1 + fPuff * 0.03));
   const fingerBaseRY =
     (fingerCount === 1 ? 0.0102 : fingerCount === 2 ? 0.0088 : fingerCount === 3 ? 0.008 : 0.0073) *
     hs;
@@ -1974,14 +2021,15 @@ export function buildSculptedHandGroup(opts: SculptedHandBuildOptions): Sculpted
     const distBoneIdx = handBones.length;
     handBones.push(distBone);
 
-    // Gentle realistic human taper (substantial fingertips, NOT thin spiky carrots!)
+    // Gentle realistic human taper OR plump spherical cartoon tip when fPuff > 0
+    const puffEndScale = endThickScale * (1 + fPuff * 0.45);
     const rBaseY = ry0 * baseThickScale * 1.0;
     const rPipY = ry0 * endThickScale * 0.93;
     const rPipZ = rz0 * endThickScale * 0.9;
     const rDipY = ry0 * endThickScale * 0.86;
     const rDipZ = rz0 * endThickScale * 0.83;
-    const rTipY = ry0 * endThickScale * 0.77;
-    const rTipZ = rz0 * endThickScale * 0.72;
+    const rTipY = ry0 * puffEndScale * 0.77;
+    const rTipZ = rz0 * puffEndScale * 0.72;
 
     fingerSpecs.push({
       rootX: fingersX + archX,
@@ -2007,7 +2055,7 @@ export function buildSculptedHandGroup(opts: SculptedHandBuildOptions): Sculpted
     fingerProxLens.push(fProxLen);
     fingerDistLens.push(fDistLen);
     fingerProxRadii.push(Math.max(effBaseRZ, rPipZ) * 1.12);
-    fingerDistRadii.push(Math.max(rPipZ, rDipZ) * 1.12);
+    fingerDistRadii.push(Math.max(rPipZ, rDipZ, rTipZ) * 1.12);
   }
 
   // Opposable Thumb Bones (sculpted in natural open abduction matching Ref #1, #2, #3!)
@@ -2065,8 +2113,8 @@ export function buildSculptedHandGroup(opts: SculptedHandBuildOptions): Sculpted
     rBaseZ: thumbRZ * 1.08 * tBaseMul * THREE.MathUtils.lerp(1.0, 0.86, tSink),
     rIpY: thumbRY * 0.97,
     rIpZ: thumbRZ * 0.92,
-    rTipY: thumbRY * 0.84,
-    rTipZ: thumbRZ * 0.76,
+    rTipY: thumbRY * 0.84 * (1 + fPuff * 0.4),
+    rTipZ: thumbRZ * 0.76 * (1 + fPuff * 0.4),
     proxBoneIdx: thumbProxBoneIdx,
     distBoneIdx: thumbDistBoneIdx,
   };
@@ -2089,6 +2137,7 @@ export function buildSculptedHandGroup(opts: SculptedHandBuildOptions): Sculpted
     bDepth,
     fSink,
     tSink,
+    fingertipPuff: fPuff,
     fingersX,
     fingers: fingerSpecs,
     thumb: thumbSpec,

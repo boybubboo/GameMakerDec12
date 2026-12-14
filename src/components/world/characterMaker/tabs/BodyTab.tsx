@@ -19,7 +19,7 @@ import type {
   CharacterMuzzleSegment,
 } from '../../../../types/maker';
 import type { ResolvedCharacterExtras } from '../../../../three/characterMakerBuilder';
-import { BODY_PART_ITEMS, MUZZLE_SEGMENT_LABELS } from '../constants';
+import { BODY_PART_ITEMS, MUZZLE_SEGMENT_LABELS, NOSTRIL_STYLE_OPTIONS } from '../constants';
 import { setLimbProfile, applyMainBodyColor, updateHeadSegment, ProfileCurvePreview, MuzzleProfilePreview } from '../helpers';
 import {
   DetailTextureControls,
@@ -211,6 +211,113 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                             {renderColorRow('Muzzle Color', ext.muzzle.color, (hex) =>
                               applyMuzzleUpdate((prev) => ({ ...prev, color: hex }))
                             )}
+
+                            <div className="p-2.5 rounded-xl bg-[#E6F0E4] dark:bg-[#1B2F23] border-2 border-[#365B43] space-y-2">
+                              <label className="flex items-center justify-between text-xs font-extrabold cursor-pointer">
+                                <span>Muzzle Nostrils (Horse / Cow / Bull)</span>
+                                <input
+                                  type="checkbox"
+                                  checked={ext.nostrilsEnabled}
+                                  onChange={(e) =>
+                                    updateDoc((d) => ({ ...d, nostrilsEnabled: e.target.checked }), true)
+                                  }
+                                  className="accent-[#2BB673]"
+                                />
+                              </label>
+                              {ext.nostrilsEnabled && (
+                                <div className="space-y-2 pt-1 border-t border-[#365B43]/50">
+                                  <div className="grid grid-cols-4 gap-1">
+                                    {NOSTRIL_STYLE_OPTIONS.map((opt) => (
+                                      <button
+                                        key={opt.id}
+                                        type="button"
+                                        onClick={() => updateDoc((d) => ({ ...d, nostrilStyle: opt.id }), true)}
+                                        className={`py-1 px-1.5 rounded-xl text-[10px] font-bold border ${
+                                          ext.nostrilStyle === opt.id
+                                            ? 'bg-[#F3C454] text-[#171C18] border-[#2F503B]'
+                                            : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-slate-900 dark:text-[#EFE9DB]'
+                                        }`}
+                                      >
+                                        {opt.label}
+                                      </button>
+                                    ))}
+                                  </div>
+                                  {renderSliderRow(
+                                    'Recess Depth',
+                                    ext.nostrilDepth,
+                                    0,
+                                    1.0,
+                                    0.02,
+                                    (val) => updateDoc((d) => ({ ...d, nostrilDepth: val }))
+                                  )}
+                                  {renderSliderRow(
+                                    'Edge Softness',
+                                    ext.nostrilEdgeSoftness,
+                                    0,
+                                    1.0,
+                                    0.02,
+                                    (val) => updateDoc((d) => ({ ...d, nostrilEdgeSoftness: val }))
+                                  )}
+                                  {renderSliderRow(
+                                    'Rim Puff',
+                                    ext.nostrilRimPuff,
+                                    0,
+                                    1.5,
+                                    0.02,
+                                    (val) => updateDoc((d) => ({ ...d, nostrilRimPuff: val })),
+                                    '×'
+                                  )}
+                                  {renderSliderRow(
+                                    'Nostril Width',
+                                    ext.nostrilScaleX,
+                                    0.4,
+                                    2.5,
+                                    0.05,
+                                    (val) => updateDoc((d) => ({ ...d, nostrilScaleX: val })),
+                                    '×'
+                                  )}
+                                  {renderSliderRow(
+                                    'Nostril Height',
+                                    ext.nostrilScaleY,
+                                    0.4,
+                                    2.5,
+                                    0.05,
+                                    (val) => updateDoc((d) => ({ ...d, nostrilScaleY: val })),
+                                    '×'
+                                  )}
+                                  {renderSliderRow(
+                                    'Front ↔ Side Wrap',
+                                    ext.nostrilSideAngleDeg,
+                                    4,
+                                    92,
+                                    1,
+                                    (val) => updateDoc((d) => ({ ...d, nostrilSideAngleDeg: val })),
+                                    '°'
+                                  )}
+                                  {renderSliderRow(
+                                    'Height (Up / Down)',
+                                    ext.nostrilHeightOffset,
+                                    -0.04,
+                                    0.05,
+                                    0.002,
+                                    (val) => updateDoc((d) => ({ ...d, nostrilHeightOffset: val })),
+                                    'm'
+                                  )}
+                                  {renderSliderRow(
+                                    'Forward / Back',
+                                    ext.nostrilForwardOffset,
+                                    -0.06,
+                                    0.05,
+                                    0.002,
+                                    (val) => updateDoc((d) => ({ ...d, nostrilForwardOffset: val })),
+                                    'm'
+                                  )}
+                                  {renderColorRow('Inside Pit Color', ext.nostrilColor, (hex) =>
+                                    updateDoc((d) => ({ ...d, nostrilColor: hex }))
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           </>
                         )}
                       </>

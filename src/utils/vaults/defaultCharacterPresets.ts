@@ -65,7 +65,46 @@ export function getSavedCharacterSpeciesDefault(
   if (!entry?.doc || typeof entry.doc !== 'object') return null;
   if (
     (presetId === 'storyTweety' || presetId === 'storyOwl') &&
-    entry.doc.handStyle !== 'birdWing'
+    (entry.doc.handStyle !== 'birdWing' || entry.doc.beakStyle === 'none')
+  ) {
+    return null;
+  }
+  if (
+    presetId === 'storyHorse' &&
+    (entry.doc.earStyle !== 'horsePerked' ||
+      entry.doc.muzzle?.preset !== 'horseMuzzle' ||
+      entry.doc.handStyle !== 'hoof' ||
+      entry.doc.tailStyle !== 'horseTail')
+  ) {
+    return null;
+  }
+  if (
+    presetId === 'storyRabbit' &&
+    (!entry.doc.earStyle?.startsWith('rabbit') || entry.doc.muzzle?.preset !== 'bunnySplit')
+  ) {
+    return null;
+  }
+  if (
+    presetId === 'storySquirrel' &&
+    (entry.doc.earStyle !== 'squirrelRound' || entry.doc.muzzle?.preset !== 'squirrelPuff')
+  ) {
+    return null;
+  }
+  if (
+    presetId === 'storyCat' &&
+    (entry.doc.earStyle !== 'catFoxTriangle' || entry.doc.muzzle?.preset !== 'catWhiskerPad')
+  ) {
+    return null;
+  }
+  if (
+    presetId === 'storyDog' &&
+    (entry.doc.earStyle !== 'dogFloppy' || entry.doc.muzzle?.preset !== 'dogSnout')
+  ) {
+    return null;
+  }
+  if (
+    presetId === 'storyFox' &&
+    (entry.doc.earStyle !== 'catFoxTriangle' || entry.doc.muzzle?.preset !== 'foxTaper')
   ) {
     return null;
   }

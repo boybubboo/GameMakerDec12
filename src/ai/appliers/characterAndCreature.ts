@@ -138,7 +138,10 @@ function inferDefaultCharacterPreset(
   if (/\b(bear|panda)\b/.test(text)) return 'storyBear';
   if (/\b(fox|wolf)\b/.test(text)) return 'storyFox';
   if (/\b(rabbit|bunny|hare)\b/.test(text)) return 'storyRabbit';
-  if (/\b(horse|pony|unicorn)\b/.test(text)) return 'storyHorse';
+  if (/\b(horse|pony|unicorn|nigel)\b/.test(text)) return 'storyHorse';
+  if (/\b(cat|kitten|kitty|feline)\b/.test(text)) return 'storyCat';
+  if (/\b(dog|puppy|pup|canine|hound)\b/.test(text)) return 'storyDog';
+  if (/\b(squirrel|chipmunk)\b/.test(text)) return 'storySquirrel';
   if (/\b(dragon|lizard|gecko|dino|reptile)\b/.test(text)) return 'storyGecko';
   if (/\b(demon|monster|ogre|gargoyle|goblin|troll)\b/.test(text)) return 'hornedMonster';
   if (
@@ -157,7 +160,6 @@ export function sanitizeCharacterMakerResult(
   characterGuide?: CharacterPromptGuide,
   userPrompt?: string
 ): SanitizedCharacterResult {
-  const isModify = Boolean(baseDoc);
   const cueText = `${userPrompt ?? ''} ${String(raw.name ?? '')} ${String(raw.summary ?? '')}`.toLowerCase();
   const promptMentionsStylized = /\b(stylized|stylised|cartoon|toony)\b/.test(cueText);
   const promptMentionsRealistic = /\b(realistic|realism)\b/.test(cueText);
@@ -182,9 +184,24 @@ export function sanitizeCharacterMakerResult(
     rawStyle ??
     baseStyle;
 
+  const promptInferredPreset = inferDefaultCharacterPreset(
+    raw,
+    characterGuide,
+    userPrompt,
+    requestedStyle
+  );
+  const promptMentionsExplicitSpecies =
+    /\b(horse|pony|unicorn|nigel|cat|kitten|kitty|feline|dog|puppy|pup|canine|hound|rabbit|bunny|hare|fox|wolf|bear|panda|squirrel|chipmunk|bird|tweety|owl|eagle|falcon|hawk|duck|chicken|gecko|lizard|dragon|monster|elf|human|girl|boy|man|woman)\b/i.test(
+      cueText
+    );
+
   const inferredFallback =
+    (promptMentionsExplicitSpecies && baseDoc?.presetId !== promptInferredPreset
+      ? promptInferredPreset
+      : null) ??
     baseDoc?.presetId ??
-    inferDefaultCharacterPreset(raw, characterGuide, userPrompt, requestedStyle);
+    promptInferredPreset;
+
   let presetId = oneOf<CharacterPresetId>(
     raw.presetId,
     VALID_CHAR_PRESETS,
@@ -196,7 +213,10 @@ export function sanitizeCharacterMakerResult(
     id === 'adventurer' ||
     id === 'forestElf';
 
-  if (!baseDoc) {
+  const speciesChanged = Boolean(baseDoc && baseDoc.presetId !== presetId);
+  const isModify = Boolean(baseDoc && !speciesChanged);
+
+  if (!baseDoc || speciesChanged) {
     if (characterGuide?.archetype === 'humanoid') {
       if (!isHumanoidCandidate(presetId)) {
         presetId = resolvePreferredHumanoidPreset(requestedStyle);
@@ -227,7 +247,7 @@ export function sanitizeCharacterMakerResult(
     }
   }
 
-  const base = baseDoc ? baseDoc : createCharacterPresetDoc(presetId);
+  const base = isModify && baseDoc ? baseDoc : createCharacterPresetDoc(presetId);
   const isHumanoidPreset = isHumanoidCandidate(presetId);
   const isStylizedHumanoid =
     presetId === 'stylizedHumanoid' ||
@@ -1282,11 +1302,16 @@ export function sanitizeCharacterMakerResult(
     doc.wardrobeConformNonce = (doc.wardrobeConformNonce ?? 0) + 1;
   }
 
+  const defaultCharName =
+    /\bnigel\b/i.test(cueText) && presetId === 'storyHorse'
+      ? 'Nigel (Storybook Horse)'
+      : CHARACTER_PRESETS.find((p) => p.id === presetId)?.name ?? 'AI Character';
+
   return {
-    name: str(raw.name, 'AI Character'),
+    name: str(raw.name, defaultCharName),
     summary: str(
       raw.summary,
-      `Sculpted ${isStylizedHumanoid ? 'stylized ' : ''}${presetId} clay character`
+      `Sculpted ${presetId === 'storyHorse' ? 'Nigel the horse' : `${isStylizedHumanoid ? 'stylized ' : ''}${presetId}`} character`
     ),
     doc,
   };

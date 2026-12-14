@@ -2299,6 +2299,65 @@ function buildGlovesPieces(
 }
 
 /**
+ * Wrapped Knit Scarf with ribbed collar loops, draped front tails & fringe tassels.
+ */
+function buildScarfGroup(spec: GarmentTailoringSpec, m: GarmentFitMetrics): THREE.Group {
+  const grp = new THREE.Group();
+  grp.name = 'GarmentNeck_Scarf';
+  const primMat = createGarmentMaterial(spec.primaryColor, spec.materialKind);
+  const secMat = createGarmentMaterial(spec.secondaryColor, spec.materialKind);
+  const trimMat = createGarmentMaterial(spec.trimColor, spec.materialKind);
+
+  const fitEase = THREE.MathUtils.clamp(spec.bodyFit, -0.25, 1.0);
+  const neckR = Math.max(0.068, m.chestRx * 0.44) * (1.08 + fitEase * 0.22);
+  const tubeR = 0.026 + Math.max(0, fitEase) * 0.012;
+
+  // Double-wrapped plush neck collar
+  const wrap1 = new THREE.Mesh(new THREE.TorusGeometry(neckR, tubeR, 14, 32), primMat);
+  wrap1.rotation.x = Math.PI / 2 + 0.08;
+  wrap1.scale.set(1.04, 1.0, 0.96);
+  wrap1.castShadow = true;
+  grp.add(wrap1);
+
+  const wrap2 = new THREE.Mesh(new THREE.TorusGeometry(neckR * 1.05, tubeR * 0.88, 12, 32), secMat);
+  wrap2.rotation.x = Math.PI / 2 - 0.1;
+  wrap2.position.y = -tubeR * 0.65;
+  wrap2.castShadow = true;
+  grp.add(wrap2);
+
+  // Draped front scarf tail curving forward over chest
+  const tailLen = m.torsoHeight * (0.48 + THREE.MathUtils.clamp(spec.hemLength, 0.1, 1.0) * 0.65);
+  const tailW = 0.055 + Math.max(0, fitEase) * 0.015;
+  const tailCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(neckR * 0.42, -tubeR * 0.2, neckR * 0.92),
+    new THREE.Vector3(neckR * 0.46, -tailLen * 0.35, neckR * 1.18 + 0.03),
+    new THREE.Vector3(neckR * 0.4, -tailLen * 0.72, neckR * 1.15 + 0.025),
+    new THREE.Vector3(neckR * 0.36, -tailLen, neckR * 1.08 + 0.02),
+  ]);
+  const tailPts = tailCurve.getPoints(16);
+  const tailGeo = new THREE.BoxGeometry(tailW, tailLen, 0.018, 2, 14, 1);
+  const tPos = tailGeo.attributes.position;
+  for (let i = 0; i < tPos.count; i++) {
+    const u = THREE.MathUtils.clamp((tailLen * 0.5 - tPos.getY(i)) / Math.max(0.05, tailLen), 0, 1);
+    const pt = tailCurve.getPoint(u);
+    const wave = Math.sin(u * Math.PI * 2.5) * 0.008 * spec.drapeWave;
+    tPos.setXYZ(i, pt.x + tPos.getX(i), pt.y, pt.z + tPos.getZ(i) + wave);
+  }
+  tailGeo.computeVertexNormals();
+  const tailMesh = new THREE.Mesh(tailGeo, primMat);
+  tailMesh.castShadow = true;
+  grp.add(tailMesh);
+
+  // Fringe strip at tail bottom
+  const endPt = tailPts[tailPts.length - 1];
+  const fringe = new THREE.Mesh(new THREE.BoxGeometry(tailW * 1.02, 0.034, 0.014), trimMat);
+  fringe.position.set(endPt.x, endPt.y - 0.018, endPt.z);
+  grp.add(fringe);
+
+  return grp;
+}
+
+/**
  * Master entry point: builds any garment from the 38-item clothing library in true curved organic 3D
  * tailored to either `DEFAULT_GARMENT_METRICS` (for Object Maker / Vault) or a live character's exact proportions.
  */
@@ -2342,6 +2401,12 @@ export function buildOrganicGarmentAssembly(
       bone: 'head',
       group: buildHollowHatOrHelmet(spec, metrics),
       studioPos: new THREE.Vector3(0, headBaseY, 0),
+    });
+  } else if (spec.slot === 'neck' || spec.kind === 'scarf') {
+    pieces.push({
+      bone: 'chest',
+      group: buildScarfGroup(spec, metrics),
+      studioPos: new THREE.Vector3(0, standShoulderY + metrics.torsoHeight * 0.16, 0),
     });
   } else if (spec.kind === 'drapedCape') {
     pieces.push({

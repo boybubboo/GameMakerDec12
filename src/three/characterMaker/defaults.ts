@@ -26,6 +26,7 @@ import type {
   CharacterSpikesConfig,
   CharacterSurfaceCoatConfig,
 } from '../../types/maker';
+import { bodyFinishToMaterialSpec, resolveDetailMaterialSpec } from './materials';
 import { resolveFacialHairConfig } from '../characters/facialHairBuilder';
 import type { CharacterFurArchetypeId, ResolvedCharacterExtras } from './types';
 
@@ -466,6 +467,28 @@ export function createHairPresetConfig(style: CharacterHairStyle): CharacterHair
           backLength: 1.26,
           backOffsetZ: 0.016,
           backWidth: 0.77,
+        }
+      );
+    case 'sweptSidePart':
+      return makeSym(
+        {
+          skinHug: 0.008,
+          fullness: 1.74,
+          flatness: 1.22,
+          length: 0.56,
+          spikiness: 0.04,
+          puffiness: 0.0,
+          puffScale: 1.0,
+          scale: 1.0,
+          flare: 0.0,
+          bangsDrop: 0.0,
+        },
+        {
+          partGap: 0.008,
+          partShift: 0.056,
+          backLength: 0.92,
+          backOffsetZ: 0.012,
+          backWidth: 0.84,
         }
       );
     case 'pompadour':
@@ -1383,6 +1406,7 @@ export function resolveCharacterExtras(doc: CharacterMakerDoc): ResolvedCharacte
     noseScaleX: doc.noseScaleX ?? 1.1,
     noseScaleY: doc.noseScaleY ?? 0.88,
     noseScaleZ: doc.noseScaleZ ?? 0.82,
+    noseOffsetX: doc.noseOffsetX ?? 0.0,
     noseOffsetY: doc.noseOffsetY ?? 0.0,
     noseOffsetZ: doc.noseOffsetZ ?? 0.0,
     noseColor: doc.noseColor ?? '#1E1B18',
@@ -1452,6 +1476,18 @@ export function resolveCharacterExtras(doc: CharacterMakerDoc): ResolvedCharacte
     cheekPosY: doc.cheekPosY ?? 0,
     cheekPosX: doc.cheekPosX ?? 0,
     cheekPosZ: doc.cheekPosZ ?? 0,
+    faceEyeSocketDepth: Math.max(0, Math.min(1.5, doc.faceEyeSocketDepth ?? 0)),
+    faceCheekRecessDepth: Math.max(0, Math.min(1.5, doc.faceCheekRecessDepth ?? 0)),
+    faceCheekFullness: Math.max(0, Math.min(1.5, doc.faceCheekFullness ?? 0)),
+    faceMouthDimension: Math.max(0, Math.min(1.5, doc.faceMouthDimension ?? 0)),
+    faceBrowSoftness: Math.max(0, Math.min(1.5, doc.faceBrowSoftness ?? 0)),
+    faceLowerWidth: Math.max(-0.5, Math.min(1.2, doc.faceLowerWidth ?? 0)),
+    faceLowerSquareness: Math.max(0, Math.min(1.4, doc.faceLowerSquareness ?? 0)),
+    faceChinFlatten: Math.max(-0.4, Math.min(1.3, doc.faceChinFlatten ?? 0)),
+    shoulderDrape: Math.max(0, Math.min(1, doc.shoulderDrape ?? 0)),
+    bellyForwardCurve: Math.max(0, Math.min(1, doc.bellyForwardCurve ?? 0)),
+    humanoidStyle:
+      doc.humanoidStyle ?? (doc.presetId === 'stylizedHumanoid' ? 'stylized' : 'realistic'),
     browRidgeEnabled: doc.browRidgeEnabled ?? false,
     browRidgeSize: doc.browRidgeSize ?? 1.0,
     browRidgeDepth: doc.browRidgeDepth ?? 1.0,
@@ -1560,6 +1596,64 @@ export function resolveCharacterExtras(doc: CharacterMakerDoc): ResolvedCharacte
       return { mirrorSides: u.mirrorSides, left, right };
     })(),
     facialHair: resolveFacialHairConfig(doc),
+    detailMaterials: (() => {
+      const dm = doc.detailMaterials;
+      const noseStyleEff = doc.noseStyle ?? 'none';
+      const defaultNoseRough =
+        noseStyleEff === 'longHuman' || noseStyleEff === 'bulbous'
+          ? 0.54
+          : noseStyleEff === 'flatButton'
+            ? 0.44
+            : 0.24;
+      const isSweptHair = doc.hairStyle === 'sweptSidePart';
+      const isScalesCoat = (doc.surfaceCoat?.mode ?? 'none').startsWith('scales');
+      const isCrystalSpikes = doc.spikes?.style === 'crystalSpines';
+      return {
+        body: resolveDetailMaterialSpec(dm?.body, bodyFinishToMaterialSpec(doc.materialFinish)),
+        hair: resolveDetailMaterialSpec(dm?.hair, {
+          preset: isSweptHair ? 'silk' : 'clay',
+          roughness: isSweptHair ? 0.36 : 0.60,
+          metalness: isSweptHair ? 0.04 : 0.03,
+          textureGrain: isSweptHair ? 0.24 : 0.08,
+        }),
+        facialHair: resolveDetailMaterialSpec(dm?.facialHair, {
+          preset: 'matte',
+          roughness: 0.72,
+          metalness: 0.02,
+          textureGrain: 0.18,
+        }),
+        eyebrows: resolveDetailMaterialSpec(dm?.eyebrows, {
+          preset: 'clay',
+          roughness: 0.65,
+          metalness: 0.02,
+          textureGrain: 0.08,
+        }),
+        nose: resolveDetailMaterialSpec(dm?.nose, {
+          preset: defaultNoseRough < 0.3 ? 'glossy' : 'satin',
+          roughness: defaultNoseRough,
+          metalness: 0.03,
+          textureGrain: 0.04,
+        }),
+        spikes: resolveDetailMaterialSpec(dm?.spikes, {
+          preset: isCrystalSpikes ? 'glossy' : 'satin',
+          roughness: isCrystalSpikes ? 0.16 : 0.48,
+          metalness: isCrystalSpikes ? 0.18 : 0.04,
+          textureGrain: 0.08,
+        }),
+        addons: resolveDetailMaterialSpec(dm?.addons, {
+          preset: 'satin',
+          roughness: 0.52,
+          metalness: 0.08,
+          textureGrain: 0.12,
+        }),
+        coat: resolveDetailMaterialSpec(dm?.coat, {
+          preset: isScalesCoat ? 'satin' : 'matte',
+          roughness: isScalesCoat ? 0.34 : 0.82,
+          metalness: isScalesCoat ? 0.08 : 0.0,
+          textureGrain: 0.0,
+        }),
+      };
+    })(),
   };
 }
 
@@ -1588,7 +1682,7 @@ export function createDefaultCharacterDoc(): CharacterMakerDoc {
     bellyPatchTopReach: 0,
     bellyPatchWidth: 1.0,
     bellyColor: '#FCE8D5',
-    extremityTipColor: '#3B2F2F',
+    extremityTipColor: '#EEBE99',
     browRidgeEnabled: false,
     browRidgeSize: 1.0,
     browRidgeDepth: 1.0,
@@ -1629,7 +1723,7 @@ export function createDefaultCharacterDoc(): CharacterMakerDoc {
       length: 0.34,
       squashX: 1.24,
       squashZ: 0.86,
-      color: '#3B82F6',
+      color: '#F3C7A4',
     },
     belly: {
       startRadius: 0.135,
@@ -1639,7 +1733,7 @@ export function createDefaultCharacterDoc(): CharacterMakerDoc {
       length: 0.22,
       squashX: 1.12,
       squashZ: 0.92,
-      color: '#2563EB',
+      color: '#F3C7A4',
     },
     hips: {
       startRadius: 0.135,
@@ -1649,7 +1743,7 @@ export function createDefaultCharacterDoc(): CharacterMakerDoc {
       length: 0.16,
       squashX: 1.18,
       squashZ: 0.92,
-      color: '#334155',
+      color: '#F3C7A4',
     },
     upperArm: {
       startRadius: 0.066,
@@ -1657,7 +1751,7 @@ export function createDefaultCharacterDoc(): CharacterMakerDoc {
       endRadius: 0.05,
       curvature: 0.1,
       length: 0.27,
-      color: '#3B82F6',
+      color: '#F3C7A4',
     },
     lowerArm: {
       startRadius: 0.052,
@@ -1673,7 +1767,7 @@ export function createDefaultCharacterDoc(): CharacterMakerDoc {
       endRadius: 0.062,
       curvature: 0.15,
       length: 0.34,
-      color: '#334155',
+      color: '#F3C7A4',
     },
     lowerLeg: {
       startRadius: 0.062,
@@ -1681,7 +1775,7 @@ export function createDefaultCharacterDoc(): CharacterMakerDoc {
       endRadius: 0.044,
       curvature: -0.05,
       length: 0.33,
-      color: '#475569',
+      color: '#F3C7A4',
     },
 
     handStyle: 'fingers5',
@@ -1703,7 +1797,7 @@ export function createDefaultCharacterDoc(): CharacterMakerDoc {
     ballSize: 1.0,
     ballDepth: 0.36,
     footStyle: 'biped',
-    footScale: 1.0,
+    footScale: 0.88,
 
     extraArmsEnabled: false,
     extraArmHeightOffset: -0.14,
@@ -1807,6 +1901,7 @@ export function createDefaultCharacterDoc(): CharacterMakerDoc {
     noseScaleX: 0.9,
     noseScaleY: 0.85,
     noseScaleZ: 0.85,
+    noseOffsetX: 0.0,
     noseOffsetY: 0.0,
     noseOffsetZ: 0.0,
     noseColor: '#E5B08B',

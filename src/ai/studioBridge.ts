@@ -21,6 +21,8 @@ export interface AiReferenceImage {
   fileName?: string;
 }
 
+export type CharacterGuideHumanoidStyle = 'auto' | 'stylized' | 'realistic';
+
 export type CharacterGuideArchetype =
   | 'auto'
   | 'humanoid'
@@ -151,6 +153,7 @@ export interface RpgPromptGuide {
 }
 
 export interface CharacterPromptGuide {
+  humanoidStyle?: CharacterGuideHumanoidStyle;
   archetype: CharacterGuideArchetype;
   extremities: CharacterGuideExtremity;
   surface: CharacterGuideSurface;

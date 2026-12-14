@@ -1,4 +1,6 @@
 import type { SkeletonInspection } from '../three/animation/proceduralRigAnimator';
+import type { CharacterMakerDoc } from '../types/maker';
+import { getSavedCharacterStyleEntry } from '../utils/vaults/defaultCharacterPresets';
 import type {
   AiStudioContextId,
   CharacterPromptGuide,
@@ -211,11 +213,126 @@ export interface GlbAiSummary {
   animationClips: string[];
 }
 
+function summarizeSavedHumanoidBlueprint(
+  styleLabel: 'STYLIZED' | 'REALISTIC',
+  presetId: 'stylizedHumanoid' | 'standardHumanoid',
+  doc: CharacterMakerDoc,
+  savedName?: string
+): string {
+  const summaryPayload = {
+    savedName: savedName || styleLabel,
+    presetId,
+    humanoidStyle: styleLabel === 'STYLIZED' ? 'stylized' : 'realistic',
+    materialFinish: doc.materialFinish,
+    blendSmoothness: doc.blendSmoothness,
+    shoulderWidth: doc.shoulderWidth,
+    shoulderHeightOffset: doc.shoulderHeightOffset ?? 0,
+    shoulderDrape: doc.shoulderDrape ?? (styleLabel === 'STYLIZED' ? 0.96 : 0),
+    bellyForwardCurve: doc.bellyForwardCurve ?? (styleLabel === 'STYLIZED' ? 0.68 : 0),
+    hipWidth: doc.hipWidth,
+    legStanceWidth: doc.legStanceWidth,
+    armSpreadDeg: doc.armSpreadDeg,
+    headHeightOffset: doc.headHeightOffset ?? 0,
+    headForwardTilt: doc.headForwardTilt ?? 0.01,
+    faceLowerWidth: doc.faceLowerWidth ?? 0,
+    faceLowerSquareness: doc.faceLowerSquareness ?? 0,
+    faceChinFlatten: doc.faceChinFlatten ?? 0,
+    faceEyeSocketDepth: doc.faceEyeSocketDepth ?? 0.44,
+    faceCheekRecessDepth: doc.faceCheekRecessDepth ?? 0.4,
+    faceCheekFullness: doc.faceCheekFullness ?? 0.44,
+    faceMouthDimension: doc.faceMouthDimension ?? 0.48,
+    faceBrowSoftness: doc.faceBrowSoftness ?? 0.36,
+    headScaleBase: {
+      midRadius: doc.head.midRadius,
+      length: doc.head.length,
+      squashX: doc.head.squashX ?? 1,
+      squashZ: doc.head.squashZ ?? 1,
+    },
+    torsoScaleBase: {
+      startRadius: doc.torso.startRadius,
+      midRadius: doc.torso.midRadius,
+      endRadius: doc.torso.endRadius,
+      length: doc.torso.length,
+    },
+    bellyScaleBase: {
+      midRadius: doc.belly.midRadius,
+      length: doc.belly.length,
+    },
+    handStyle: doc.handStyle,
+    handScale: doc.handScale,
+    footStyle: doc.footStyle,
+    footScale: doc.footScale,
+    earStyle: doc.earStyle,
+    earSize: doc.earSize,
+    noseStyle: doc.noseStyle,
+    mouthStyle: doc.mouthStyle,
+    hairStyle: doc.hairStyle,
+    hairColor: doc.hairColor,
+    headColor: doc.head.color,
+    coatColor: doc.torso.color,
+    limbsColor: doc.upperLeg.color,
+    bellyColor: doc.bellyColor,
+    extremityTipColor: doc.extremityTipColor,
+    irisColor: doc.irisColor,
+  };
+  return `- USER SAVED ${styleLabel} DEFAULT ★ (${savedName || presetId}): ${JSON.stringify(summaryPayload)}`;
+}
+
+export function formatSavedCharacterStyleBlueprints(): string {
+  const stylizedEntry = getSavedCharacterStyleEntry('stylized');
+  const realisticEntry = getSavedCharacterStyleEntry('realistic');
+  const lines: string[] = [];
+
+  if (stylizedEntry?.doc) {
+    lines.push(
+      summarizeSavedHumanoidBlueprint(
+        'STYLIZED',
+        'stylizedHumanoid',
+        stylizedEntry.doc,
+        stylizedEntry.name
+      )
+    );
+  } else {
+    lines.push(
+      '- BUILTIN STYLIZED BASELINE ("stylizedHumanoid"): shoulderWidth=0.094, hipWidth=0.076, legStanceWidth=0.076, armSpreadDeg=58, shoulderDrape=0.96, bellyForwardCurve=0.68, faceLowerWidth=0.14, faceLowerSquareness=0.62, faceChinFlatten=0.92, faceEyeSocketDepth=0.72, faceCheekRecessDepth=0.66, faceCheekFullness=0.74, faceMouthDimension=0.68.'
+    );
+  }
+
+  if (realisticEntry?.doc) {
+    lines.push(
+      summarizeSavedHumanoidBlueprint(
+        'REALISTIC',
+        'standardHumanoid',
+        realisticEntry.doc,
+        realisticEntry.name
+      )
+    );
+  } else {
+    lines.push(
+      '- BUILTIN REALISTIC BASELINE ("standardHumanoid"): shoulderWidth=0.215, hipWidth=0.125, legStanceWidth=0.115, armSpreadDeg=34, shoulderDrape=0, bellyForwardCurve=0.'
+    );
+  }
+
+  if (stylizedEntry?.doc || realisticEntry?.doc) {
+    lines.push(
+      'BLUEPRINT RULE (CRITICAL): When creating a Stylized character ("stylizedHumanoid" / "humanoidStyle": "stylized"), draw directly upon the USER SAVED STYLIZED DEFAULT ★ above—preserve its body proportions, shoulderDrape, bellyForwardCurve, head/lower-face shape, facial socket/cheek sculpting, ear/nose proportions, and baseline skin/eye traits unless the user prompt explicitly asks to alter them, and customize identity via outfit/coatColor/limbsColor/hair/facialHair/headGear/bodyGear! Apply the same rule with USER SAVED REALISTIC DEFAULT ★ for Realistic characters.'
+    );
+  }
+  return `CHARACTER STYLE BLUEPRINTS (STYLIZED & REALISTIC DEFAULTS):\n${lines.join('\n')}`;
+}
+
 function formatCharacterGuideSection(
   guide?: CharacterPromptGuide | null
 ): string {
   if (!guide) return '';
   const lines: string[] = [];
+  if (guide.humanoidStyle && guide.humanoidStyle !== 'auto') {
+    const targetPreset =
+      guide.humanoidStyle === 'stylized' ? 'stylizedHumanoid' : 'standardHumanoid';
+    lines.push(
+      `- Humanoid Body Style: ${guide.humanoidStyle} (MUST set "presetId": "${targetPreset}" and "humanoidStyle": "${guide.humanoidStyle}", and draw directly upon the ${guide.humanoidStyle.toUpperCase()} DEFAULT blueprint above!)`
+    );
+  }
   if (guide.archetype !== 'auto') {
     lines.push(`- Body Archetype: ${guide.archetype} (pick matching presetId & proportions)`);
   }
@@ -424,10 +541,14 @@ Study the attached reference image carefully. Match the subject's silhouette, sp
     schemaSpec,
   ].join('\n\n');
 
+  const savedCharacterStyleSection =
+    context === 'character' ? formatSavedCharacterStyleBlueprints() : '';
+
   const userPrompt = [
     `ACTIVE STUDIO CONTEXT: ${context}`,
     `EDIT MODE: ${modifyExisting ? 'MODIFY EXISTING ONLY (preserve everything not mentioned)' : 'FRESH BUILD (clean reset)'}`,
     `CURRENT STUDIO SNAPSHOT:\n${JSON.stringify(snapshot).slice(0, 5000)}`,
+    savedCharacterStyleSection,
     glbSection,
     refImageSection,
     guideSection,
@@ -650,23 +771,25 @@ CONSTRUCTION RULES & CAPABILITIES (READ CAREFULLY):
 
 ANATOMICAL UNITS & GUARDRAILS (WHAT NOT TO DO):
 1. "shoulderWidth", "hipWidth", and "legStanceWidth" are HALF-WIDTHS IN METERS — NEVER MULTIPLIERS!
-   - Humanoid defaults: "shoulderWidth": 0.215, "hipWidth": 0.125, "legStanceWidth": 0.12.
-   - ALWAYS keep "shoulderWidth" between 0.14 and 0.28, "hipWidth" between 0.09 and 0.17, "legStanceWidth" between 0.10 and 0.19.
+   - Realistic Humanoid ("standardHumanoid", "humanoidStyle": "realistic"): "shoulderWidth": 0.14..0.28 (default 0.215), "hipWidth": 0.09..0.17 (default 0.125), "legStanceWidth": 0.10..0.19 (default 0.115), "armSpreadDeg": 26..44 (default 34).
+   - Stylized Humanoid ("stylizedHumanoid", "humanoidStyle": "stylized"): gentler sloping shoulders & languid cartoon silhouette — "shoulderWidth": 0.075..0.16 (default 0.094), "hipWidth": 0.065..0.14 (default 0.076), "legStanceWidth": 0.065..0.15 (default 0.076), "armSpreadDeg": 42..64 (default 58), "shoulderDrape": 0.7..1.0, "bellyForwardCurve": 0.4..0.9.
+   - ALWAYS respect the USER SAVED STYLIZED DEFAULT ★ or USER SAVED REALISTIC DEFAULT ★ proportions when provided in the prompt!
    - Values > 0.35 stretch arms several meters wide and cause marching-cubes voxel slicing / detached forearms!
 2. NEVER fuse the thighs or make the crotch drop down to the knees:
-   - Keep "blendSmoothness" tight: 0.022..0.045 for humans/knights/armored heroes; 0.045..0.08 only for rounded plush animals.
-   - Keep "legStanceWidth" >= 0.115 whenever "upperLeg" or "hips" are broad/armored.
-   - Keep "partScales" multipliers moderate (0.8..1.35). Never shrink arm/leg X/Z thickness below 0.78 (thin wrists/ankles snap in voxels).
-3. ALWAYS set "armSpreadDeg" between 26 and 44 (natural A-pose; never 0..10 flat T-pose).
-4. NEVER output monochrome white ("#FFFFFF") clay unless the user explicitly asks for snow/ghost/marble. Paint distinct headColor (skin/helmet/fur), coatColor (torso armor/tunic/fur), limbsColor (pants/greaves/sleeves), bellyColor (chestplate/trim/belly), and extremityTipColor (boots/gauntlets/hooves).
+   - Keep "blendSmoothness" tight: 0.022..0.048 for humans/knights/stylized/armored heroes; 0.045..0.08 only for rounded plush animals.
+   - For Realistic armored/broad legs keep "legStanceWidth" >= 0.115.
+   - Keep "partScales" multipliers moderate (0.85..1.3). When drawing from a Stylized or Realistic Default blueprint, omit "partScales" unless explicitly changing body build (e.g. giant/stout/lanky).
+3. NEVER output monochrome white ("#FFFFFF") clay unless the user explicitly asks for snow/ghost/marble. Paint distinct headColor (skin/helmet/fur), coatColor (torso armor/tunic/fur), limbsColor (pants/greaves/sleeves), bellyColor (chestplate/trim/belly), and extremityTipColor (boots/gauntlets/hooves).
 
 ARCHETYPE PLAYBOOK:
+- STYLIZED HUMANOIDS (whenever prompt asks for stylized/cartoon character, Stylized style is chosen, or user saved Stylized Default is active without asking for realistic):
+  Use "presetId": "stylizedHumanoid", "humanoidStyle": "stylized", and copy the proportions, shoulderDrape, bellyForwardCurve, faceLowerWidth, faceLowerSquareness, facial recesses, and skin/eye baseline from USER SAVED STYLIZED DEFAULT ★ unless overridden by the prompt; dress/style them with matching hairStyle, hairColor, coatColor, limbsColor, bellyColor, extremityTipColor, facialHair, eyewear, headGear, and bodyGear.
 - KNIGHTS / WARRIORS / PALADINS / GUARDS:
-  Use "presetId": "standardHumanoid" (or "adventurer"), "materialFinish": "toonSatin", "blendSmoothness": 0.028, metallic plate colors ("coatColor": "#94A3B8" steel or "#64748B" iron, "limbsColor": "#475569", "bellyPatchEnabled": true, "bellyColor": "#D97706" gold/tabard accent, "extremityTipColor": "#1E293B" boots/gauntlets). If helmeted/armored face: "headColor": "#94A3B8" + "addons.eyewear": "cyberVisor" (visor slit!) + "addons.eyewearColor": "#334155" + "addons.eyewearLensColor": "#1E293B" + "hairStyle": "none"; if open-faced knight: natural skin "headColor": "#E8B996", "hairStyle": "shortCrop", determined brows, optional beard. ALWAYS include "addons.bodyGear": "pauldrons" (shoulder armor!) or "cape", and optionally "addons.headGear": "crown" for royal knights.
+  Use "presetId": "stylizedHumanoid" (if Stylized) or "standardHumanoid" (if Realistic), "materialFinish": "toonSatin", metallic plate colors ("coatColor": "#94A3B8" steel or "#64748B" iron, "limbsColor": "#475569", "bellyPatchEnabled": true, "bellyColor": "#D97706" gold/tabard accent, "extremityTipColor": "#1E293B" boots/gauntlets). If helmeted/armored face: "headColor": "#94A3B8" + "addons.eyewear": "cyberVisor" + "addons.eyewearColor": "#334155" + "addons.eyewearLensColor": "#1E293B" + "hairStyle": "none"; if open-faced knight: natural skin "headColor", "hairStyle": "shortCrop", determined brows, optional beard. ALWAYS include "addons.bodyGear": "pauldrons" or "cape", and optionally "addons.headGear": "crown" for royal knights.
 - WIZARDS / MAGES:
-  Use "presetId": "standardHumanoid", robe colors, "addons.headGear": "wizardHat", "addons.bodyGear": "cape", "facialHair": { "beardStyle": "wizardLong", "mustacheStyle": "walrus" }.
+  Use "presetId": "stylizedHumanoid" or "standardHumanoid", robe colors, "addons.headGear": "wizardHat", "addons.bodyGear": "cape", "facialHair": { "beardStyle": "wizardLong", "mustacheStyle": "walrus" }.
 - ADVENTURERS / RANGERS / WITCHES / VILLAGERS:
-  Use "presetId": "standardHumanoid" (or "adventurer" / "forestElf"), tunic/robe colors, optional "addons.headGear": "adventurerCap" | "witchHat" | "strawHat" | "beret", "addons.bodyGear": "backpack" or "quiver".
+  Use "presetId": "stylizedHumanoid" or "standardHumanoid" (or "adventurer" / "forestElf"), tunic/robe colors, optional "addons.headGear": "adventurerCap" | "witchHat" | "strawHat" | "beret", "addons.bodyGear": "backpack" or "quiver".
 - EYEWEAR RULE: NEVER give glasses ("classicGlasses", "roundGlasses", "monocle") or goggles to women, youth, or general NPCs—only older men (or visored helmets on armored knights) should wear glasses!
 - ANIMALS / CRITTERS / BIRDS / MONSTERS:
   Match species preset ("storyBear", "storyFox", "storyRabbit", "storySquirrel", "storyHorse", "storyGecko", "storyOwl", "storyTweety", "hornedMonster", "pocketCritter"), set matching "muzzlePreset" (or "beakStyle" for birds; "none" for humans), "earStyle", "tailStyle", "handStyle", "footStyle", and "surfaceCoatMode".
@@ -674,13 +797,24 @@ ARCHETYPE PLAYBOOK:
 {
   "name": string (e.g. "Sir Roland of Ironcrest" or "Barnaby the Honey Bear"),
   "summary": string,
-  "presetId": "standardHumanoid" | "adventurer" | "forestElf" | "pocketCritter" | "alienExplorer" | "hornedMonster" | "storyHorse" | "storySquirrel" | "storyRabbit" | "storyFox" | "storyGecko" | "storyBear" | "storyOwl" | "storyTweety",
+  "presetId": "stylizedHumanoid" | "standardHumanoid" | "adventurer" | "forestElf" | "pocketCritter" | "alienExplorer" | "hornedMonster" | "storyHorse" | "storySquirrel" | "storyRabbit" | "storyFox" | "storyGecko" | "storyBear" | "storyOwl" | "storyTweety",
+  "humanoidStyle": "stylized" | "realistic",
   "materialFinish": "clay" | "toonSatin" | "glossySlime" | "velvetCreature",
   "blendSmoothness": number (0.02..0.085),
-  "shoulderWidth": number (HALF-WIDTH IN METERS 0.14..0.28, default 0.215),
-  "hipWidth": number (HALF-WIDTH IN METERS 0.09..0.17, default 0.125),
-  "legStanceWidth": number (HALF-WIDTH IN METERS 0.10..0.19, default 0.12),
-  "armSpreadDeg": number (26..44),
+  "shoulderWidth": number (HALF-WIDTH IN METERS: 0.075..0.16 stylized, 0.14..0.28 realistic),
+  "shoulderDrape": number (0..1, stylized default ~0.96, realistic ~0),
+  "bellyForwardCurve": number (0..1, stylized default ~0.68, realistic ~0),
+  "hipWidth": number (HALF-WIDTH IN METERS: 0.065..0.14 stylized, 0.09..0.17 realistic),
+  "legStanceWidth": number (HALF-WIDTH IN METERS: 0.065..0.15 stylized, 0.10..0.19 realistic),
+  "armSpreadDeg": number (26..44 realistic, 42..64 stylized),
+  "faceEyeSocketDepth": number (0..1),
+  "faceCheekRecessDepth": number (0..1),
+  "faceCheekFullness": number (0..1),
+  "faceMouthDimension": number (0..1),
+  "faceBrowSoftness": number (0..1),
+  "faceLowerWidth": number (-0.45..1.0),
+  "faceLowerSquareness": number (0..1.25),
+  "faceChinFlatten": number (-0.4..1.3),
   "headColor": "#RRGGBB" (skin tone for open-faced humans, helmet metal if visored, or fur/scale color),
   "coatColor": "#RRGGBB" (torso armor / tunic / jacket / upper coat),
   "limbsColor": "#RRGGBB" (arm sleeves/vambraces & leg pants/greaves),
@@ -708,7 +842,7 @@ ARCHETYPE PLAYBOOK:
   "wingStyle": "none" | "birdRound" | "birdSoaring" | "birdLong" | "dragon" | "bat" | "feather" | "fairy" | "fairyButterfly" | "angelFeather",
   "wingSpan": number (0.5..1.6),
   "wingColor": "#RRGGBB",
-  "hairStyle": "none" | "shortCrop" | "sidePart" | "pompadour" | "messySpiky" | "undercut" | "buzzFade" | "surferCurtains" | "longStraight" | "longEndCurls" | "bobCut" | "wavyShoulder" | "twinPigtails" | "highBun" | "braidedCrown" | "ponytail" | "curlyAfro" | "spikyTufts" | "mohawk" | "horseMane" | "lionMane" | "featherTuft" | "fluffyBangs",
+  "hairStyle": "none" | "shortCrop" | "sidePart" | "sweptSidePart" | "pompadour" | "messySpiky" | "undercut" | "buzzFade" | "surferCurtains" | "longStraight" | "longEndCurls" | "bobCut" | "wavyShoulder" | "twinPigtails" | "highBun" | "braidedCrown" | "ponytail" | "curlyAfro" | "spikyTufts" | "mohawk" | "horseMane" | "lionMane" | "featherTuft" | "fluffyBangs",
   "hairColor": "#RRGGBB",
   "facialHair": {
     "mustacheStyle": "none" | "pencil" | "classicStraight" | "chevron" | "handlebar" | "imperial" | "walrus" | "bushyBrush",

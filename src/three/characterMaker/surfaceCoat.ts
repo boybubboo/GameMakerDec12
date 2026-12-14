@@ -3,13 +3,14 @@ import type { SdfFieldEvaluator } from '../world/sdfMarchingCubes';
 import * as THREE from 'three';
 import type {
   CharacterBellyPatchShape,
+  CharacterDetailMaterialSpec,
   CharacterMakerDoc,
   CharacterMaterialFinish,
   CharacterSurfaceCoatConfig,
 } from '../../types/maker';
 import { evaluateFurDensityMultiplierAt } from '../rendering/furDensityPainter';
 import type { ExtraFurHostGeo, ResolvedCharacterExtras } from './types';
-import { createClayMaterial } from './materials';
+import { applyDetailMaterialSpec, createClayMaterial } from './materials';
 
 /** Deterministic integer hash 0..1 for stable procedural sampling */
 export function hashInt01(n: number): number {
@@ -299,7 +300,9 @@ export function buildSurfaceCoatAndSpikes(
   seamZones?: Int16Array,
   extraFurHosts?: ExtraFurHostGeo[],
   sdfEvaluator?: SdfFieldEvaluator,
-  bellyPatchEval?: (x: number, y: number, z: number, nz?: number) => number
+  bellyPatchEval?: (x: number, y: number, z: number, nz?: number) => number,
+  coatMatSpec?: CharacterDetailMaterialSpec,
+  spikesMatSpec?: CharacterDetailMaterialSpec
 ): void {
   const wantCoat = coat.mode !== 'none' && coat.intensity > 0.05;
   const wantSpikes = spikes.enabled;
@@ -1822,8 +1825,8 @@ export function buildSurfaceCoatAndSpikes(
 
         const furMat = new THREE.MeshStandardMaterial({
           vertexColors: true,
-          roughness: isFine ? 0.78 : 0.86,
-          metalness: 0.0,
+          roughness: coatMatSpec ? coatMatSpec.roughness : isFine ? 0.78 : 0.86,
+          metalness: coatMatSpec ? coatMatSpec.metalness : 0.0,
           side: THREE.DoubleSide,
         });
 
@@ -1933,9 +1936,10 @@ export function buildSurfaceCoatAndSpikes(
 
     const coatMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.34,
-      metalness: 0.08,
+      roughness: coatMatSpec ? coatMatSpec.roughness : 0.34,
+      metalness: coatMatSpec ? coatMatSpec.metalness : 0.08,
     });
+    if (coatMatSpec) applyDetailMaterialSpec(coatMat, coatMatSpec, 'organic', 0.0025);
     coatPartsByBone.forEach((parts, boneIdx) => {
       const merged = mergeVertexColoredGeometries(parts);
       if (merged && bones[boneIdx]) {
@@ -2025,10 +2029,19 @@ export function buildSurfaceCoatAndSpikes(
 
     const spikeMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: spikes.style === 'crystalSpines' ? 0.16 : 0.48,
-      metalness: spikes.style === 'crystalSpines' ? 0.18 : 0.04,
+      roughness: spikesMatSpec
+        ? spikesMatSpec.roughness
+        : spikes.style === 'crystalSpines'
+          ? 0.16
+          : 0.48,
+      metalness: spikesMatSpec
+        ? spikesMatSpec.metalness
+        : spikes.style === 'crystalSpines'
+          ? 0.18
+          : 0.04,
       flatShading: spikes.style === 'crystalSpines',
     });
+    if (spikesMatSpec) applyDetailMaterialSpec(spikeMat, spikesMatSpec, 'organic', 0.003);
     spikePartsByBone.forEach((parts, boneIdx) => {
       const merged = mergeVertexColoredGeometries(parts);
       if (merged && bones[boneIdx]) {

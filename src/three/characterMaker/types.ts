@@ -6,6 +6,7 @@ import type {
   CharacterBellyPatchShape,
   CharacterBodyPartKey,
   CharacterBrowRidgeSculptConfig,
+  CharacterDetailMaterialSpec,
   CharacterEarStyle,
   CharacterEyebrowSculptConfig,
   CharacterEyeSculptConfig,
@@ -93,6 +94,7 @@ export interface ResolvedCharacterExtras {
   noseScaleX: number;
   noseScaleY: number;
   noseScaleZ: number;
+  noseOffsetX: number;
   noseOffsetY: number;
   noseOffsetZ: number;
   noseColor: string;
@@ -137,6 +139,17 @@ export interface ResolvedCharacterExtras {
   cheekPosY: number;
   cheekPosX: number;
   cheekPosZ: number;
+  faceEyeSocketDepth: number;
+  faceCheekRecessDepth: number;
+  faceCheekFullness: number;
+  faceMouthDimension: number;
+  faceBrowSoftness: number;
+  faceLowerWidth: number;
+  faceLowerSquareness: number;
+  faceChinFlatten: number;
+  shoulderDrape: number;
+  bellyForwardCurve: number;
+  humanoidStyle: 'stylized' | 'realistic';
   browRidgeEnabled: boolean;
   browRidgeSize: number;
   browRidgeDepth: number;
@@ -180,6 +193,16 @@ export interface ResolvedCharacterExtras {
   thumbRootSink: number;
   ballSize: number;
   ballDepth: number;
+  detailMaterials: {
+    body: CharacterDetailMaterialSpec;
+    hair: CharacterDetailMaterialSpec;
+    facialHair: CharacterDetailMaterialSpec;
+    eyebrows: CharacterDetailMaterialSpec;
+    nose: CharacterDetailMaterialSpec;
+    spikes: CharacterDetailMaterialSpec;
+    addons: CharacterDetailMaterialSpec;
+    coat: CharacterDetailMaterialSpec;
+  };
 }
 
 export type CharacterFurArchetypeId =
@@ -203,6 +226,7 @@ export interface HeadHairSpatialContext {
   eyeLocalY: number;
   eyeSpacing: number;
   eyeRadius: number;
+  deformHeadPoint?: (worldPt: THREE.Vector3) => THREE.Vector3;
 }
 
 

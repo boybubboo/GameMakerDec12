@@ -67,6 +67,7 @@ import {
   type CharacterGuideArchetype,
   type CharacterGuideExtra,
   type CharacterGuideExtremity,
+  type CharacterGuideHumanoidStyle,
   type CharacterGuideSurface,
   type CharacterPromptGuide,
   type DrivingGuideMod,
@@ -105,7 +106,19 @@ import {
   getCachedAssetSync,
   loadCustomAssetToCache,
 } from '../../three/rendering/gltfAssetManager';
-import { inspectModelSkeleton } from '../../three/animation/proceduralRigAnimator';
+import {
+  createDefaultRigSettings,
+  inspectModelSkeleton,
+} from '../../three/animation/proceduralRigAnimator';
+import {
+  buildAndExportCharacterDocToGlb,
+  computeCharacterMakerRigSettings,
+} from '../../three/characterMakerBuilder';
+import {
+  hasSavedRealisticHumanoidDefault,
+  hasSavedStylizedHumanoidDefault,
+  useDefaultCharacterPresetsVersion,
+} from '../../utils/vaults/defaultCharacterPresets';
 import type {
   CustomAssetMeta,
   SideScrollerLayoutStyle,
@@ -135,11 +148,18 @@ const GEMINI_MODELS = [
 ];
 
 const DEFAULT_CHARACTER_GUIDE: CharacterPromptGuide = {
+  humanoidStyle: 'auto',
   archetype: 'auto',
   extremities: 'auto',
   surface: 'auto',
   extras: [],
 };
+
+const CHAR_HUMANOID_STYLE_OPTIONS: { id: CharacterGuideHumanoidStyle; label: string }[] = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'stylized', label: 'Stylized' },
+  { id: 'realistic', label: 'Realistic' },
+];
 
 const CHAR_ARCHETYPE_OPTIONS: { id: CharacterGuideArchetype; label: string }[] = [
   { id: 'auto', label: 'Auto' },
@@ -470,6 +490,15 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
   const [characterGuide, setCharacterGuide] = useState<CharacterPromptGuide>(
     DEFAULT_CHARACTER_GUIDE
   );
+  const characterStyleDefaultsVersion = useDefaultCharacterPresetsVersion();
+  const hasCustomStylizedDefault = useMemo(
+    () => hasSavedStylizedHumanoidDefault(),
+    [characterStyleDefaultsVersion]
+  );
+  const hasCustomRealisticDefault = useMemo(
+    () => hasSavedRealisticHumanoidDefault(),
+    [characterStyleDefaultsVersion]
+  );
   const [showPlatGuide, setShowPlatGuide] = useState(true);
   const [platformerGuide, setPlatformerGuide] = useState<PlatformerPromptGuide>(
     DEFAULT_PLATFORMER_GUIDE
@@ -627,6 +656,26 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
       return buildAudioScoreSnapshot(store, []);
     }
 
+    if (targetContext === 'character' && proj) {
+      const heroAsset = proj.heroCustomAssetId
+        ? store.customAssets.find((a) => a.id === proj.heroCustomAssetId)
+        : undefined;
+      const recipe = heroAsset?.characterRecipe;
+      return {
+        projectName: proj.name,
+        heroName: proj.heroName,
+        heroBody: proj.heroBody,
+        presetId:
+          recipe?.presetId ??
+          (proj.heroBody === 'StylizedHumanoid' ? 'stylizedHumanoid' : 'standardHumanoid'),
+        humanoidStyle:
+          recipe?.humanoidStyle ??
+          (proj.heroBody === 'StylizedHumanoid' ? 'stylized' : 'realistic'),
+        hasSavedStylizedDefault: hasSavedStylizedHumanoidDefault(),
+        hasSavedRealisticDefault: hasSavedRealisticHumanoidDefault(),
+      };
+    }
+
     return { projectName: proj?.name ?? 'Maker Game' };
   };
 
@@ -729,13 +778,38 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
       }
     }
     if (targetContext === 'character') {
-      const baseDoc = useModify ? store.customAssets.find((a) => a.id === store.currentProject?.heroCustomAssetId)?.characterRecipe : undefined;
-      const res = sanitizeCharacterMakerResult(data, baseDoc, characterGuide);
-      store.updateProject('AI update hero character', (prev) => ({
-        ...prev,
-        heroName: res.name,
-      }));
-      return `${res.summary} (replaced Hero in viewport)`;
+      const heroAsset = store.currentProject?.heroCustomAssetId
+        ? store.customAssets.find((a) => a.id === store.currentProject?.heroCustomAssetId)
+        : undefined;
+      const baseDoc = useModify ? heroAsset?.characterRecipe : undefined;
+      const res = sanitizeCharacterMakerResult(data, baseDoc, characterGuide, prompt);
+      const { buffer, built } = await buildAndExportCharacterDocToGlb(res.doc, 54);
+      const saveInfo = inspectModelSkeleton(built.root);
+      const saveBaseDefaults = createDefaultRigSettings(saveInfo, false);
+      const rigSettingsToSave = computeCharacterMakerRigSettings(
+        res.doc,
+        saveBaseDefaults,
+        useModify ? heroAsset?.rigSettings : undefined,
+        true
+      );
+      const meta = await store.saveGeneratedAsset({
+        existingAssetId: useModify ? heroAsset?.id : undefined,
+        name: res.name,
+        category: 'character',
+        buffer,
+        characterRecipe: res.doc,
+        vertexPaintStrokes: res.doc.vertexPaintStrokes,
+        rigSettings: rigSettingsToSave,
+        keepMetricScale: true,
+      });
+      if (store.currentProject) {
+        store.updateProject('AI update hero character', (prev) => ({
+          ...prev,
+          heroName: res.name,
+          heroCustomAssetId: meta.id,
+        }));
+      }
+      return `${res.summary} (saved & assigned "${meta.name}" as Hero)`;
     }
     if (targetContext === 'object') {
       const selectedEnt = store.currentEntity;
@@ -1756,7 +1830,8 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
                     )}
                     <span>Character Prompt Helper</span>
                   </button>
-                  {(characterGuide.archetype !== 'auto' ||
+                  {((characterGuide.humanoidStyle && characterGuide.humanoidStyle !== 'auto') ||
+                    characterGuide.archetype !== 'auto' ||
                     characterGuide.extremities !== 'auto' ||
                     characterGuide.surface !== 'auto' ||
                     characterGuide.extras.length > 0) && (
@@ -1772,6 +1847,54 @@ export const ContextualAiPanel: React.FC<ContextualAiPanelProps> = ({
 
                 {showCharGuide && (
                   <div className="space-y-2 pt-0.5">
+                    <div className="space-y-1">
+                      <div
+                        className={`text-[10px] font-bold ${
+                          embedded ? 'text-slate-500 dark:text-[#949BB0]' : 'text-[#949BB0]'
+                        }`}
+                      >
+                        Body Style
+                      </div>
+                      <div className="grid grid-cols-3 gap-1">
+                        {CHAR_HUMANOID_STYLE_OPTIONS.map((opt) => {
+                          const active = (characterGuide.humanoidStyle ?? 'auto') === opt.id;
+                          const hasCustom =
+                            opt.id === 'stylized'
+                              ? hasCustomStylizedDefault
+                              : opt.id === 'realistic'
+                              ? hasCustomRealisticDefault
+                              : false;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                setCharacterGuide((prev) => ({
+                                  ...prev,
+                                  humanoidStyle: opt.id,
+                                }))
+                              }
+                              title={
+                                hasCustom
+                                  ? `Uses your saved ${opt.label} Default blueprint`
+                                  : undefined
+                              }
+                              className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors inline-flex items-center justify-center gap-1 ${
+                                active
+                                  ? 'bg-[#A855F7] border-[#A855F7] text-white'
+                                  : embedded
+                                  ? 'bg-white dark:bg-[#1A1F2B] border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-[#C8D0E4]'
+                                  : 'bg-[#11141C] border-white/[0.08] text-[#C8D0E4] hover:border-white/20'
+                              }`}
+                            >
+                              <span>{opt.label}</span>
+                              {hasCustom && <span className="text-[9px] text-amber-400">★</span>}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
                     <div className="space-y-1">
                       <div
                         className={`text-[10px] font-bold ${

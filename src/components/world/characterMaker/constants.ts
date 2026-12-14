@@ -132,6 +132,7 @@ export const HAIR_OPTIONS: {
   // Male / Unisex
   { id: 'shortCrop', label: 'Short Crop', group: 'male' },
   { id: 'sidePart', label: 'Side Part', group: 'male' },
+  { id: 'sweptSidePart', label: 'Swept Side Part', group: 'male' },
   { id: 'pompadour', label: 'Pompadour', group: 'male' },
   { id: 'messySpiky', label: 'Messy Spiky', group: 'male' },
   { id: 'undercut', label: 'Undercut', group: 'male' },

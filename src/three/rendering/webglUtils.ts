@@ -5,6 +5,9 @@ import {
   mergeGeometries,
   mergeVertices,
 } from 'three/addons/utils/BufferGeometryUtils.js';
+import { installDualQuaternionSkinning } from './dualQuaternionSkinning';
+
+installDualQuaternionSkinning();
 
 export interface HardwareContextOptions {
   antialias?: boolean;

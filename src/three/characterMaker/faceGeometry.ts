@@ -10,7 +10,11 @@ import type {
   CharacterMouthStyle,
 } from '../../types/maker';
 import type { ResolvedCharacterExtras } from './types';
-import { createClayMaterial, expressionTiltOffset } from './materials';
+import {
+  applyDetailMaterialSpec,
+  createClayMaterial,
+  expressionTiltOffset,
+} from './materials';
 
 export function createRoundedCurveMesh(
   points: THREE.Vector3[],
@@ -75,6 +79,7 @@ export function buildSculptedBrowRidgeMesh(opts: {
   boundsMinY: number;
   material: THREE.Material;
   slotIndex: number;
+  deformHeadPoint?: (worldPt: THREE.Vector3) => THREE.Vector3;
 }): THREE.Mesh | null {
   const {
     slotSide,
@@ -92,6 +97,7 @@ export function buildSculptedBrowRidgeMesh(opts: {
     boundsMinY,
     material,
     slotIndex,
+    deformHeadPoint,
   } = opts;
   if (!cfg.enabled || r <= 0.004) return null;
 
@@ -348,6 +354,9 @@ export function buildSculptedBrowRidgeMesh(opts: {
           Math.pow(alpha, 1.25)
         );
         projPt.addScaledVector(surfNormal, targetHeight);
+        if (deformHeadPoint) {
+          deformHeadPoint(projPt);
+        }
 
         // Guard against wild outliers while allowing protruding eyes to reach the skull cleanly
         const maxTravel = Math.max(r * 3.5, 0.18);
@@ -894,9 +903,10 @@ export function buildNoseGroup(ext: ResolvedCharacterExtras): THREE.Group {
   g.name = 'CharNose';
   const mat = new THREE.MeshStandardMaterial({
     color: ext.noseColor,
-    roughness: ext.noseStyle === 'longHuman' ? 0.58 : 0.22,
-    metalness: 0.04,
+    roughness: ext.detailMaterials.nose.roughness,
+    metalness: ext.detailMaterials.nose.metalness,
   });
+  applyDetailMaterialSpec(mat, ext.detailMaterials.nose, 'organic', 0.0028);
 
   const s = ext.noseSize;
   const sx = ext.noseScaleX;

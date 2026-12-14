@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import {
   applyMonsterSculptData,
 } from './characters/creatureSculptEngine';
+import { installDualQuaternionSkinning } from './rendering/dualQuaternionSkinning';
+
+installDualQuaternionSkinning();
 import type {
   CreatureExpressionMood,
   MonsterBlueprint,

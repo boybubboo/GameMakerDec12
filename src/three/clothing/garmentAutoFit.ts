@@ -26,6 +26,7 @@ import {
 
 export const WARDROBE_SLOT_ORDER: GarmentSlot[] = [
   'head',
+  'neck',
   'mask',
   'top',
   'bottom',

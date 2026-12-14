@@ -43,6 +43,7 @@ import {
 import { PUPIL_OPTIONS, BROW_EXPR_OPTIONS, MOUTH_OPTIONS, NOSE_OPTIONS, NOSTRIL_STYLE_OPTIONS, TEETH_OPTIONS } from '../constants';
 import { isOpenMouthStyle } from '../helpers';
 import {
+  DetailTextureControls,
   renderSideSelector,
   type ColorRowRenderer,
   type DocUpdater,
@@ -672,6 +673,104 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                     )}
                   </div>
 
+                  {/* Sculpted Facial Planes & Recesses (Lower Face Shape, Eye Sockets, Cheek Valley, Mouth Dimension) */}
+                  <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-xs font-extrabold">Face Sculpt (Lower Shape, Sockets &amp; Cheeks)</div>
+                        <div className="text-[10px] text-[#3C5C47] dark:text-[#9CB0A3]">
+                          Whole-head lower width &amp; curved-rect flow, orbital sockets &amp; soft cheek valleys
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateDoc(
+                            (d) => ({
+                              ...d,
+                              faceLowerWidth: d.humanoidStyle === 'stylized' ? 0.14 : 0,
+                              faceLowerSquareness: d.humanoidStyle === 'stylized' ? 0.62 : 0,
+                              faceChinFlatten: d.humanoidStyle === 'stylized' ? 0.92 : 0,
+                              faceEyeSocketDepth: 0.56,
+                              faceCheekRecessDepth: 0.52,
+                              faceCheekFullness: 0.54,
+                              faceMouthDimension: 0.58,
+                              faceBrowSoftness: 0.44,
+                            }),
+                            true
+                          )
+                        }
+                        className="px-2 py-0.5 rounded-lg bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] text-[10px] font-bold hover:border-[#F3C454]"
+                      >
+                        Reset
+                      </button>
+                    </div>
+                    {renderSliderRow(
+                      'Lower Face Width (Narrow ↔ Wide)',
+                      doc.faceLowerWidth ?? 0,
+                      -0.45,
+                      1.0,
+                      0.02,
+                      (val) => updateDoc((d) => ({ ...d, faceLowerWidth: val }))
+                    )}
+                    {renderSliderRow(
+                      'Lower Face Shape (Oval ↔ Curved Rect)',
+                      doc.faceLowerSquareness ?? 0,
+                      0,
+                      1.25,
+                      0.03,
+                      (val) => updateDoc((d) => ({ ...d, faceLowerSquareness: val }))
+                    )}
+                    {renderSliderRow(
+                      'Chin Base (Round ↔ Flat)',
+                      doc.faceChinFlatten ?? 0,
+                      -0.35,
+                      1.25,
+                      0.03,
+                      (val) => updateDoc((d) => ({ ...d, faceChinFlatten: val }))
+                    )}
+                    {renderSliderRow(
+                      'Eye Socket Depth (Flush ↔ Sunken)',
+                      doc.faceEyeSocketDepth ?? 0,
+                      0,
+                      1.25,
+                      0.03,
+                      (val) => updateDoc((d) => ({ ...d, faceEyeSocketDepth: val }))
+                    )}
+                    {renderSliderRow(
+                      'Cheek / Nasolabial Recess (Flat ↔ Soft)',
+                      doc.faceCheekRecessDepth ?? 0,
+                      0,
+                      1.25,
+                      0.03,
+                      (val) => updateDoc((d) => ({ ...d, faceCheekRecessDepth: val }))
+                    )}
+                    {renderSliderRow(
+                      'Cheekbone Fullness (Soft ↔ Proud)',
+                      doc.faceCheekFullness ?? 0,
+                      0,
+                      1.25,
+                      0.03,
+                      (val) => updateDoc((d) => ({ ...d, faceCheekFullness: val }))
+                    )}
+                    {renderSliderRow(
+                      'Mouth & Chin Dimension',
+                      doc.faceMouthDimension ?? 0,
+                      0,
+                      1.25,
+                      0.03,
+                      (val) => updateDoc((d) => ({ ...d, faceMouthDimension: val }))
+                    )}
+                    {renderSliderRow(
+                      'Soft Brow Plane',
+                      doc.faceBrowSoftness ?? 0,
+                      0,
+                      1.25,
+                      0.03,
+                      (val) => updateDoc((d) => ({ ...d, faceBrowSoftness: val }))
+                    )}
+                  </div>
+
                   {/* Lower-Head Organic Cheek Puffs */}
                   <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2.5">
                     <div className="flex items-center justify-between">
@@ -842,6 +941,15 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                         {renderColorRow('Eyebrow Color', activeBrowSide.color, (hex) =>
                           patchBrowSide({ color: hex })
                         )}
+                        <DetailTextureControls
+                          doc={doc}
+                          ext={ext}
+                          detailKey="eyebrows"
+                          title="Eyebrow Finish"
+                          grainLabel="Brow Strand Texture"
+                          updateDoc={updateDoc}
+                          renderSliderRow={renderSliderRow}
+                        />
                       </>
                     )}
 
@@ -1053,6 +1161,28 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                           0.05,
                           (val) => updateDoc((d) => ({ ...d, noseScaleZ: val }))
                         )}
+                        <div className="space-y-1">
+                          {Math.abs(ext.noseOffsetX) > 0.0005 && (
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => updateDoc((d) => ({ ...d, noseOffsetX: 0 }), true)}
+                                className="px-2 py-0.5 rounded-lg bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] text-[10px] font-bold hover:border-[#F3C454]"
+                              >
+                                Center Nose
+                              </button>
+                            </div>
+                          )}
+                          {renderSliderRow(
+                            'Nose Left / Right (X)',
+                            ext.noseOffsetX,
+                            -0.06,
+                            0.06,
+                            0.002,
+                            (val) => updateDoc((d) => ({ ...d, noseOffsetX: val })),
+                            'm'
+                          )}
+                        </div>
                         {renderSliderRow(
                           'Nose Up / Down',
                           ext.noseOffsetY,
@@ -1074,6 +1204,15 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                         {renderColorRow('Nose Color', ext.noseColor, (hex) =>
                           updateDoc((d) => ({ ...d, noseColor: hex }))
                         )}
+                        <DetailTextureControls
+                          doc={doc}
+                          ext={ext}
+                          detailKey="nose"
+                          title="Nose Texture & Finish"
+                          grainLabel="Skin / Snout Grain"
+                          updateDoc={updateDoc}
+                          renderSliderRow={renderSliderRow}
+                        />
                       </>
                     )}
 

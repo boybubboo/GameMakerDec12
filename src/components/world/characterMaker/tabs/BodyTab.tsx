@@ -1,6 +1,8 @@
 import type { CharacterLimbProfile, CharacterMakerDoc, CharacterMuzzleConfig } from '../../../../types/maker';
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  ChevronDown,
+  ChevronRight,
   X,
 } from 'lucide-react';
 import {
@@ -8,6 +10,7 @@ import {
   createMuzzlePreset,
   MUZZLE_PRESET_OPTIONS,
 } from '../../../../three/characterMakerBuilder';
+import { DressPanel } from '../DressPanel';
 import type {
   CharacterBellyPatchShape,
   CharacterBodyPartKey,
@@ -18,7 +21,12 @@ import type {
 import type { ResolvedCharacterExtras } from '../../../../three/characterMakerBuilder';
 import { BODY_PART_ITEMS, MUZZLE_SEGMENT_LABELS } from '../constants';
 import { setLimbProfile, applyMainBodyColor, updateHeadSegment, ProfileCurvePreview, MuzzleProfilePreview } from '../helpers';
-import type { ColorRowRenderer, DocUpdater, SliderRowRenderer } from '../uiControls';
+import {
+  DetailTextureControls,
+  type ColorRowRenderer,
+  type DocUpdater,
+  type SliderRowRenderer,
+} from '../uiControls';
 
 export interface BodyTabProps {
   doc: CharacterMakerDoc;
@@ -34,6 +42,7 @@ export interface BodyTabProps {
   renderSliderRow: SliderRowRenderer;
   renderColorRow: ColorRowRenderer;
   renderBrowRidgeToolSection: () => React.ReactNode;
+  onReconformWardrobe: () => void;
 }
 
 export const BodyTab: React.FC<BodyTabProps> = ({
@@ -47,7 +56,11 @@ export const BodyTab: React.FC<BodyTabProps> = ({
   renderSliderRow,
   renderColorRow,
   renderBrowRidgeToolSection,
-}) => (
+  onReconformWardrobe,
+}) => {
+  const [proportionsOpen, setProportionsOpen] = useState(false);
+
+  return (
                 <>
                   {/* Active Segment Editor: 5-Segment Muzzle OR 3-Point Limb/Neck/Body Sculptor */}
                   <div className="p-3 rounded-2xl border-2 border-[#F3C454]/70 bg-[#F3C454]/10 dark:bg-[#17291E] space-y-3">
@@ -366,6 +379,65 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                     )}
                   </div>
 
+                  {/* Lower Face Silhouette (whole-head flow width & curved-rectangle shaping) */}
+                  {(activePart === 'head' || activePart === 'headCrown' || activePart === 'headJaw') && (
+                    <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-xs font-extrabold">Lower Face Silhouette</div>
+                          <div className="text-[10px] text-[#3C5C47] dark:text-[#9CB0A3]">
+                            Smooth whole-head lower width &amp; bottom-heavy curved rectangle shape
+                          </div>
+                        </div>
+                        {(Math.abs(doc.faceLowerWidth ?? 0) > 0.005 ||
+                          (doc.faceLowerSquareness ?? 0) > 0.005 ||
+                          Math.abs(doc.faceChinFlatten ?? 0) > 0.005) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateDoc(
+                                (d) => ({
+                                  ...d,
+                                  faceLowerWidth: 0,
+                                  faceLowerSquareness: 0,
+                                  faceChinFlatten: 0,
+                                }),
+                                true
+                              )
+                            }
+                            className="px-2 py-0.5 rounded-lg bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] text-[10px] font-bold hover:border-[#F3C454]"
+                          >
+                            Reset
+                          </button>
+                        )}
+                      </div>
+                      {renderSliderRow(
+                        'Lower Face Width (Narrow ↔ Wide)',
+                        doc.faceLowerWidth ?? 0,
+                        -0.45,
+                        1.0,
+                        0.02,
+                        (val) => updateDoc((d) => ({ ...d, faceLowerWidth: val }))
+                      )}
+                      {renderSliderRow(
+                        'Lower Face Shape (Oval ↔ Curved Rect)',
+                        doc.faceLowerSquareness ?? 0,
+                        0,
+                        1.25,
+                        0.03,
+                        (val) => updateDoc((d) => ({ ...d, faceLowerSquareness: val }))
+                      )}
+                      {renderSliderRow(
+                        'Chin Base (Round ↔ Flat)',
+                        doc.faceChinFlatten ?? 0,
+                        -0.35,
+                        1.25,
+                        0.03,
+                        (val) => updateDoc((d) => ({ ...d, faceChinFlatten: val }))
+                      )}
+                    </div>
+                  )}
+
                   {/* Lower-Head Organic Cheek Puffs (when Head/Crown/Jaw active) */}
                   {(activePart === 'head' || activePart === 'headCrown' || activePart === 'headJaw') && (
                     <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2.5">
@@ -438,20 +510,45 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                   {(activePart === 'head' || activePart === 'headCrown' || activePart === 'headJaw') &&
                     renderBrowRidgeToolSection()}
 
-                  {/* Stance & Belly Patch */}
-                  <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-extrabold">Proportions &amp; Belly Patch</span>
+                  {/* DRESS Panel: Modular conforming clothing with Fit sliders & Reconform */}
+                  <DressPanel
+                    doc={doc}
+                    updateDoc={updateDoc}
+                    onReconform={onReconformWardrobe}
+                    renderSliderRow={renderSliderRow}
+                    renderColorRow={renderColorRow}
+                  />
+
+                  {/* Stance & Belly Patch (collapsed by default to keep DRESS front and center) */}
+                  <div className="rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] overflow-hidden">
+                    <div className="flex items-center justify-between gap-2 px-3 py-2">
+                      <button
+                        type="button"
+                        onClick={() => setProportionsOpen((prev) => !prev)}
+                        className="flex items-center gap-1.5 text-left flex-1 min-w-0"
+                        aria-expanded={proportionsOpen}
+                      >
+                        {proportionsOpen ? (
+                          <ChevronDown className="w-3.5 h-3.5 text-[#2F503B] dark:text-[#F3C454] shrink-0" />
+                        ) : (
+                          <ChevronRight className="w-3.5 h-3.5 text-[#2F503B] dark:text-[#F3C454] shrink-0" />
+                        )}
+                        <span className="text-xs font-extrabold truncate">
+                          Proportions &amp; Belly Patch
+                        </span>
+                      </button>
                       {activePart !== 'muzzle' && (
                         <button
                           type="button"
                           onClick={() => selectBodyPart('muzzle')}
-                          className="px-2 py-0.5 rounded-lg bg-[#F3C454] border border-[#2F503B] text-[#171C18] text-[10px] font-extrabold hover:bg-[#F7D174] transition-colors"
+                          className="px-2 py-0.5 rounded-lg bg-[#F3C454] border border-[#2F503B] text-[#171C18] text-[10px] font-extrabold hover:bg-[#F7D174] transition-colors shrink-0"
                         >
                           5-Seg Muzzle
                         </button>
                       )}
                     </div>
+                    {proportionsOpen && (
+                      <div className="px-3 pb-3 pt-1 space-y-3 border-t border-[#365B43]/50">
                     {renderSliderRow(
                       'Shoulder Width',
                       doc.shoulderWidth,
@@ -469,6 +566,22 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                       0.004,
                       (val) => updateDoc((d) => ({ ...d, shoulderHeightOffset: val })),
                       'm'
+                    )}
+                    {renderSliderRow(
+                      'Shoulder Drape (Defined ↔ Gentle)',
+                      doc.shoulderDrape ?? 0,
+                      0,
+                      1.0,
+                      0.03,
+                      (val) => updateDoc((d) => ({ ...d, shoulderDrape: val }))
+                    )}
+                    {renderSliderRow(
+                      'Belly Flow Curve (Flat ↔ Curvy)',
+                      doc.bellyForwardCurve ?? 0,
+                      0,
+                      1.0,
+                      0.03,
+                      (val) => updateDoc((d) => ({ ...d, bellyForwardCurve: val }))
                     )}
                     {renderSliderRow(
                       'Head / Neck Height (Sink ↔ Raise)',
@@ -666,6 +779,23 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                         )}
                       </>
                     )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Body & Skin Surface Finish (Matte <-> Shiny, Metallic, Grain) */}
+                  <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2">
+                    <div className="text-xs font-extrabold">Body &amp; Skin Surface Finish</div>
+                    <DetailTextureControls
+                      doc={doc}
+                      ext={ext}
+                      detailKey="body"
+                      title="Skin / Clay Finish"
+                      grainLabel="Skin / Clay Grain"
+                      updateDoc={updateDoc}
+                      renderSliderRow={renderSliderRow}
+                    />
                   </div>
                 </>
-);
+  );
+};

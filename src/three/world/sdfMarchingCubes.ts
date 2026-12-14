@@ -779,6 +779,7 @@ export class SdfFieldEvaluator {
     let winnerSkinGroup = lockOwnerGroup ? forcedSdfGroup : 0;
     let winnerPartIdx = 0;
     let winnerIsBridgeSocket = false;
+    let winnerR = 0.045;
     const dists: number[] = new Array(adds.length);
     const ts: number[] = new Array(adds.length);
 
@@ -813,6 +814,11 @@ export class SdfFieldEvaluator {
           if (!lockOwnerGroup) winnerSkinGroup = p.skinGroup;
           winnerPartIdx = p.partIdx;
           winnerIsBridgeSocket = p.skinJointBridgeGroup > 0;
+          const wt = res.t;
+          winnerR =
+            wt < 0.5
+              ? p.startR + (p.midR - p.startR) * (wt * 2)
+              : p.midR + (p.endR - p.midR) * ((wt - 0.5) * 2);
         }
       }
       if (this.hasSkinGroups && p.skinJointBridgeGroup > 0 && res.d < bridgeMinD[p.skinJointBridgeGroup]) {
@@ -979,16 +985,47 @@ export class SdfFieldEvaluator {
       }
 
       if (skinGate > 1e-4) {
+        const isIntraLimb =
+          this.hasSkinGroups && winnerSkinGroup > 0 && p.skinGroup === winnerSkinGroup;
         const skinDelta =
           this.hasSkinGroups && p.skinGroup === 0 && winnerSkinGroup > 0
             ? Math.max(0.008, di - minD)
             : delta;
-        const sw = Math.exp(-skinDelta * sharpnessSkin) * skinGate;
+        let sw: number;
+        if (isIntraLimb) {
+          // Recover true linear axial distance |s| from the shared joint plane via |s| = sqrt(d*(d + 2R)).
+          // Raw SDF delta is quadratic (~s^2 / 2R) near a capsule endcap, which stalls weights at 50/50
+          // across the joint and creates two sharp kinks above/below the bend. Evaluating smoothstep(-H, +H, s)
+          // in true axial distance places peak smooth curvature right at the joint pivot while landing with
+          // zero slope (C1 tangent continuity) into the rigid bicep/forearm shafts and wrist sleeve.
+          const pt = ts[i];
+          const primR =
+            pt < 0.5
+              ? p.startR + (p.midR - p.startR) * (pt * 2)
+              : p.midR + (p.endR - p.midR) * ((pt - 0.5) * 2);
+          const jointR = Math.max(0.022, 0.5 * (winnerR + primR));
+          // Half-band ~1.25 * R is the exact sweet spot for DQS: wide enough for a round, smooth outer elbow/knee
+          // while preventing the inner bicep/forearm from dipping downward (s*sin(phi)) into a radical drop-off.
+          const halfBand = Math.min(0.088, Math.max(0.036, jointR * 1.25));
+          const axialS = skinDelta > 0 ? Math.sqrt(skinDelta * (skinDelta + 2 * jointR)) : 0;
+          if (axialS >= halfBand) {
+            sw = 0;
+          } else {
+            const v = 0.5 * (1 - axialS / halfBand);
+            const alpha = v * v * (3 - 2 * v);
+            sw = (alpha / Math.max(1e-4, 1 - alpha)) * skinGate;
+          }
+        } else {
+          sw = Math.exp(-skinDelta * sharpnessSkin) * skinGate;
+        }
         if (sw > 1e-4) {
           const bA = Math.min(boneCount - 1, Math.max(0, p.boneA));
           const bB = Math.min(boneCount - 1, Math.max(0, p.boneB));
           if (p.boneLerp > 0 && bA !== bB) {
-            const lerpFrac = THREE.MathUtils.clamp(ts[i] * p.boneLerp, 0, 1);
+            // Inside limb chains (skinGroup > 0), keep the rigid shaft pure and only ramp
+            // toward the distal bone right next to the joint instead of smearing from t = 0.
+            const rawT = p.skinGroup > 0 ? THREE.MathUtils.smoothstep(ts[i], 0.72, 1.0) : ts[i];
+            const lerpFrac = THREE.MathUtils.clamp(rawT * p.boneLerp, 0, 1);
             boneAcc[bA] += sw * (1 - lerpFrac);
             boneAcc[bB] += sw * lerpFrac;
           } else {
@@ -1538,9 +1575,9 @@ export function polygonizeSdfToGeometry(
           0
         );
       } else {
-        // Refine isolated limb islands (arms & legs) to avoid coarse sub-voxel forearm/wrist pyramids
+        // Refine isolated limb islands (arms & legs) for smooth elbow/knee bend contours and clean wrists
         // while snapping bounds to global 0-centered lattice so left/right limb pairs stay 100% mirror-symmetric
-        const limbCellSize = Math.min(cellSize, Math.max(0.016, cellSize * 0.45));
+        const limbCellSize = Math.min(cellSize, Math.max(0.0125, cellSize * 0.36));
         const finePad = limbCellSize * 2.4 + 0.035;
         const ixMin = Math.floor((gb.min.x - finePad) / limbCellSize);
         const ixMax = Math.ceil((gb.max.x + finePad) / limbCellSize);
@@ -1551,6 +1588,8 @@ export function polygonizeSdfToGeometry(
         const nx = Math.max(5, ixMax - ixMin + 1);
         const ny = Math.max(5, iyMax - iyMin + 1);
         const nz = Math.max(5, izMax - izMin + 1);
+        const limbVertStart = positions.length / 3;
+        const limbIdxStart = indices.length;
         runMarchingCubesPass(
           ixMin * limbCellSize,
           iyMin * limbCellSize,
@@ -1561,6 +1600,21 @@ export function polygonizeSdfToGeometry(
           g,
           limbCellSize
         );
+        const limbVertEnd = positions.length / 3;
+        const limbIdxEnd = indices.length;
+        if (limbVertEnd - limbVertStart > 8 && limbIdxEnd > limbIdxStart) {
+          smoothLimbIslandSkinWeights(
+            skinIndices,
+            skinWeights,
+            indices,
+            limbVertStart,
+            limbVertEnd,
+            limbIdxStart,
+            limbIdxEnd,
+            boneCount,
+            2
+          );
+        }
       }
     }
   }
@@ -1586,3 +1640,137 @@ export function polygonizeSdfToGeometry(
     seamGaps: seamGapsList ? new Float32Array(seamGapsList) : undefined,
   };
 }
+
+/**
+ * Runs fast topological Laplacian smoothing on skin weights strictly within a single isolated limb island.
+ * Smooths out discrete marching-cubes weight gradient steps across elbow/knee/wrist/ankle bends while
+ * leaving pure single-bone mid-shafts untouched and changing rest-pose straight geometry by 0mm.
+ */
+function smoothLimbIslandSkinWeights(
+  skinIndices: number[],
+  skinWeights: number[],
+  indices: number[],
+  vertStart: number,
+  vertEnd: number,
+  idxStart: number,
+  idxEnd: number,
+  boneCount: number,
+  passes: number
+): void {
+  const count = vertEnd - vertStart;
+  if (count <= 0 || passes <= 0) return;
+
+  // Build compact local 1-ring adjacency inside this limb island
+  const adj: number[][] = Array.from({ length: count }, () => []);
+  const addEdge = (u: number, v: number) => {
+    const lu = u - vertStart;
+    const lv = v - vertStart;
+    if (lu < 0 || lu >= count || lv < 0 || lv >= count || lu === lv) return;
+    if (!adj[lu].includes(lv)) adj[lu].push(lv);
+    if (!adj[lv].includes(lu)) adj[lv].push(lu);
+  };
+  for (let i = idxStart; i < idxEnd; i += 3) {
+    const a = indices[i];
+    const b = indices[i + 1];
+    const c = indices[i + 2];
+    addEdge(a, b);
+    addEdge(b, c);
+    addEdge(c, a);
+  }
+
+  // Only sparse bones actually referenced inside this limb island need dense columns (typically 2-5 bones!)
+  const boneToLocal = new Int16Array(Math.max(1, boneCount)).fill(-1);
+  const localToBone: number[] = [];
+  for (let lv = 0; lv < count; lv++) {
+    const base = (vertStart + lv) * 4;
+    for (let k = 0; k < 4; k++) {
+      const w = skinWeights[base + k];
+      if (w <= 1e-5) continue;
+      const bi = skinIndices[base + k];
+      if (bi >= 0 && bi < boneToLocal.length && boneToLocal[bi] === -1) {
+        boneToLocal[bi] = localToBone.length;
+        localToBone.push(bi);
+      }
+    }
+  }
+  const B = localToBone.length;
+  if (B <= 1) return;
+
+  let cur = new Float32Array(count * B);
+  let next = new Float32Array(count * B);
+  for (let lv = 0; lv < count; lv++) {
+    const base = (vertStart + lv) * 4;
+    const row = lv * B;
+    for (let k = 0; k < 4; k++) {
+      const w = skinWeights[base + k];
+      if (w <= 1e-5) continue;
+      const lb = boneToLocal[skinIndices[base + k]];
+      if (lb >= 0) cur[row + lb] += w;
+    }
+  }
+
+  const lambda = 0.45;
+  for (let pass = 0; pass < passes; pass++) {
+    for (let lv = 0; lv < count; lv++) {
+      const nbrs = adj[lv];
+      const row = lv * B;
+      const nLen = nbrs.length;
+      if (nLen === 0) {
+        for (let b = 0; b < B; b++) next[row + b] = cur[row + b];
+        continue;
+      }
+      const invN = 1 / nLen;
+      let sum = 0;
+      for (let b = 0; b < B; b++) {
+        let avg = 0;
+        for (let j = 0; j < nLen; j++) avg += cur[nbrs[j] * B + b];
+        avg *= invN;
+        const val = cur[row + b] * (1 - lambda) + avg * lambda;
+        next[row + b] = val;
+        sum += val;
+      }
+      if (sum > 1e-6) {
+        const invSum = 1 / sum;
+        for (let b = 0; b < B; b++) next[row + b] *= invSum;
+      }
+    }
+    const swap = cur;
+    cur = next;
+    next = swap;
+  }
+
+  // Write top-4 weights back per vertex
+  const topI = [0, 0, 0, 0];
+  const topW = [0, 0, 0, 0];
+  for (let lv = 0; lv < count; lv++) {
+    const row = lv * B;
+    topI[0] = topI[1] = topI[2] = topI[3] = localToBone[0];
+    topW[0] = topW[1] = topW[2] = topW[3] = 0;
+    for (let b = 0; b < B; b++) {
+      const w = cur[row + b];
+      if (w <= 1e-5) continue;
+      const boneIdx = localToBone[b];
+      for (let s = 0; s < 4; s++) {
+        if (w > topW[s]) {
+          for (let sh = 3; sh > s; sh--) {
+            topW[sh] = topW[sh - 1];
+            topI[sh] = topI[sh - 1];
+          }
+          topW[s] = w;
+          topI[s] = boneIdx;
+          break;
+        }
+      }
+    }
+    const wSum = topW[0] + topW[1] + topW[2] + topW[3];
+    const base = (vertStart + lv) * 4;
+    if (wSum > 1e-6) {
+      const inv = 1 / wSum;
+      for (let s = 0; s < 4; s++) {
+        skinIndices[base + s] = topI[s];
+        skinWeights[base + s] = topW[s] * inv;
+      }
+    }
+  }
+}
+

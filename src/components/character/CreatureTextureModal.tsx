@@ -567,6 +567,7 @@ const SKIP_TEXTURE_MESH_RE =
 function shouldSkipTextureMesh(obj: THREE.Object3D): boolean {
   let cur: THREE.Object3D | null = obj;
   while (cur) {
+    if (cur.userData?.isWardrobeGarment) return true;
     const n = cur.name || '';
     if (n && SKIP_TEXTURE_MESH_RE.test(n)) return true;
     cur = cur.parent;

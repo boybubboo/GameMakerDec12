@@ -149,10 +149,13 @@ function makeHeroHumanAestheticBase(
     color: eyebrowColor,
   };
   return {
+    humanoidStyle: 'realistic',
     materialFinish: 'toonSatin',
     blendSmoothness: 0.026,
     shoulderWidth: 0.215,
     shoulderHeightOffset: 0,
+    shoulderDrape: 0,
+    bellyForwardCurve: 0,
     hipWidth: 0.125,
     armSpreadDeg: 34,
     legStanceWidth: 0.115,
@@ -162,6 +165,12 @@ function makeHeroHumanAestheticBase(
     muzzle: createMuzzlePreset('none', skin),
     bellyPatchEnabled: false,
     extremityTipColor: boots,
+    faceEyeSocketDepth: 0.44,
+    faceCheekRecessDepth: 0.40,
+    faceCheekFullness: 0.44,
+    faceMouthDimension: 0.48,
+    faceBrowSoftness: 0.36,
+    faceChinFlatten: 0,
     head: {
       startRadius: 0.141,
       midRadius: 0.145,
@@ -252,7 +261,7 @@ function makeHeroHumanAestheticBase(
     lowerLeg: {
       startRadius: 0.057,
       midRadius: 0.048,
-      endRadius: 0.063,
+      endRadius: 0.039,
       curvature: -0.04,
       length: 0.35,
       color: lowerLegColor,
@@ -261,7 +270,7 @@ function makeHeroHumanAestheticBase(
     handScale: 1.3,
     fingerSpread: 0.45,
     footStyle: 'biped',
-    footScale: 1.45,
+    footScale: 0.88,
     earStyle: 'human',
     earSize: 0.95,
     earTilt: 0.15,
@@ -270,9 +279,9 @@ function makeHeroHumanAestheticBase(
     earOffsetZ: 0,
     earColor: skin,
     innerEarEnabled: true,
-    innerEarScale: 0.74,
-    innerEarDepth: 0.42,
-    innerEarColor: '#F9A8D4',
+    innerEarScale: 0.72,
+    innerEarDepth: 0.58,
+    innerEarColor: '#DDA688',
     hairStyle,
     hairSize: 1.0,
     hairScale: 1.0,
@@ -384,12 +393,326 @@ function makeHeroHumanAestheticBase(
   };
 }
 
+/**
+ * Stylized cartoon blueprint: gentle sloping vulnerable shoulder drape, smaller upper chest
+ * flowing languidly into a subtle forward belly curve (slender front silhouette — not fat/chubby),
+ * youthful expressive head & sculpted facial planes (eye sockets, soft cheek recesses, dimensional mouth).
+ */
+function makeStylizedHumanBase(
+  skin: string,
+  neckSkin: string,
+  eyelidColor: string,
+  noseColor: string,
+  hairStyle: CharacterMakerDoc['hairStyle'],
+  hairColor: string,
+  eyebrowColor: string,
+  irisColor: string
+): Partial<CharacterMakerDoc> {
+  const realisticBase = makeHeroHumanAestheticBase(
+    skin,
+    neckSkin,
+    skin,
+    skin,
+    skin,
+    skin,
+    skin,
+    eyelidColor,
+    noseColor,
+    hairStyle,
+    hairColor,
+    eyebrowColor,
+    irisColor
+  );
+  const eyeSide = {
+    enabled: true,
+    flatness: 0.48,
+    size: 0.047,
+    aspectX: 0.98,
+    aspectY: 1.02,
+    spacing: 0.075,
+    height: -0.016,
+    depthOffset: -0.004,
+    pupilStyle: 'round' as const,
+    pupilSize: 0.60,
+    pupilOffsetX: -0.02,
+    pupilOffsetY: -0.03,
+    irisColor,
+    scleraColor: '#FFFFFF',
+    eyelidEnabled: true,
+    eyelidRestHeight: 0.19,
+    eyelidTiltDeg: 0,
+    eyelidLowerEnabled: true,
+    eyelidColor,
+  };
+  const browSide = {
+    enabled: true,
+    expression: 'friendly' as const,
+    spacing: 0.077,
+    height: 0.044,
+    tiltDeg: 4,
+    arch: 0.26,
+    thickness: 0.0115,
+    width: 0.064,
+    color: eyebrowColor,
+  };
+  return {
+    ...realisticBase,
+    humanoidStyle: 'stylized',
+    materialFinish: 'toonSatin',
+    blendSmoothness: 0.044,
+    // Very tapered, almost non-existent sloping shoulders flowing straight out of slim neck
+    shoulderWidth: 0.094,
+    shoulderHeightOffset: -0.014,
+    shoulderDrape: 0.96,
+    // Languid pear-drop torso widening cleanly into soft lower forward belly
+    bellyForwardCurve: 0.68,
+    hipWidth: 0.076,
+    // Bind spread 58 deg (~32 deg from vertical) + rig auto-hangs ~12 deg outward in Idle
+    armSpreadDeg: 58,
+    legStanceWidth: 0.076,
+    headHeightOffset: 0,
+    headForwardTilt: 0.012,
+    // Subtle orbital sockets, soft nasolabial cheek valley, proud cheeks & quiet mouth pillow
+    faceEyeSocketDepth: 0.72,
+    faceCheekRecessDepth: 0.66,
+    faceCheekFullness: 0.74,
+    faceMouthDimension: 0.68,
+    faceBrowSoftness: 0.52,
+    faceLowerWidth: 0.14,
+    faceLowerSquareness: 0.62,
+    faceChinFlatten: 0.92,
+    // ~40% head+hair height ratio with full rounded temples, smooth cheeks & soft curved-square base
+    head: {
+      startRadius: 0.192,
+      midRadius: 0.198,
+      endRadius: 0.194,
+      curvature: 0.16,
+      length: 0.136,
+      squashX: 1.05,
+      squashZ: 1.01,
+      color: skin,
+    },
+    headCrown: {
+      startRadius: 0.195,
+      midRadius: 0.191,
+      endRadius: 0.164,
+      curvature: 0.20,
+      length: 0.082,
+      squashX: 1.06,
+      squashZ: 1.01,
+      blendScale: 0.85,
+      offsetY: -0.010,
+      offsetZ: -0.004,
+      color: skin,
+    },
+    headJaw: {
+      startRadius: 0.184,
+      midRadius: 0.176,
+      endRadius: 0.162,
+      curvature: -0.04,
+      length: 0.044,
+      squashX: 1.06,
+      squashZ: 0.95,
+      color: skin,
+      offsetY: 0.032,
+      offsetZ: 0.010,
+      blendScale: 0.88,
+    },
+    cheekPuff: 0,
+    cheekPosY: -0.012,
+    cheekPosX: 0.014,
+    cheekPosZ: 0.016,
+    // Slim cylindrical neck contrasting clearly with wide head and sloping pear torso
+    neck: {
+      startRadius: 0.038,
+      midRadius: 0.034,
+      endRadius: 0.036,
+      curvature: 0.02,
+      length: 0.064,
+      squashX: 0.95,
+      squashZ: 0.95,
+      color: neckSkin,
+    },
+    // Narrow upper chest tapering directly out from neck into sloping pear ribcage
+    torso: {
+      startRadius: 0.088,
+      midRadius: 0.082,
+      endRadius: 0.058,
+      curvature: -0.08,
+      length: 0.186,
+      squashX: 1.05,
+      squashZ: 0.88,
+      color: skin,
+    },
+    // Soft curvy forward-swept belly without looking wide or bloated
+    belly: {
+      startRadius: 0.116,
+      midRadius: 0.128,
+      endRadius: 0.108,
+      curvature: 0.22,
+      length: 0.150,
+      squashX: 1.06,
+      squashZ: 1.05,
+      color: skin,
+    },
+    hips: {
+      startRadius: 0.098,
+      midRadius: 0.112,
+      endRadius: 0.102,
+      curvature: 0.08,
+      length: 0.092,
+      squashX: 1.06,
+      squashZ: 0.98,
+      color: skin,
+    },
+    upperArm: {
+      startRadius: 0.035,
+      midRadius: 0.031,
+      endRadius: 0.027,
+      curvature: 0.02,
+      length: 0.162,
+      color: skin,
+    },
+    lowerArm: {
+      startRadius: 0.028,
+      midRadius: 0.025,
+      endRadius: 0.022,
+      curvature: 0.02,
+      length: 0.150,
+      color: skin,
+    },
+    upperLeg: {
+      startRadius: 0.060,
+      midRadius: 0.049,
+      endRadius: 0.038,
+      curvature: 0.04,
+      length: 0.154,
+      color: skin,
+    },
+    lowerLeg: {
+      startRadius: 0.038,
+      midRadius: 0.033,
+      endRadius: 0.029,
+      curvature: -0.02,
+      length: 0.144,
+      color: skin,
+    },
+    handStyle: 'fingers5',
+    handScale: 0.94,
+    handGrip: 0.42,
+    fingerSpread: 0.14,
+    fingerLength: 0.84,
+    footStyle: 'biped',
+    footScale: 1.12,
+    earStyle: 'human',
+    earSize: 1.44,
+    earTilt: 0.08,
+    earOffsetX: 0.014,
+    earOffsetY: -0.024,
+    earOffsetZ: 0.014,
+    earColor: skin,
+    innerEarEnabled: true,
+    innerEarScale: 0.72,
+    innerEarDepth: 0.78,
+    innerEarColor: '#BE7A5C',
+    eyeFlatness: eyeSide.flatness,
+    eyeSize: eyeSide.size,
+    eyeAspectX: eyeSide.aspectX,
+    eyeAspectY: eyeSide.aspectY,
+    eyeSpacing: eyeSide.spacing,
+    eyeHeight: eyeSide.height,
+    eyeDepthOffset: eyeSide.depthOffset,
+    pupilSize: eyeSide.pupilSize,
+    eyelidRestHeight: eyeSide.eyelidRestHeight,
+    eyelidTiltDeg: eyeSide.eyelidTiltDeg,
+    eyelidColor,
+    eyeSideConfig: {
+      mirrorSides: true,
+      left: { ...eyeSide },
+      right: { ...eyeSide },
+    },
+    eyebrowSpacing: browSide.spacing,
+    eyebrowHeight: browSide.height,
+    eyebrowTiltDeg: browSide.tiltDeg,
+    eyebrowArch: browSide.arch,
+    eyebrowThickness: browSide.thickness,
+    eyebrowWidth: browSide.width,
+    eyebrowSideConfig: {
+      mirrorSides: true,
+      left: { ...browSide },
+      right: { ...browSide },
+    },
+    // Plump warm-peachy round cartoon button nose sitting side-by-side with lower eyes
+    noseStyle: 'bulbous',
+    noseSize: 0.031,
+    noseScaleX: 1.04,
+    noseScaleY: 0.98,
+    noseScaleZ: 1.08,
+    noseOffsetY: -0.024,
+    noseOffsetZ: 0.006,
+    noseColor,
+    mouthSize: 0.88,
+    mouthOffsetY: -0.021,
+    mouthRecess: {
+      ...realisticBase.mouthRecess!,
+      width: 0.066,
+      height: 0.022,
+      depth: 0.026,
+      smileCurve: 0.009,
+      roundness: 2.0,
+      cornerSharpness: 0.94,
+      lipBevel: 0.0034,
+      lipPuff: 0.0014,
+      lipColor: '#C5745E',
+      lipTint: 0.24,
+      cavityColor: '#3D1B1A',
+      offsetY: -0.021,
+      tongue: {
+        ...realisticBase.mouthRecess!.tongue!,
+        enabled: false,
+      },
+      teeth: {
+        ...realisticBase.mouthRecess!.teeth!,
+        archMode: 'upperOnly',
+        toothCount: 6,
+        widthScale: 1.28,
+        heightScale: 1.32,
+      },
+    },
+  };
+}
+
 export const CHARACTER_PRESETS: CharacterPresetInfo[] = [
-  // ---- HUMANS (Standard Humanoid first, preserving Adventurer Hero & Forest Elf) ----
+  // ---- HUMANS (Stylized blueprint first, Realistic preserved right beside it) ----
+  {
+    id: 'stylizedHumanoid',
+    name: 'Stylized Humanoid',
+    subtitle: 'Gentle shoulder drape, curvy languid torso flow & sculpted stylized face',
+    accentHex: '#F59E0B',
+    group: 'hero',
+    category: 'humans',
+    build: () => {
+      const base = createDefaultCharacterDoc();
+      return {
+        ...base,
+        presetId: 'stylizedHumanoid',
+        ...makeStylizedHumanBase(
+          '#DD9E7B',
+          '#D69674',
+          '#D18E6D',
+          '#D68D6D',
+          'sweptSidePart',
+          '#1B1411',
+          '#18120F',
+          '#3B2114'
+        ),
+      };
+    },
+  },
   {
     id: 'standardHumanoid',
-    name: 'Standard Humanoid',
-    subtitle: 'Sculpted jaw, defined facial placement, ankle-tapered legs & full thick hair',
+    name: 'Realistic Humanoid',
+    subtitle: 'Classic balanced shoulders, sculpted jaw, ankle-tapered legs & full thick hair',
     accentHex: '#2563EB',
     group: 'hero',
     category: 'humans',
@@ -400,13 +723,13 @@ export const CHARACTER_PRESETS: CharacterPresetInfo[] = [
         presetId: 'standardHumanoid',
         ...makeHeroHumanAestheticBase(
           '#F2C6A0',
-          '#E7B892',
-          '#2563EB',
-          '#1D4ED8',
-          '#334155',
-          '#475569',
-          '#292524',
-          '#C68642',
+          '#ECC09B',
+          '#F2C6A0',
+          '#F2C6A0',
+          '#F2C6A0',
+          '#F2C6A0',
+          '#EDBE98',
+          '#E5B48D',
           '#E3B088',
           'sidePart',
           '#010913',
@@ -1135,13 +1458,13 @@ export const CHARACTER_PRESETS: CharacterPresetInfo[] = [
         presetId: 'adventurer',
         ...makeHeroHumanAestheticBase(
           '#F3C7A4',
-          '#E7B892',
-          '#3B82F6',
-          '#2563EB',
-          '#334155',
-          '#475569',
-          '#3B2F2F',
-          '#C68642',
+          '#ECC09B',
+          '#F3C7A4',
+          '#F3C7A4',
+          '#F3C7A4',
+          '#F3C7A4',
+          '#EEBE99',
+          '#E5B48D',
           '#E3B088',
           'spikyTufts',
           '#5C3A21',
@@ -1162,12 +1485,12 @@ export const CHARACTER_PRESETS: CharacterPresetInfo[] = [
       const base = createDefaultCharacterDoc();
       const elfBase = makeHeroHumanAestheticBase(
         '#F6D6BA',
-        '#EBC4A4',
-        '#1F9D63',
-        '#15803D',
-        '#3F2E21',
-        '#5C4033',
-        '#292524',
+        '#F0CEB0',
+        '#F6D6BA',
+        '#F6D6BA',
+        '#F6D6BA',
+        '#F6D6BA',
+        '#F0CBB0',
         '#D4A682',
         '#E8B894',
         'ponytail',
@@ -1253,11 +1576,11 @@ export const CHARACTER_PRESETS: CharacterPresetInfo[] = [
           ...elfBase.lowerLeg!,
           startRadius: 0.052,
           midRadius: 0.044,
-          endRadius: 0.056,
+          endRadius: 0.036,
           length: 0.36,
         },
         handScale: 1.05,
-        footScale: 1.2,
+        footScale: 0.84,
         earStyle: 'elfPointed',
         earSize: 1.38,
         earTilt: 0.28,
@@ -1485,3 +1808,73 @@ export function createCharacterPresetDoc(id: CharacterPresetId): CharacterMakerD
   const found = CHARACTER_PRESETS.find((p) => p.id === id) ?? CHARACTER_PRESETS[0];
   return found.build();
 }
+
+/**
+ * Switches a humanoid character cleanly between the Stylized languid cartoon blueprint
+ * and the preserved Realistic blueprint while retaining skin/hair/eye colors and wardrobe.
+ */
+export function applyHumanoidStyleToDoc(
+  current: CharacterMakerDoc,
+  style: 'stylized' | 'realistic'
+): CharacterMakerDoc {
+  const targetPresetId: CharacterPresetId =
+    style === 'stylized' ? 'stylizedHumanoid' : 'standardHumanoid';
+  const fresh = createCharacterPresetDoc(targetPresetId);
+  const skin = current.head.color;
+  const neckSkin = current.neck.color;
+  const torsoCol = current.torso.color;
+  const bellyCol = current.belly.color;
+  const hipsCol = current.hips.color;
+  const upperArmCol = current.upperArm.color;
+  const lowerArmCol = current.lowerArm.color;
+  const upperLegCol = current.upperLeg.color;
+  const lowerLegCol = current.lowerLeg.color;
+
+  return {
+    ...fresh,
+    humanoidStyle: style,
+    presetId: targetPresetId,
+    head: { ...fresh.head, color: skin },
+    headCrown: fresh.headCrown ? { ...fresh.headCrown, color: skin } : undefined,
+    headJaw: fresh.headJaw ? { ...fresh.headJaw, color: skin } : undefined,
+    neck: { ...fresh.neck, color: neckSkin },
+    torso: { ...fresh.torso, color: torsoCol },
+    belly: { ...fresh.belly, color: bellyCol },
+    hips: { ...fresh.hips, color: hipsCol },
+    upperArm: { ...fresh.upperArm, color: upperArmCol },
+    lowerArm: { ...fresh.lowerArm, color: lowerArmCol },
+    upperLeg: { ...fresh.upperLeg, color: upperLegCol },
+    lowerLeg: { ...fresh.lowerLeg, color: lowerLegCol },
+    earColor: current.earColor,
+    extremityTipColor: current.extremityTipColor,
+    hairStyle:
+      style === 'stylized' && current.hairStyle === 'sidePart'
+        ? 'sweptSidePart'
+        : style === 'realistic' && current.hairStyle === 'sweptSidePart'
+          ? 'sidePart'
+          : current.hairStyle,
+    hairColor: current.hairColor,
+    hairAccentColor: current.hairAccentColor,
+    hairConfig:
+      style === 'stylized' && current.hairStyle === 'sidePart'
+        ? createHairPresetConfig('sweptSidePart')
+        : style === 'realistic' && current.hairStyle === 'sweptSidePart'
+          ? createHairPresetConfig('sidePart')
+          : current.hairConfig,
+    irisColor: current.irisColor,
+    eyebrowColor: current.eyebrowColor,
+    eyelidColor: current.eyelidColor,
+    eyeSideConfig: fresh.eyeSideConfig
+      ? {
+          ...fresh.eyeSideConfig,
+          left: { ...fresh.eyeSideConfig.left, irisColor: current.irisColor, eyelidColor: current.eyelidColor },
+          right: { ...fresh.eyeSideConfig.right, irisColor: current.irisColor, eyelidColor: current.eyelidColor },
+        }
+      : undefined,
+    facialHair: current.facialHair,
+    wardrobe: current.wardrobe,
+    wardrobeConformNonce: (current.wardrobeConformNonce ?? 0) + 1,
+    voiceProfile: current.voiceProfile,
+  };
+}
+

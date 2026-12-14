@@ -21,6 +21,7 @@ import {
   Paintbrush,
   Plus,
   Redo2,
+  RotateCcw,
   Save,
   SlidersHorizontal,
   Sparkles,
@@ -44,6 +45,7 @@ import type {
   MakerStore,
 } from '../../store/useMakerStore';
 import {
+  applyHumanoidStyleToDoc,
   buildAndExportCharacterDocToGlb,
   buildCharacterRigAndMesh,
   CHARACTER_PRESETS,
@@ -60,8 +62,14 @@ import {
 } from '../../three/characters/characterSegmentOverlay';
 import {
   hasSavedCharacterSpeciesDefault,
+  hasSavedRealisticHumanoidDefault,
+  hasSavedStylizedHumanoidDefault,
   resetCharacterSpeciesDefault,
+  resetRealisticHumanoidDefault,
+  resetStylizedHumanoidDefault,
   saveCharacterSpeciesDefault,
+  saveRealisticHumanoidDefault,
+  saveStylizedHumanoidDefault,
   useDefaultCharacterPresetsVersion,
 } from '../../utils/vaults/defaultCharacterPresets';
 import {
@@ -107,6 +115,10 @@ import {
   type CreatureTextureSettings,
 } from '../character/CreatureTextureModal';
 import { HumanoidSilhouettePicker } from './characterMaker/HumanoidSilhouettePicker';
+import {
+  mountCharacterMakerWardrobe,
+  type CharacterMakerWardrobeHandle,
+} from '../../three/clothing/conformingGarmentBuilder';
 import type {
   CharacterBodyPartKey,
   CharacterEarStyle,
@@ -147,8 +159,8 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
   onClose,
 }) => {
   const [editingAssetId, setEditingAssetId] = useState<string | null>(initialAssetId);
-  const [charName, setCharName] = useState<string>('Standard Humanoid');
-  const [doc, setDoc] = useState<CharacterMakerDoc>(() => createCharacterPresetDoc('standardHumanoid'));
+  const [charName, setCharName] = useState<string>('Stylized Humanoid');
+  const [doc, setDoc] = useState<CharacterMakerDoc>(() => createCharacterPresetDoc('stylizedHumanoid'));
   const [showingSketchModal, setShowingSketchModal] = useState<boolean>(false);
   const [undoStack, setUndoStack] = useState<CharacterMakerDoc[]>([]);
   const [redoStack, setRedoStack] = useState<CharacterMakerDoc[]>([]);
@@ -337,6 +349,8 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
   const activeSpeciesId: CharacterPresetId = doc.presetId ?? 'standardHumanoid';
   const activeSpeciesInfo = CHARACTER_PRESETS.find((p) => p.id === activeSpeciesId) ?? CHARACTER_PRESETS[0];
   const hasCustomSpeciesDefault = hasSavedCharacterSpeciesDefault(activeSpeciesId);
+  const hasCustomStylizedDefault = hasSavedStylizedHumanoidDefault();
+  const hasCustomRealisticDefault = hasSavedRealisticHumanoidDefault();
 
   const applyPreset = (presetId: CharacterPresetId) => {
     const info = CHARACTER_PRESETS.find((p) => p.id === presetId);
@@ -380,6 +394,59 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
     setPaintStrokes([]);
     setPaintRedoStack([]);
     flashToast(`Reset "${activeSpeciesInfo.name}" back to factory preset`);
+  };
+
+  const handleSaveAsHumanoidStyleDefault = (style: 'stylized' | 'realistic') => {
+    const targetPresetId: CharacterPresetId =
+      style === 'stylized' ? 'stylizedHumanoid' : 'standardHumanoid';
+    const strokesToSave = paintStrokes.length > 0 ? paintStrokes : undefined;
+    const docToSave: CharacterMakerDoc = {
+      ...doc,
+      presetId: targetPresetId,
+      humanoidStyle: style,
+      vertexPaintStrokes: strokesToSave,
+    };
+    if (style === 'stylized') {
+      saveStylizedHumanoidDefault(docToSave, charName);
+    } else {
+      saveRealisticHumanoidDefault(docToSave, charName);
+    }
+    updateDoc(
+      (prev) => ({
+        ...prev,
+        presetId: targetPresetId,
+        humanoidStyle: style,
+      }),
+      false
+    );
+    flashToast(
+      style === 'stylized'
+        ? 'Saved as Stylized Default! Internal AI will draw on this for Stylized characters.'
+        : 'Saved as Realistic Default! Internal AI will draw on this for Realistic characters.'
+    );
+  };
+
+  const handleResetHumanoidStyleDefault = (style: 'stylized' | 'realistic') => {
+    const targetPresetId: CharacterPresetId =
+      style === 'stylized' ? 'stylizedHumanoid' : 'standardHumanoid';
+    if (style === 'stylized') {
+      resetStylizedHumanoidDefault();
+    } else {
+      resetRealisticHumanoidDefault();
+    }
+    if (doc.presetId === targetPresetId) {
+      const factoryInfo = CHARACTER_PRESETS.find((p) => p.id === targetPresetId);
+      if (factoryInfo) {
+        updateDoc(() => factoryInfo.build(), true);
+        setPaintStrokes([]);
+        setPaintRedoStack([]);
+      }
+    }
+    flashToast(
+      style === 'stylized'
+        ? 'Reset Stylized Default back to factory'
+        : 'Reset Realistic Default back to factory'
+    );
   };
 
   const randomizeCharacter = () => {
@@ -426,6 +493,7 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
     controls: OrbitControls;
     charHolder: THREE.Group;
     built: BuiltCharacterAsset | null;
+    wardrobeHandle: CharacterMakerWardrobeHandle | null;
     rigController: ProceduralRigController | null;
     skeletonHelper: THREE.SkeletonHelper | null;
     segmentOverlay: CharacterSegmentOverlayController | null;
@@ -499,7 +567,7 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftwareGl ? 1 : 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 0.92;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
@@ -510,14 +578,14 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
     const camera = new THREE.PerspectiveCamera(40, width / Math.max(1, height), 0.05, 120);
     camera.position.set(1.65, 1.35, 2.75);
 
-    const hemi = new THREE.HemisphereLight('#F6FBF4', '#1E3326', 0.98);
-    const key = new THREE.DirectionalLight('#FFF7E8', 1.85);
+    const hemi = new THREE.HemisphereLight('#F6FBF4', '#1E3326', 0.58);
+    const key = new THREE.DirectionalLight('#FFF7E8', 1.22);
     key.position.set(4.5, 7.5, 5.5);
     key.castShadow = !isSoftwareGl;
     key.shadow.mapSize.set(1024, 1024);
     key.shadow.camera.near = 0.5;
     key.shadow.camera.far = 20;
-    const rim = new THREE.DirectionalLight('#A7F3D0', 0.68);
+    const rim = new THREE.DirectionalLight('#A7F3D0', 0.44);
     rim.position.set(-4, 3.5, -4);
     scene.add(hemi, key, rim);
 
@@ -568,6 +636,7 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
       controls,
       charHolder,
       built: null as BuiltCharacterAsset | null,
+      wardrobeHandle: null as CharacterMakerWardrobeHandle | null,
       rigController: null as ProceduralRigController | null,
       skeletonHelper: null as THREE.SkeletonHelper | null,
       segmentOverlay: null as CharacterSegmentOverlayController | null,
@@ -925,6 +994,8 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
       window.removeEventListener('pointercancel', onPointerUp);
       state.segmentOverlay?.dispose();
       state.segmentOverlay = null;
+      state.wardrobeHandle?.dispose();
+      state.wardrobeHandle = null;
       state.paintSession.dispose(scene);
       state.furDensitySession.dispose(scene);
       state.controls.dispose();
@@ -1008,7 +1079,13 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
     const st = studioRef.current;
     if (!st) return;
 
-    const docStructureKey = JSON.stringify({ ...doc, handGrip: undefined, voiceProfile: undefined });
+    const docStructureKey = JSON.stringify({
+      ...doc,
+      handGrip: undefined,
+      voiceProfile: undefined,
+      wardrobe: undefined,
+      wardrobeConformNonce: undefined,
+    });
     if (
       st.built &&
       st.rigController &&
@@ -1031,7 +1108,9 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
 
     const timer = window.setTimeout(() => {
       lastBuiltStructureKeyRef.current = docStructureKey;
-      const built = buildCharacterRigAndMesh(doc, targetRes, true);
+      st.wardrobeHandle?.dispose();
+      st.wardrobeHandle = null;
+      const built = buildCharacterRigAndMesh(doc, targetRes, true, false);
       st.segmentOverlay?.dispose();
       st.segmentOverlay = null;
       if (st.skeletonHelper) {
@@ -1130,6 +1209,9 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
         latestRef.current.activePart,
         latestRef.current.showPartHighlights
       );
+      if (doc.wardrobe && Object.values(doc.wardrobe).some(Boolean)) {
+        st.wardrobeHandle = mountCharacterMakerWardrobe(built.root, doc.wardrobe);
+      }
       setMeshStats({
         verts: built.vertexCount,
         tris: built.triangleCount,
@@ -1144,6 +1226,23 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
 
     return () => window.clearTimeout(timer);
   }, [doc, crispResMode, isSliderActive, syncPreviewGripProp]);
+
+  // Fast-path: mount/update conforming wardrobe & Reconform without rebuilding SDF body geometry
+  useEffect(() => {
+    const st = studioRef.current;
+    if (!st?.built?.root) return;
+    st.wardrobeHandle?.dispose();
+    st.wardrobeHandle = null;
+    if (doc.wardrobe && Object.values(doc.wardrobe).some(Boolean)) {
+      st.wardrobeHandle = mountCharacterMakerWardrobe(st.built.root, doc.wardrobe);
+    }
+  }, [doc.wardrobe, doc.wardrobeConformNonce]);
+
+  const handleReconformWardrobe = useCallback(() => {
+    if (!doc.wardrobe || !Object.values(doc.wardrobe).some(Boolean)) return;
+    updateDoc((d) => ({ ...d, wardrobeConformNonce: (d.wardrobeConformNonce ?? 0) + 1 }), false);
+    flashToast('Re-conformed clothing to current body shape');
+  }, [doc.wardrobe, flashToast, updateDoc]);
 
   // Toggle Preview Object in Hand without rebuilding character mesh
   useEffect(() => {
@@ -1533,8 +1632,19 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
     getSnapshot: () => ({
       name: charName,
       presetId: doc.presetId,
+      humanoidStyle:
+        doc.humanoidStyle ?? (doc.presetId === 'stylizedHumanoid' ? 'stylized' : 'realistic'),
       shoulderWidth: doc.shoulderWidth,
+      shoulderDrape: doc.shoulderDrape,
+      bellyForwardCurve: doc.bellyForwardCurve,
       hipWidth: doc.hipWidth,
+      faceLowerWidth: doc.faceLowerWidth,
+      faceLowerSquareness: doc.faceLowerSquareness,
+      faceChinFlatten: doc.faceChinFlatten,
+      noseOffsetX: doc.noseOffsetX,
+      materialFinish: doc.materialFinish,
+      detailMaterials: doc.detailMaterials,
+      hairStyle: doc.hairStyle,
       earStyle: doc.earStyle,
       tailStyle: doc.tailStyle,
     }),
@@ -1542,7 +1652,8 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
       const res = sanitizeCharacterMakerResult(
         raw,
         options?.modifyExisting ? doc : undefined,
-        options?.characterGuide
+        options?.characterGuide,
+        options?.prompt
       );
       setUndoStack((u) => [...u.slice(-24), doc]);
       if (!options?.modifyExisting) {
@@ -1552,6 +1663,12 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
         options?.modifyExisting && typeof raw.name !== 'string' ? charName : res.name
       );
       setDoc(res.doc);
+      setPaintStrokes(
+        Array.isArray(res.doc.vertexPaintStrokes)
+          ? (JSON.parse(JSON.stringify(res.doc.vertexPaintStrokes)) as VertexPaintStroke[])
+          : []
+      );
+      setPaintRedoStack([]);
       flashToast(res.summary);
       return res.summary;
     },
@@ -2111,6 +2228,110 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
                 </div>
               )}
 
+              {/* Humanoid Body Style Switcher: Stylized (New Blueprint) vs Realistic (Classic) */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5]">
+                    Body Style
+                  </span>
+                  <span className="text-[9px] font-bold text-[#3C5C47] dark:text-[#8FB29C]">
+                    {(doc.humanoidStyle ?? (doc.presetId === 'stylizedHumanoid' ? 'stylized' : 'realistic')) === 'stylized'
+                      ? 'Gentle Drape'
+                      : 'Classic'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      { id: 'stylized', label: 'Stylized', isCustom: hasCustomStylizedDefault },
+                      { id: 'realistic', label: 'Realistic', isCustom: hasCustomRealisticDefault },
+                    ] as const
+                  ).map((st) => {
+                    const activeStyle =
+                      doc.humanoidStyle ??
+                      (doc.presetId === 'stylizedHumanoid' ? 'stylized' : 'realistic');
+                    const isSelected = activeStyle === st.id;
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => {
+                          updateDoc((d) => applyHumanoidStyleToDoc(d, st.id), true);
+                          setToast(
+                            st.id === 'stylized'
+                              ? st.isCustom
+                                ? 'Switched to your saved Stylized Default silhouette'
+                                : 'Switched to Stylized silhouette'
+                              : st.isCustom
+                                ? 'Switched to your saved Realistic Default silhouette'
+                                : 'Switched to Realistic silhouette'
+                          );
+                        }}
+                        className={`py-1.5 px-2 rounded-xl text-[11px] font-black border-2 transition-colors inline-flex items-center justify-center gap-1 ${
+                          isSelected
+                            ? 'bg-[#F3C454] text-[#171C18] border-[#2F503B] shadow-sm'
+                            : 'bg-[#E6F0E4] dark:bg-[#15251B] text-slate-800 dark:text-[#CBE0D2] border-[#365B43] hover:border-[#F3C454]'
+                        }`}
+                      >
+                        <span>{st.label}</span>
+                        {st.isCustom && (
+                          <span
+                            title="Custom default saved (AI draws on this)"
+                            className="text-[10px] leading-none"
+                          >
+                            ★
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div className="flex items-center gap-1 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => handleSaveAsHumanoidStyleDefault('stylized')}
+                      title="Save current character as Stylized Default (used by Stylized presets & internal AI)"
+                      className="flex-1 min-w-0 py-1 px-1.5 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43] hover:border-[#F3C454] text-[10px] font-extrabold text-[#1D8A52] dark:text-[#F3C454] truncate text-center transition-colors"
+                    >
+                      {hasCustomStylizedDefault ? '★ Update Stylized' : 'Save Stylized Def'}
+                    </button>
+                    {hasCustomStylizedDefault && (
+                      <button
+                        type="button"
+                        onClick={() => handleResetHumanoidStyleDefault('stylized')}
+                        title="Reset Stylized Default back to factory"
+                        aria-label="Reset Stylized Default to Factory"
+                        className="h-6 w-6 shrink-0 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43] text-[#3C5C47] dark:text-[#9CB8A5] hover:text-rose-500 flex items-center justify-center transition-colors"
+                      >
+                        <RotateCcw size={10} />
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => handleSaveAsHumanoidStyleDefault('realistic')}
+                      title="Save current character as Realistic Default (used by Realistic presets & internal AI)"
+                      className="flex-1 min-w-0 py-1 px-1.5 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43] hover:border-[#F3C454] text-[10px] font-extrabold text-[#1D8A52] dark:text-[#F3C454] truncate text-center transition-colors"
+                    >
+                      {hasCustomRealisticDefault ? '★ Update Realistic' : 'Save Realistic Def'}
+                    </button>
+                    {hasCustomRealisticDefault && (
+                      <button
+                        type="button"
+                        onClick={() => handleResetHumanoidStyleDefault('realistic')}
+                        title="Reset Realistic Default back to factory"
+                        aria-label="Reset Realistic Default to Factory"
+                        className="h-6 w-6 shrink-0 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43] text-[#3C5C47] dark:text-[#9CB8A5] hover:text-rose-500 flex items-center justify-center transition-colors"
+                      >
+                        <RotateCcw size={10} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               {/* Unified Species Preset Selector (Humans / Animals / Creatures) */}
               <div className="space-y-1">
                 <div className="flex items-center justify-between px-0.5">
@@ -2400,31 +2621,32 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
               </span>
             </div>
 
-            {/* Contextual Sub-Tabs when Sculpting (Clean 3-pill strip instead of cramped 6-col bar) */}
-            {isSculptMode && (
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
-                {(
-                  [
-                    { id: 'body', label: 'Segments' },
-                    { id: 'limbs', label: 'Hands & Feet' },
-                    { id: 'extras', label: 'Ears & Tail' },
-                  ] as const
-                ).map((sub) => (
-                  <button
-                    key={sub.id}
-                    type="button"
-                    onClick={() => setInspectorTab(sub.id)}
-                    className={`py-1.5 px-2 rounded-lg text-[11px] font-black transition-colors whitespace-nowrap ${
-                      inspectorTab === sub.id
-                        ? 'bg-[#F3C454] text-[#171C18] border border-[#2F503B] shadow-sm'
-                        : 'text-slate-800 dark:text-[#DCE8DC] hover:bg-[#C3D8BF] dark:hover:bg-[#1B2F23]'
-                    }`}
-                  >
-                    {sub.label}
-                  </button>
-                ))}
-              </div>
-            )}
+            {/* Top-Right Inspector Area Tabs (Always accessible: Segments, Hands & Feet, Ears & Tail, Face, Hair & Coat, Paint) */}
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
+              {(
+                [
+                  { id: 'body', label: 'Segments' },
+                  { id: 'limbs', label: 'Hands & Feet' },
+                  { id: 'extras', label: 'Ears & Tail' },
+                  { id: 'eyes', label: 'Face' },
+                  { id: 'coat', label: 'Hair & Coat' },
+                  { id: 'paint', label: 'Paint' },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => setInspectorTab(sub.id)}
+                  className={`py-1.5 px-2 rounded-lg text-[11px] font-black transition-colors whitespace-nowrap ${
+                    inspectorTab === sub.id
+                      ? 'bg-[#F3C454] text-[#171C18] border border-[#2F503B] shadow-sm'
+                      : 'text-slate-800 dark:text-[#DCE8DC] hover:bg-[#C3D8BF] dark:hover:bg-[#1B2F23]'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3.5 maker-scroll">
@@ -2440,6 +2662,7 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
                 renderSliderRow={renderSliderRow}
                 renderColorRow={renderColorRow}
                 renderBrowRidgeToolSection={renderBrowRidgeToolSection}
+                onReconformWardrobe={handleReconformWardrobe}
               />
             )}
             {inspectorTab === 'limbs' && (

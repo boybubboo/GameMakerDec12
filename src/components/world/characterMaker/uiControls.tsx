@@ -2,9 +2,12 @@ import React from 'react';
 import type {
   CharacterBrowRidgeSculptConfig,
   CharacterBrowRidgeSideConfig,
+  CharacterDetailMaterialSpec,
+  CharacterDetailMaterialsConfig,
   CharacterMakerDoc,
 } from '../../../types/maker';
 import { resolveCharacterExtras, type ResolvedCharacterExtras } from '../../../three/characterMakerBuilder';
+import { DETAIL_FINISH_PRESETS } from '../../../three/characterMaker/materials';
 import { COLOR_SWATCHES } from './constants';
 
 export type SliderRowRenderer = (
@@ -163,6 +166,149 @@ export const renderColorRowControl: ColorRowRenderer = (label, value, onChange) 
     </div>
   </div>
 );
+
+export type DetailMaterialKey = keyof CharacterDetailMaterialsConfig;
+
+export interface DetailTextureControlsProps {
+  doc: CharacterMakerDoc;
+  ext: ResolvedCharacterExtras;
+  detailKey: DetailMaterialKey;
+  title?: string;
+  grainLabel?: string;
+  updateDoc: DocUpdater;
+  renderSliderRow: SliderRowRenderer;
+}
+
+export const DetailTextureControls: React.FC<DetailTextureControlsProps> = ({
+  doc,
+  ext,
+  detailKey,
+  title = 'Texture & Finish',
+  grainLabel = 'Surface Grain',
+  updateDoc,
+  renderSliderRow,
+}) => {
+  const current: CharacterDetailMaterialSpec = ext.detailMaterials[detailKey];
+  const isCustom = Boolean(doc.detailMaterials?.[detailKey]);
+  // Invert roughness so left (0%) = Matte, right (100%) = Mirror Shiny
+  const shininessPct = Math.round(((0.98 - current.roughness) / (0.98 - 0.05)) * 100);
+  const finishTag =
+    current.metalness >= 0.55
+      ? 'Metallic'
+      : current.roughness >= 0.78
+        ? 'Matte'
+        : current.roughness >= 0.55
+          ? 'Clay'
+          : current.roughness >= 0.34
+            ? 'Satin'
+            : current.roughness >= 0.18
+              ? 'Silk'
+              : 'Glossy';
+
+  const patchSpec = (patch: Partial<CharacterDetailMaterialSpec>, record = false) =>
+    updateDoc((d) => {
+      const resolved = resolveCharacterExtras(d).detailMaterials[detailKey];
+      return {
+        ...d,
+        detailMaterials: {
+          ...(d.detailMaterials ?? {}),
+          [detailKey]: {
+            ...resolved,
+            ...patch,
+          },
+        },
+      };
+    }, record);
+
+  const resetSpec = () =>
+    updateDoc((d) => {
+      const nextDm = { ...(d.detailMaterials ?? {}) };
+      delete nextDm[detailKey];
+      return {
+        ...d,
+        detailMaterials: Object.keys(nextDm).length > 0 ? nextDm : undefined,
+      };
+    }, true);
+
+  return (
+    <div className="space-y-2 pt-2 border-t border-[#365B43]/60">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB0A3]">
+          {title} · <span className="text-[#1D8A52] dark:text-[#F3C454]">{finishTag}</span>
+        </span>
+        {isCustom && (
+          <button
+            type="button"
+            onClick={resetSpec}
+            className="px-2 py-0.5 rounded-lg bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] text-[10px] font-bold hover:border-[#F3C454]"
+          >
+            Reset
+          </button>
+        )}
+      </div>
+      <div className="grid grid-cols-3 gap-1">
+        {DETAIL_FINISH_PRESETS.map((preset) => {
+          const active =
+            current.preset === preset.id &&
+            Math.abs(current.roughness - preset.roughness) < 0.08 &&
+            Math.abs(current.metalness - preset.metalness) < 0.15;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() =>
+                patchSpec(
+                  {
+                    preset: preset.id,
+                    roughness: preset.roughness,
+                    metalness: preset.metalness,
+                    textureGrain: preset.textureGrain,
+                  },
+                  true
+                )
+              }
+              className={`py-1 px-1.5 rounded-lg text-[10px] font-extrabold border truncate transition-colors ${
+                active
+                  ? 'bg-[#F3C454] text-[#171C18] border-[#2F503B]'
+                  : 'bg-[#E6F0E4] dark:bg-[#1B2F23] border-[#365B43] text-slate-900 dark:text-[#EFE9DB] hover:border-[#F3C454]'
+              }`}
+            >
+              {preset.label}
+            </button>
+          );
+        })}
+      </div>
+      {renderSliderRow(
+        `Matte ↔ Shiny (${shininessPct}%)`,
+        Number((1.03 - current.roughness).toFixed(2)),
+        0.05,
+        0.98,
+        0.02,
+        (val) =>
+          patchSpec({
+            preset: undefined,
+            roughness: Number(Math.max(0.05, Math.min(0.98, 1.03 - val)).toFixed(2)),
+          })
+      )}
+      {renderSliderRow(
+        'Metallic Sheen',
+        current.metalness,
+        0,
+        1.0,
+        0.05,
+        (val) => patchSpec({ preset: undefined, metalness: val })
+      )}
+      {renderSliderRow(
+        grainLabel,
+        current.textureGrain,
+        0,
+        1.0,
+        0.04,
+        (val) => patchSpec({ textureGrain: val })
+      )}
+    </div>
+  );
+};
 
 export interface BrowRidgeToolSectionProps {
   doc: CharacterMakerDoc;

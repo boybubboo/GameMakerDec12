@@ -94,6 +94,11 @@ export function saveCharacterSpeciesDefault(
 ) {
   const current = loadDefaultCharacterPresets();
   const clonedDoc = JSON.parse(JSON.stringify({ ...doc, presetId })) as CharacterMakerDoc;
+  if (presetId === 'stylizedHumanoid') {
+    clonedDoc.humanoidStyle = 'stylized';
+  } else if (presetId === 'standardHumanoid') {
+    clonedDoc.humanoidStyle = 'realistic';
+  }
   const next: Partial<Record<CharacterPresetId, SavedDefaultCharacterEntry>> = {
     ...current,
     [presetId]: {
@@ -112,6 +117,47 @@ export function resetCharacterSpeciesDefault(presetId: CharacterPresetId) {
   const next = { ...current };
   delete next[presetId];
   persistDefaultCharacterPresets(next);
+}
+
+export function getSavedStylizedHumanoidDefault(): CharacterMakerDoc | null {
+  return getSavedCharacterSpeciesDefault('stylizedHumanoid');
+}
+
+export function getSavedRealisticHumanoidDefault(): CharacterMakerDoc | null {
+  return getSavedCharacterSpeciesDefault('standardHumanoid');
+}
+
+export function hasSavedStylizedHumanoidDefault(): boolean {
+  return hasSavedCharacterSpeciesDefault('stylizedHumanoid');
+}
+
+export function hasSavedRealisticHumanoidDefault(): boolean {
+  return hasSavedCharacterSpeciesDefault('standardHumanoid');
+}
+
+export function saveStylizedHumanoidDefault(doc: CharacterMakerDoc, name?: string) {
+  saveCharacterSpeciesDefault('stylizedHumanoid', doc, name);
+}
+
+export function saveRealisticHumanoidDefault(doc: CharacterMakerDoc, name?: string) {
+  saveCharacterSpeciesDefault('standardHumanoid', doc, name);
+}
+
+export function resetStylizedHumanoidDefault() {
+  resetCharacterSpeciesDefault('stylizedHumanoid');
+}
+
+export function resetRealisticHumanoidDefault() {
+  resetCharacterSpeciesDefault('standardHumanoid');
+}
+
+export function getSavedCharacterStyleEntry(
+  style: 'stylized' | 'realistic'
+): SavedDefaultCharacterEntry | null {
+  const presetId: CharacterPresetId =
+    style === 'stylized' ? 'stylizedHumanoid' : 'standardHumanoid';
+  const map = loadDefaultCharacterPresets();
+  return map[presetId] ?? null;
 }
 
 export function useDefaultCharacterPresetsVersion(): number {

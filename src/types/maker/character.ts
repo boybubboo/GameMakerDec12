@@ -186,6 +186,7 @@ export type CharacterHairStyle =
   // Male / Unisex styles
   | 'shortCrop'
   | 'sidePart'
+  | 'sweptSidePart'
   | 'pompadour'
   | 'messySpiky'
   | 'undercut'
@@ -493,7 +494,37 @@ export type CharacterMouthStyle =
 
 export type CharacterMaterialFinish = 'clay' | 'toonSatin' | 'glossySlime' | 'velvetCreature';
 
+export type CharacterSurfaceFinishPreset =
+  | 'matte'
+  | 'clay'
+  | 'satin'
+  | 'silk'
+  | 'glossy'
+  | 'metallic';
+
+export interface CharacterDetailMaterialSpec {
+  preset?: CharacterSurfaceFinishPreset;
+  /** 0.06 = glossy shiny .. 0.98 = soft flat matte */
+  roughness: number;
+  /** 0 = dielectric .. 1 = full metal */
+  metalness: number;
+  /** 0 = smooth solid .. 1 = procedural strand/organic grain bump & specular variation */
+  textureGrain: number;
+}
+
+export interface CharacterDetailMaterialsConfig {
+  body?: CharacterDetailMaterialSpec;
+  hair?: CharacterDetailMaterialSpec;
+  facialHair?: CharacterDetailMaterialSpec;
+  eyebrows?: CharacterDetailMaterialSpec;
+  nose?: CharacterDetailMaterialSpec;
+  spikes?: CharacterDetailMaterialSpec;
+  addons?: CharacterDetailMaterialSpec;
+  coat?: CharacterDetailMaterialSpec;
+}
+
 export type CharacterPresetId =
+  | 'stylizedHumanoid'
   | 'standardHumanoid'
   | 'adventurer'
   | 'forestElf'
@@ -509,12 +540,18 @@ export type CharacterPresetId =
   | 'storyOwl'
   | 'storyTweety';
 
+export type HumanoidBodyStyle = 'stylized' | 'realistic';
+
 export type CharacterBellyPatchShape = 'oval' | 'chestBib' | 'teardrop' | 'shield' | 'hourglass';
 
 export interface CharacterMakerDoc {
   version: 1;
   presetId?: CharacterPresetId;
+  /** Humanoid silhouette style family ('stylized' languid cartoon blueprint vs 'realistic' athletic blueprint) */
+  humanoidStyle?: HumanoidBodyStyle;
   materialFinish: CharacterMaterialFinish;
+  /** Per-detail surface finish & texture controls (Matte <-> Shiny, Metallic, Grain/Strands) */
+  detailMaterials?: CharacterDetailMaterialsConfig;
   sculptData?: MonsterSculptData;
   /** Global smooth minimum blending radius k (0.015..0.18m) */
   blendSmoothness: number;
@@ -522,6 +559,10 @@ export interface CharacterMakerDoc {
   shoulderWidth: number;
   /** Vertical offset for shoulder / arm join height in meters (-0.08..0.18, default 0) */
   shoulderHeightOffset?: number;
+  /** 0 = defined square shoulders, 1 = soft sloping vulnerable shoulder drape */
+  shoulderDrape?: number;
+  /** 0 = neutral torso axis, 1 = gentle curvy cartoon forward belly flow without widening sides */
+  bellyForwardCurve?: number;
   hipWidth: number;
   armSpreadDeg: number; // T-pose / A-pose bind spread angle downward (5..55 deg)
   legStanceWidth: number;
@@ -563,6 +604,22 @@ export interface CharacterMakerDoc {
   cheekPosX?: number;
   /** Forward/back depth offset for cheek puffs in meters */
   cheekPosZ?: number;
+  /** 0..1 gentle sunken eye socket concavity so brow and cheeks stand out in 3D relief */
+  faceEyeSocketDepth?: number;
+  /** 0..1 soft organic nasolabial/cheek valley flowing from bottom of nose toward sides of mouth */
+  faceCheekRecessDepth?: number;
+  /** 0..1 soft rounded malar cheekbone fullness standing proud beside sockets & cheek recesses */
+  faceCheekFullness?: number;
+  /** 0..1 subtle 3D lip cushion, philtrum, mouth corner dimples & chin contour dimension */
+  faceMouthDimension?: number;
+  /** 0..1 soft rounded brow & forehead plane over the eye sockets */
+  faceBrowSoftness?: number;
+  /** -0.45..1.0 subtle whole-head lower-face width stretch (bottom extends smoothly while upper/mid head reacts) */
+  faceLowerWidth?: number;
+  /** 0..1.25 soft curved-rectangle / bottom-heavy squircle fullness along lower cheeks & jaw corners */
+  faceLowerSquareness?: number;
+  /** -0.35..1.25 lifts center chin base & levels corners into a soft nearly-horizontal curved-square head base */
+  faceChinFlatten?: number;
   /** Sculpted fleshy brow ridges arching over the eyes and tapering smoothly into the nose bridge and cheeks */
   browRidgeEnabled?: boolean;
   /** Size / arch scale of the brow ridge (0.5..2.2, default 1.0) */
@@ -746,6 +803,7 @@ export interface CharacterMakerDoc {
   noseScaleX?: number;
   noseScaleY?: number;
   noseScaleZ?: number;
+  noseOffsetX?: number;
   noseOffsetY?: number;
   noseOffsetZ?: number;
   noseColor?: string;
@@ -824,6 +882,10 @@ export interface CharacterMakerDoc {
   vertexPaintStrokes?: VertexPaintStroke[];
   /** Beard, Mustache, Sideburns & Painted-On Stubble configuration */
   facialHair?: CharacterFacialHairConfig;
+  /** Layered 3D conforming clothing wardrobe dressed directly in Character Maker */
+  wardrobe?: import('../clothing').CharacterWardrobe;
+  /** Monotonic nonce incremented when user clicks Reconform to force fresh surface contact projection */
+  wardrobeConformNonce?: number;
   /** Default procedural gibberish voice profile for Character Maker & NPC speech */
   voiceProfile?: import('./world').CharacterVoiceProfile;
 }

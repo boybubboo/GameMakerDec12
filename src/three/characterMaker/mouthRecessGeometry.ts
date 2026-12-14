@@ -43,6 +43,7 @@ export interface MouthRecessBuildParams {
   mouthAnchorZ: number;
   tipSkinPad: number;
   interiorFallback: THREE.Vector3;
+  deformHeadPoint?: (worldPt: THREE.Vector3) => THREE.Vector3;
 }
 
 export interface MouthRecessFrame {
@@ -395,6 +396,7 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
     mouthAnchorZ,
     tipSkinPad,
     interiorFallback,
+    deformHeadPoint,
   } = params;
 
   if (!config.enabled) return null;
@@ -436,7 +438,8 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
     V.applyAxisAngle(U, tiltRad).normalize();
   }
 
-  const C = surfHit.point.clone().addScaledVector(N, config.offsetZ);
+  const sdfCenter = surfHit.point.clone().addScaledVector(N, config.offsetZ);
+  const C = deformHeadPoint ? deformHeadPoint(sdfCenter.clone()) : sdfCenter.clone();
 
   // Pick a safe interior focus point inside head/muzzle for radial-converging SDF projection
   let interiorFocus = surfHit.point.clone().addScaledVector(N, -0.14);
@@ -810,12 +813,12 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
 
   const projectUVOnSkin = (u: number, v: number): ProjectedSkinSample => {
     rayStart
-      .copy(C)
+      .copy(sdfCenter)
       .addScaledVector(U, u * 1.04)
       .addScaledVector(V, v * 1.04)
       .addScaledVector(N, 0.11);
     const targetPt = rayVec
-      .copy(C)
+      .copy(sdfCenter)
       .addScaledVector(U, u * 0.86)
       .addScaledVector(V, v * 0.86)
       .addScaledVector(N, -0.14);
@@ -849,7 +852,7 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
 
     if (!hitPos) {
       const fb = evaluator.projectPointToSurface(
-        C.clone().addScaledVector(U, u).addScaledVector(V, v).addScaledVector(N, 0.09),
+        sdfCenter.clone().addScaledVector(U, u).addScaledVector(V, v).addScaledVector(N, 0.09),
         N.clone().negate(),
         18
       );
@@ -872,6 +875,10 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
       0
     );
     const color = new THREE.Color().setRGB(res.color[0], res.color[1], res.color[2], THREE.SRGBColorSpace);
+
+    if (deformHeadPoint) {
+      deformHeadPoint(hitPos);
+    }
 
     return {
       pos: hitPos,

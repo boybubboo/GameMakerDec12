@@ -86,13 +86,12 @@ test('humanoid presets follow hero jaw, ankle taper, facial placement, mouth rec
     assert.ok(doc.headJaw && doc.headJaw.endRadius > 0.08, `${presetId}: expected sculpted headJaw`);
     assert.ok(doc.mouthRecess?.enabled, `${presetId}: expected animated mouthRecess enabled`);
     assert.ok(
-      doc.lowerLeg.endRadius > doc.lowerLeg.midRadius,
-      `${presetId}: expected hero ankle flare (end ${doc.lowerLeg.endRadius} > mid ${doc.lowerLeg.midRadius})`
+      doc.lowerLeg.endRadius < doc.lowerLeg.midRadius,
+      `${presetId}: expected sleek tapered nude ankle (end ${doc.lowerLeg.endRadius} < mid ${doc.lowerLeg.midRadius})`
     );
-    const minFootScale = presetId === 'forestElf' ? 1.18 : 1.4;
     assert.ok(
-      doc.footScale >= minFootScale,
-      `${presetId}: expected grounded boot footScale >= ${minFootScale} (${doc.footScale})`
+      doc.footScale >= 0.78 && doc.footScale <= 0.96,
+      `${presetId}: expected sleek proportional bare footScale in [0.78..0.96] (${doc.footScale})`
     );
     assert.ok(
       doc.hairConfig && doc.hairConfig.left.fullness >= 1.48 && doc.hairConfig.right.fullness >= 1.48,
@@ -202,3 +201,492 @@ test('starter human templates default heroBody to StandardHumanoid', () => {
     );
   }
 });
+
+test('Stylized blueprint provides gentle shoulder drape, curvy belly flow, and toggles cleanly with Realistic', async () => {
+  const { applyHumanoidStyleToDoc } = await import('../characterMakerBuilder');
+  const stylized = createCharacterPresetDoc('stylizedHumanoid');
+  const realistic = createCharacterPresetDoc('standardHumanoid');
+
+  assert.equal(stylized.humanoidStyle, 'stylized');
+  assert.equal(realistic.humanoidStyle, 'realistic');
+  assert.ok((stylized.shoulderDrape ?? 0) >= 0.75, `Stylized should have gentle shoulder drape (${stylized.shoulderDrape})`);
+  assert.ok((stylized.bellyForwardCurve ?? 0) >= 0.5, `Stylized should have curvy forward belly flow (${stylized.bellyForwardCurve})`);
+  assert.ok(
+    stylized.shoulderWidth < realistic.shoulderWidth - 0.03,
+    `Stylized shoulders (${stylized.shoulderWidth}) should be gentler/narrower than Realistic (${realistic.shoulderWidth})`
+  );
+
+  // Customize colors & wardrobe, then toggle Stylized -> Realistic -> Stylized
+  stylized.hairColor = '#B91C1C';
+  stylized.head.color = '#D4A582';
+  stylized.wardrobe = {
+    head: { source: 'library', garmentKind: 'baseballCap', tailoring: { primaryColor: '#2563EB' } },
+  };
+  const switchedToRealistic = applyHumanoidStyleToDoc(stylized, 'realistic');
+  assert.equal(switchedToRealistic.humanoidStyle, 'realistic');
+  assert.equal(switchedToRealistic.hairColor, '#B91C1C');
+  assert.equal(switchedToRealistic.head.color, '#D4A582');
+  assert.equal(switchedToRealistic.wardrobe?.head?.garmentKind, 'baseballCap');
+  assert.ok(switchedToRealistic.shoulderWidth > stylized.shoulderWidth + 0.02);
+
+  const switchedBack = applyHumanoidStyleToDoc(switchedToRealistic, 'stylized');
+  assert.equal(switchedBack.humanoidStyle, 'stylized');
+  assert.equal(switchedBack.hairColor, '#B91C1C');
+  assert.equal(switchedBack.wardrobe?.head?.garmentKind, 'baseballCap');
+});
+
+test('Facial plane sculpting measurably recesses eye sockets and soft cheek valleys vs flat baseline', () => {
+  const flatDoc = createCharacterPresetDoc('stylizedHumanoid');
+  flatDoc.hairStyle = 'none';
+  flatDoc.faceEyeSocketDepth = 0;
+  flatDoc.faceCheekRecessDepth = 0;
+  flatDoc.faceCheekFullness = 0;
+  flatDoc.faceMouthDimension = 0;
+  flatDoc.faceBrowSoftness = 0;
+
+  const sculptedDoc = createCharacterPresetDoc('stylizedHumanoid');
+  sculptedDoc.hairStyle = 'none';
+  sculptedDoc.faceEyeSocketDepth = 0.85;
+  sculptedDoc.faceCheekRecessDepth = 0.85;
+  sculptedDoc.faceCheekFullness = 0.75;
+  sculptedDoc.faceMouthDimension = 0.75;
+
+  const measureFaceRegionZ = (doc: typeof flatDoc): { socketZ: number; cheekZ: number } => {
+    const built = buildCharacterRigAndMesh(doc, 36, false, false);
+    const body = built.root.getObjectByName('OrganicBodyMesh') as THREE.SkinnedMesh;
+    assert.ok(body);
+    const pos = body.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const headBone = built.bonesByName['Head'];
+    assert.ok(headBone);
+    built.root.updateMatrixWorld(true);
+    const headWorld = new THREE.Vector3();
+    headBone.getWorldPosition(headWorld);
+    const headR = doc.head.midRadius;
+    const eyeY = headWorld.y + doc.eyeHeight;
+    const eyeX = doc.eyeSpacing;
+
+    let socketSumZ = 0;
+    let socketCount = 0;
+    let cheekSumZ = 0;
+    let cheekCount = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      if (z <= headR * 0.4) continue;
+      const dxE = (Math.abs(x) - eyeX) / (headR * 0.26);
+      const dyE = (y - eyeY) / (headR * 0.20);
+      if (dxE * dxE + dyE * dyE < 1) {
+        socketSumZ += z;
+        socketCount++;
+      }
+      const dxC = (Math.abs(x) - headR * 0.46) / (headR * 0.24);
+      const dyC = (y - (eyeY - headR * 0.25)) / (headR * 0.20);
+      if (dxC * dxC + dyC * dyC < 1) {
+        cheekSumZ += z;
+        cheekCount++;
+      }
+    }
+    assert.ok(socketCount >= 4, `Expected eye socket surface vertices (got ${socketCount})`);
+    assert.ok(cheekCount >= 4, `Expected cheek surface vertices (got ${cheekCount})`);
+    return { socketZ: socketSumZ / socketCount, cheekZ: cheekSumZ / cheekCount };
+  };
+
+  const flat = measureFaceRegionZ(flatDoc);
+  const sculpted = measureFaceRegionZ(sculptedDoc);
+  assert.ok(
+    sculpted.socketZ < flat.socketZ - 0.004,
+    `Sculpted eye socket Z (${sculpted.socketZ.toFixed(4)}) should sit deeper than flat baseline (${flat.socketZ.toFixed(4)})`
+  );
+  assert.ok(
+    sculpted.cheekZ - sculpted.socketZ > flat.cheekZ - flat.socketZ + 0.005,
+    `Sculpted cheek-to-socket relief (${(sculpted.cheekZ - sculpted.socketZ).toFixed(4)}) should stand prouder than flat (${(flat.cheekZ - flat.socketZ).toFixed(4)})`
+  );
+});
+
+test('Lower face width and curved-rectangle controls deform whole head smoothly without seams and keep ears aligned', () => {
+  const realistic = createCharacterPresetDoc('standardHumanoid');
+  assert.equal(realistic.faceLowerWidth ?? 0, 0);
+  assert.equal(realistic.faceLowerSquareness ?? 0, 0);
+
+  const ovalDoc = createCharacterPresetDoc('stylizedHumanoid');
+  ovalDoc.hairStyle = 'none';
+  ovalDoc.faceLowerWidth = 0;
+  ovalDoc.faceLowerSquareness = 0;
+
+  const wideRectDoc = createCharacterPresetDoc('stylizedHumanoid');
+  wideRectDoc.hairStyle = 'none';
+  wideRectDoc.faceLowerWidth = 0.72;
+  wideRectDoc.faceLowerSquareness = 0.95;
+
+  const measureHeadSlices = (doc: typeof ovalDoc) => {
+    const built = buildCharacterRigAndMesh(doc, 36, false, false);
+    const body = built.root.getObjectByName('OrganicBodyMesh') as THREE.SkinnedMesh;
+    const leftEar = built.root.getObjectByName('SculptedLeftEar') as THREE.Mesh;
+    assert.ok(body && leftEar);
+    built.root.updateMatrixWorld(true);
+    const pos = body.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const headBone = built.bonesByName['Head'];
+    assert.ok(headBone);
+    const headPos = new THREE.Vector3();
+    headBone.getWorldPosition(headPos);
+    const headR = doc.head.midRadius;
+
+    let jawMaxX = 0;
+    let midMaxX = 0;
+    let templeMaxX = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const ax = Math.abs(pos.getX(i));
+      const y = pos.getY(i);
+      if (y < headPos.y - headR * 0.25 && y > headPos.y - headR * 0.95) {
+        if (ax > jawMaxX) jawMaxX = ax;
+      } else if (y >= headPos.y - headR * 0.15 && y <= headPos.y + headR * 0.15) {
+        if (ax > midMaxX) midMaxX = ax;
+      } else if (y > headPos.y + headR * 0.25 && y < headPos.y + headR * 0.65) {
+        if (ax > templeMaxX) templeMaxX = ax;
+      }
+    }
+    const earWorld = new THREE.Vector3();
+    leftEar.getWorldPosition(earWorld);
+    return { jawMaxX, midMaxX, templeMaxX, earX: Math.abs(earWorld.x) };
+  };
+
+  const oval = measureHeadSlices(ovalDoc);
+  const wideRect = measureHeadSlices(wideRectDoc);
+
+  const jawGain = wideRect.jawMaxX - oval.jawMaxX;
+  const midGain = wideRect.midMaxX - oval.midMaxX;
+  const templeGain = wideRect.templeMaxX - oval.templeMaxX;
+
+  assert.ok(jawGain > 0.03, `Expected lower jaw/cheek to widen noticeably (+${jawGain.toFixed(4)}m)`);
+  assert.ok(
+    midGain > 0.008 && midGain < jawGain,
+    `Expected mid face to react smoothly (+${midGain.toFixed(4)}m) < jaw (+${jawGain.toFixed(4)}m)`
+  );
+  assert.ok(
+    templeGain >= 0 && templeGain < midGain,
+    `Expected monotonic smooth taper from mid (+${midGain.toFixed(4)}m) up to temples (+${templeGain.toFixed(4)}m)`
+  );
+  assert.ok(
+    wideRect.earX > oval.earX + 0.012,
+    `Expected sculpted ear (${wideRect.earX.toFixed(4)}) to stay aligned outward with widened head (${oval.earX.toFixed(4)})`
+  );
+});
+
+test('faceChinFlatten levels the stylized head bottom into a horizontal soft-cornered base without breaking normals', () => {
+  const realistic = createCharacterPresetDoc('standardHumanoid');
+  assert.equal(realistic.faceChinFlatten ?? 0, 0);
+
+  const roundChin = createCharacterPresetDoc('stylizedHumanoid');
+  roundChin.hairStyle = 'none';
+  roundChin.faceChinFlatten = 0;
+
+  const flatChin = createCharacterPresetDoc('stylizedHumanoid');
+  flatChin.hairStyle = 'none';
+  flatChin.faceChinFlatten = 0.95;
+
+  const measureChinProfile = (doc: typeof roundChin) => {
+    const built = buildCharacterRigAndMesh(doc, 36, false, false);
+    const body = built.root.getObjectByName('OrganicBodyMesh') as THREE.SkinnedMesh;
+    const pos = body.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const nrm = body.geometry.getAttribute('normal') as THREE.BufferAttribute;
+    const headBone = built.bonesByName['Head'];
+    assert.ok(headBone && nrm);
+    built.root.updateMatrixWorld(true);
+    const hp = new THREE.Vector3();
+    headBone.getWorldPosition(hp);
+
+    let centerMinY = Infinity;
+    let outerCornerMinY = Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const nx = nrm.getX(i);
+      const ny = nrm.getY(i);
+      const nz = nrm.getZ(i);
+      assert.ok(Number.isFinite(nx) && Number.isFinite(ny) && Number.isFinite(nz));
+
+      if (y > hp.y - 0.05 || y < hp.y - 0.27) continue;
+      // Front-chin band clear of the slender neck stem
+      if (Math.abs(x) < 0.042 && z > 0.045) {
+        if (y < centerMinY) centerMinY = y;
+      }
+      if (Math.abs(x) >= 0.135 && Math.abs(x) <= 0.185) {
+        if (y < outerCornerMinY) outerCornerMinY = y;
+      }
+    }
+    return { centerMinY, outerCornerMinY };
+  };
+
+  const round = measureChinProfile(roundChin);
+  const flat = measureChinProfile(flatChin);
+  const roundDrop = round.outerCornerMinY - round.centerMinY;
+  const flatDrop = flat.outerCornerMinY - flat.centerMinY;
+
+  assert.ok(
+    flat.centerMinY > round.centerMinY + 0.008,
+    `Expected flattened chin center (${flat.centerMinY.toFixed(4)}) higher than round (${round.centerMinY.toFixed(4)})`
+  );
+  assert.ok(
+    flatDrop < roundDrop - 0.015,
+    `Expected flat chin center-to-corner drop (${flatDrop.toFixed(4)}) to be noticeably flatter than round (${roundDrop.toFixed(4)})`
+  );
+});
+
+test('Stylized & Realistic defaults save/reset cleanly and drive internal AI blueprints and sanitization', async () => {
+  const store = new Map<string, string>();
+  const prevWindow = (globalThis as unknown as { window?: unknown }).window;
+  (globalThis as unknown as { window: unknown }).window = {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    },
+    dispatchEvent: () => true,
+  };
+
+  try {
+    const presetsMod = await import('../../utils/vaults/defaultCharacterPresets');
+    const { buildContextualAiPrompts } = await import('../../ai/contextPacks');
+    const { sanitizeCharacterMakerResult } = await import('../../ai/aiAppliers');
+
+    presetsMod.resetStylizedHumanoidDefault();
+    presetsMod.resetRealisticHumanoidDefault();
+
+    const customStylized = createCharacterPresetDoc('stylizedHumanoid');
+    customStylized.shoulderDrape = 0.91;
+    customStylized.bellyForwardCurve = 0.77;
+    customStylized.faceChinFlatten = 1.05;
+    customStylized.faceLowerWidth = 0.22;
+    customStylized.head.color = '#E5B494';
+    presetsMod.saveStylizedHumanoidDefault(customStylized, 'My Custom Stylized Boy');
+
+    const customRealistic = createCharacterPresetDoc('standardHumanoid');
+    customRealistic.shoulderWidth = 0.235;
+    customRealistic.head.color = '#C68B6B';
+    presetsMod.saveRealisticHumanoidDefault(customRealistic, 'My Hero Realistic');
+
+    assert.equal(presetsMod.hasSavedStylizedHumanoidDefault(), true);
+    assert.equal(presetsMod.hasSavedRealisticHumanoidDefault(), true);
+
+    const loadedStylized = createCharacterPresetDoc('stylizedHumanoid');
+    assert.equal(loadedStylized.humanoidStyle, 'stylized');
+    assert.equal(loadedStylized.faceChinFlatten, 1.05);
+    assert.equal(loadedStylized.shoulderDrape, 0.91);
+
+    const prompts = buildContextualAiPrompts({
+      context: 'character',
+      userRequest: 'Stylized knight with gleaming steel armor',
+      snapshot: { presetId: 'stylizedHumanoid', humanoidStyle: 'stylized' },
+      characterGuide: {
+        humanoidStyle: 'stylized',
+        archetype: 'humanoid',
+        extremities: 'hands',
+        surface: 'armor',
+        extras: [],
+      },
+    });
+    assert.ok(prompts.userPrompt.includes('USER SAVED STYLIZED DEFAULT'));
+    assert.ok(prompts.userPrompt.includes('My Custom Stylized Boy'));
+    assert.ok(prompts.userPrompt.includes('USER SAVED REALISTIC DEFAULT'));
+    assert.ok(prompts.userPrompt.includes('"faceChinFlatten":1.05'));
+
+    // AI echoes stock realistic shoulder/hip/spread numbers -> sanitizer preserves saved stylized blueprint
+    const aiStylized = sanitizeCharacterMakerResult(
+      {
+        name: 'Sir Pip',
+        summary: 'Stylized knight',
+        presetId: 'stylizedHumanoid',
+        humanoidStyle: 'stylized',
+        shoulderWidth: 0.215,
+        hipWidth: 0.125,
+        legStanceWidth: 0.12,
+        armSpreadDeg: 34,
+        coatColor: '#94A3B8',
+      },
+      undefined,
+      {
+        humanoidStyle: 'stylized',
+        archetype: 'humanoid',
+        extremities: 'hands',
+        surface: 'armor',
+        extras: [],
+      },
+      'Stylized knight'
+    );
+    assert.equal(aiStylized.doc.presetId, 'stylizedHumanoid');
+    assert.equal(aiStylized.doc.humanoidStyle, 'stylized');
+    assert.ok(aiStylized.doc.shoulderWidth < 0.12, `Expected stylized shoulderWidth preserved, got ${aiStylized.doc.shoulderWidth}`);
+    assert.equal(aiStylized.doc.faceChinFlatten, 1.05);
+    assert.equal(aiStylized.doc.shoulderDrape, 0.91);
+    assert.equal(aiStylized.doc.torso.color.toUpperCase(), '#94A3B8');
+
+    const aiRealistic = sanitizeCharacterMakerResult(
+      {
+        name: 'Sir Aldric',
+        summary: 'Realistic knight',
+        coatColor: '#475569',
+      },
+      undefined,
+      {
+        humanoidStyle: 'realistic',
+        archetype: 'humanoid',
+        extremities: 'hands',
+        surface: 'armor',
+        extras: [],
+      },
+      'Realistic knight'
+    );
+    assert.equal(aiRealistic.doc.presetId, 'standardHumanoid');
+    assert.equal(aiRealistic.doc.humanoidStyle, 'realistic');
+    assert.equal(aiRealistic.doc.shoulderWidth, 0.235);
+
+    presetsMod.resetStylizedHumanoidDefault();
+    presetsMod.resetRealisticHumanoidDefault();
+    assert.equal(presetsMod.hasSavedStylizedHumanoidDefault(), false);
+    assert.equal(presetsMod.hasSavedRealisticHumanoidDefault(), false);
+  } finally {
+    if (prevWindow === undefined) {
+      delete (globalThis as unknown as { window?: unknown }).window;
+    } else {
+      (globalThis as unknown as { window: unknown }).window = prevWindow;
+    }
+  }
+});
+
+test('Stylized nose & mouth remain strictly centered on X=0 and noseOffsetX shifts nose cleanly left/right', () => {
+  const centeredDoc = createCharacterPresetDoc('stylizedHumanoid');
+  centeredDoc.faceChinFlatten = 1.0;
+  centeredDoc.faceLowerWidth = 0.4;
+  centeredDoc.faceLowerSquareness = 0.85;
+  centeredDoc.noseOffsetX = 0;
+
+  const centeredRig = buildCharacterRigAndMesh(centeredDoc, 30, false, false);
+  centeredRig.root.updateMatrixWorld(true);
+  const noseObj = centeredRig.root.getObjectByName('CharNose');
+  const mouthCavityObj = centeredRig.root.getObjectByName('Mouth3DCavityContents');
+  assert.ok(noseObj, 'Expected CharNose to be built on stylizedHumanoid');
+  assert.ok(mouthCavityObj, 'Expected Mouth3DCavityContents to be built on stylizedHumanoid');
+
+  const nosePos = new THREE.Vector3();
+  const mouthPos = new THREE.Vector3();
+  noseObj.getWorldPosition(nosePos);
+  mouthCavityObj.getWorldPosition(mouthPos);
+  assert.ok(
+    Math.abs(nosePos.x) < 1e-4,
+    `Expected stylized nose X to be centered (<1e-4), got ${nosePos.x.toFixed(6)}`
+  );
+  assert.ok(
+    Math.abs(mouthPos.x) < 1e-4,
+    `Expected stylized mouth X to be centered (<1e-4), got ${mouthPos.x.toFixed(6)}`
+  );
+
+  const leftDoc = createCharacterPresetDoc('stylizedHumanoid');
+  leftDoc.noseOffsetX = -0.025;
+  const leftRig = buildCharacterRigAndMesh(leftDoc, 24, false, false);
+  leftRig.root.updateMatrixWorld(true);
+  const leftNose = leftRig.root.getObjectByName('CharNose');
+  assert.ok(leftNose);
+  const leftPos = new THREE.Vector3();
+  leftNose.getWorldPosition(leftPos);
+  assert.ok(leftPos.x < -0.02, `Expected noseOffsetX=-0.025 to move nose left, got ${leftPos.x.toFixed(4)}`);
+
+  const rightDoc = createCharacterPresetDoc('stylizedHumanoid');
+  rightDoc.noseOffsetX = 0.025;
+  const rightRig = buildCharacterRigAndMesh(rightDoc, 24, false, false);
+  rightRig.root.updateMatrixWorld(true);
+  const rightNose = rightRig.root.getObjectByName('CharNose');
+  assert.ok(rightNose);
+  const rightPos = new THREE.Vector3();
+  rightNose.getWorldPosition(rightPos);
+  assert.ok(rightPos.x > 0.02, `Expected noseOffsetX=+0.025 to move nose right, got ${rightPos.x.toFixed(4)}`);
+});
+
+test('Detail texture & finish settings drive material roughness/metalness and hair strand UVs across character parts', async () => {
+  const { sanitizeCharacterMakerResult } = await import('../../ai/aiAppliers');
+  const { createDefaultAddonConfig } = await import('../characterMakerBuilder');
+  const { createDefaultFacialHairConfig, createBeardPresetConfig } = await import(
+    '../characters/facialHairBuilder'
+  );
+  const doc = createCharacterPresetDoc('stylizedHumanoid');
+  doc.hairStyle = 'messySpiky';
+  doc.addons = { ...createDefaultAddonConfig(), eyewear: 'roundGlasses' };
+  doc.facialHair = {
+    ...createDefaultFacialHairConfig(doc.hairColor),
+    beard: createBeardPresetConfig('shortBoxed'),
+  };
+  doc.noseOffsetX = -0.012;
+  doc.detailMaterials = {
+    hair: { preset: 'glossy', roughness: 0.14, metalness: 0.08, textureGrain: 0.45 },
+    body: { preset: 'matte', roughness: 0.91, metalness: 0.0, textureGrain: 0.25 },
+    nose: { preset: 'metallic', roughness: 0.22, metalness: 0.88, textureGrain: 0.2 },
+    eyebrows: { preset: 'matte', roughness: 0.89, metalness: 0.0, textureGrain: 0.35 },
+    facialHair: { preset: 'silk', roughness: 0.27, metalness: 0.06, textureGrain: 0.5 },
+    addons: { preset: 'metallic', roughness: 0.18, metalness: 0.92, textureGrain: 0.15 },
+  };
+
+  const built = buildCharacterRigAndMesh(doc, 22, false, false);
+
+  const firstMat = (obj: THREE.Object3D | undefined): THREE.MeshStandardMaterial | undefined => {
+    let found: THREE.MeshStandardMaterial | undefined;
+    obj?.traverse((child) => {
+      if (found) return;
+      const mesh = child as THREE.Mesh;
+      if (mesh.isMesh) {
+        const m = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+        if (m instanceof THREE.MeshStandardMaterial) found = m;
+      }
+    });
+    return found;
+  };
+
+  const bodyMat = firstMat(built.root.getObjectByName('OrganicBodyMesh'));
+  const hairMesh = built.root.getObjectByName('CharHairMerged') as THREE.Mesh | undefined;
+  const hairMat = firstMat(hairMesh);
+  const noseMat = firstMat(built.root.getObjectByName('CharNose'));
+  const browMat = firstMat(built.root.getObjectByName('CharEyebrow_0'));
+  const fhMesh = built.root.getObjectByName('CharFacialHairStrands') as THREE.Mesh | undefined;
+  const fhMat = firstMat(fhMesh);
+  const addonMat = firstMat(built.root.getObjectByName('CharAddon_Eyewear'));
+
+  assert.ok(bodyMat && hairMesh && hairMat && noseMat && browMat && fhMesh && fhMat && addonMat);
+  assert.ok(Math.abs(bodyMat.roughness - 0.91) < 1e-3, `Expected body roughness 0.91, got ${bodyMat.roughness}`);
+  assert.ok(Math.abs(hairMat.roughness - 0.14) < 1e-3, `Expected hair roughness 0.14, got ${hairMat.roughness}`);
+  assert.ok(Math.abs(hairMat.metalness - 0.08) < 1e-3);
+  assert.ok(Math.abs(noseMat.metalness - 0.88) < 1e-3, `Expected nose metalness 0.88, got ${noseMat.metalness}`);
+  assert.ok(Math.abs(browMat.roughness - 0.89) < 1e-3);
+  assert.ok(Math.abs(fhMat.roughness - 0.27) < 1e-3);
+  assert.ok(Math.abs(addonMat.metalness - 0.92) < 1e-3);
+
+  // Verify sculpted hair lock & facial hair UVs are populated for strand grain maps
+  const checkUvSpan = (geo: THREE.BufferGeometry, label: string) => {
+    const uv = geo.getAttribute('uv') as THREE.BufferAttribute | undefined;
+    assert.ok(uv && uv.count > 0, `Expected UV attribute on ${label}`);
+    let maxU = 0;
+    let maxV = 0;
+    for (let i = 0; i < uv.count; i++) {
+      maxU = Math.max(maxU, uv.getX(i));
+      maxV = Math.max(maxV, uv.getY(i));
+    }
+    assert.ok(maxU > 0.5 && maxV > 0.5, `Expected non-degenerate UVs on ${label} (maxU=${maxU}, maxV=${maxV})`);
+  };
+  checkUvSpan(hairMesh.geometry, 'CharHairMerged');
+  checkUvSpan(fhMesh.geometry, 'CharFacialHairStrands');
+
+  // Verify AI sanitizer preserves custom detailMaterials & noseOffsetX when modifying an existing doc
+  const sanitized = sanitizeCharacterMakerResult(
+    { name: 'Glossy Hair Hero', summary: 'Updated hero' },
+    doc,
+    undefined,
+    'keep finish'
+  );
+  assert.equal(sanitized.doc.noseOffsetX, -0.012);
+  assert.equal(sanitized.doc.detailMaterials?.hair?.preset, 'glossy');
+  assert.equal(sanitized.doc.detailMaterials?.hair?.roughness, 0.14);
+});
+

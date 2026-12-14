@@ -9,12 +9,40 @@ import type { ObjectAttachBodyPart } from '../../types/inventory';
 
 export type ClothingBrowseCategory =
   | 'headwear'
+  | 'neckwear'
   | 'tops'
   | 'armor'
   | 'bottoms'
   | 'footwear'
   | 'gloves'
   | 'backBelt';
+
+export type DressCategoryId =
+  | 'tops'
+  | 'bottoms'
+  | 'hands'
+  | 'feet'
+  | 'head'
+  | 'neck'
+  | 'waist';
+
+export interface DressCategoryDef {
+  id: DressCategoryId;
+  label: string;
+  slots: GarmentSlot[];
+  /** Curated proof-of-concept primary items shown in the Character Maker DRESS panel */
+  featuredKinds: GarmentKind[];
+}
+
+export const CHARACTER_MAKER_DRESS_CATEGORIES: DressCategoryDef[] = [
+  { id: 'tops', label: 'Tops', slots: ['top'], featuredKinds: ['tshirt'] },
+  { id: 'bottoms', label: 'Bottoms', slots: ['bottom'], featuredKinds: ['pants'] },
+  { id: 'hands', label: 'Hands', slots: ['gloves'], featuredKinds: ['leatherGloves'] },
+  { id: 'feet', label: 'Feet', slots: ['socks', 'footwear'], featuredKinds: ['socks', 'shoes'] },
+  { id: 'head', label: 'Head', slots: ['head'], featuredKinds: ['baseballCap', 'wideBrimHat'] },
+  { id: 'neck', label: 'Neck', slots: ['neck'], featuredKinds: ['scarf'] },
+  { id: 'waist', label: 'Waist', slots: ['belt'], featuredKinds: ['belt'] },
+];
 
 export interface GarmentControlCapabilities {
   sleeves?: boolean;
@@ -46,6 +74,7 @@ export interface ClothingPresetMeta {
 
 export const CLOTHING_BROWSE_CATEGORIES: { id: ClothingBrowseCategory; label: string }[] = [
   { id: 'headwear', label: 'Hats & Masks' },
+  { id: 'neckwear', label: 'Scarves & Neck' },
   { id: 'tops', label: 'Shirts & Dresses' },
   { id: 'armor', label: 'Armor & Suits' },
   { id: 'bottoms', label: 'Pants & Skirts' },
@@ -56,13 +85,14 @@ export const CLOTHING_BROWSE_CATEGORIES: { id: ClothingBrowseCategory; label: st
 
 export const GARMENT_SLOT_LABELS: Record<GarmentSlot, string> = {
   head: 'Hat / Helmet',
+  neck: 'Scarf / Neckwear',
   mask: 'Mask / Eye Wear',
-  top: 'Top / Armor',
-  bottom: 'Pants / Skirt',
+  top: 'Top / Shirt',
+  bottom: 'Pants / Bottoms',
   socks: 'Socks',
-  footwear: 'Shoes / Boots',
+  footwear: 'Shoes / Footwear',
   gloves: 'Gloves',
-  belt: 'Belt',
+  belt: 'Belt / Waist',
   back: 'Cape / Pack',
 };
 
@@ -82,10 +112,11 @@ export const GARMENT_MATERIAL_FINISHES: Record<
 const BASE_TAILORING: Omit<GarmentTailoringSpec, 'kind' | 'slot' | 'materialKind' | 'primaryColor' | 'secondaryColor' | 'trimColor'> = {
   sleeveLength: 0.32,
   sleeveFit: 0.15,
+  sleeveOpening: 0.22,
   bodyFit: 0.18,
   hemLength: 0.65,
   hemFlare: 0.08,
-  neckOpening: 0.45,
+  neckOpening: 0.26,
   hasCollar: false,
   collarHeight: 0.5,
   hasButtons: false,
@@ -95,6 +126,14 @@ const BASE_TAILORING: Omit<GarmentTailoringSpec, 'kind' | 'slot' | 'materialKind
   beltThickness: 0.5,
   hasFeather: false,
   hatBrimWidth: 0.75,
+  hatOpeningScale: 1.0,
+  hatCrownWidth: 1.0,
+  hatCrownHeight: 1.0,
+  hatSitHeight: 0.0,
+  hatYawDeg: 0,
+  hatPitchDeg: 0,
+  hatRollDeg: 0,
+  glovePuffiness: 0,
   visorOpen: 0.15,
   drapeWave: 0.55,
   strapWidth: 0.5,
@@ -251,6 +290,22 @@ export const CLOTHING_LIBRARY_CATALOG: ClothingPresetMeta[] = [
     controls: { strapWidth: true },
     defaults: spec('blackMask', 'mask', 'cotton', '#111827', '#1F2937', '#4B5563', {
       strapWidth: 0.55,
+    }),
+  },
+
+  // ── NECKWEAR ──────────────────────────────────────────────────────────────
+  {
+    kind: 'scarf',
+    label: 'Knit Scarf',
+    subtitle: 'Soft wrapped neck collar with draped front tails and fringed tips',
+    slot: 'neck',
+    browseCategory: 'neckwear',
+    attachBodyPart: 'neck',
+    controls: { bodyFit: true, hem: true, drapeWave: true },
+    defaults: spec('scarf', 'neck', 'wool', '#B91C1C', '#F3C454', '#FEF3C7', {
+      bodyFit: 0.25,
+      hemLength: 0.62,
+      drapeWave: 0.45,
     }),
   },
 

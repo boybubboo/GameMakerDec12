@@ -19,6 +19,7 @@ import type {
   ExtraFurHostGeo,
 } from './characterMaker/types';
 import {
+  applyDetailMaterialSpec,
   createClayMaterial,
   expressionTiltOffset,
   hexToRgbTuple,
@@ -57,6 +58,10 @@ import {
   FOREARM_WRIST_TIP_SCALE,
   sampleOrganicForearmJoinProfile,
 } from './characterMaker/handBuilder';
+import { installDualQuaternionSkinning } from './rendering/dualQuaternionSkinning';
+import { mountCharacterMakerWardrobe } from './clothing/conformingGarmentBuilder';
+
+installDualQuaternionSkinning();
 
 export type {
   BuiltCharacterAsset,
@@ -87,6 +92,7 @@ export {
   resolveCharacterExtras,
 } from './characterMaker/defaults';
 export {
+  applyHumanoidStyleToDoc,
   CHARACTER_PRESETS,
   createCharacterPresetDoc,
 } from './characterMaker/presets';
@@ -98,7 +104,8 @@ export {
 export function buildCharacterRigAndMesh(
   doc: CharacterMakerDoc,
   resolution = 44,
-  includeEditorGuides = false
+  includeEditorGuides = false,
+  includeWardrobe = true
 ): BuiltCharacterAsset {
   const root = new THREE.Group();
   root.name = 'CharacterRoot';
@@ -110,20 +117,26 @@ export function buildCharacterRigAndMesh(
       ? 0.095 * doc.footScale
       : doc.footStyle === 'paw'
       ? 0.08 * doc.footScale
-      : 0.075 * doc.footScale;
+      : doc.footStyle === 'claw'
+      ? 0.072 * doc.footScale
+      : 0.056 * doc.footScale;
   const ankleY = footThickness + 0.01;
   const kneeY = ankleY + doc.lowerLeg.length;
   const hipY = kneeY + doc.upperLeg.length;
   const spineBaseY = hipY + doc.hips.length * 0.55;
   const chestY = spineBaseY + doc.belly.length * 0.88;
-  const baseShoulderY = chestY + doc.torso.length * 0.68;
+  const shoulderDrapeDrop =
+    ext.shoulderDrape > 0.45 ? ext.shoulderDrape * 0.036 : ext.shoulderDrape * 0.016;
+  const baseShoulderY = chestY + doc.torso.length * 0.68 - shoulderDrapeDrop;
   const shoulderHeightOffset = THREE.MathUtils.clamp(ext.shoulderHeightOffset, -0.08, 0.18);
   const shoulderY = Math.max(spineBaseY + 0.04, baseShoulderY + shoulderHeightOffset);
   const torsoSpineTopY =
     chestY + Math.max(0.025, doc.torso.length * 0.88 - doc.torso.endRadius * 0.62);
   const shoulderBridgeR = Math.min(doc.torso.midRadius * 0.62, doc.torso.endRadius * 0.88);
   const baseShoulderBridgeTopY =
-    doc.shoulderWidth > 0.14 ? baseShoulderY - 0.008 + shoulderBridgeR : chestY;
+    doc.shoulderWidth > 0.14 && ext.shoulderDrape <= 0.45
+      ? baseShoulderY - 0.008 + shoulderBridgeR
+      : chestY;
   const collarTopY = Math.max(torsoSpineTopY + doc.torso.endRadius, baseShoulderBridgeTopY);
   const neckBaseY = collarTopY - 0.012;
   const neckLen = Math.max(0, doc.neck.length);
@@ -581,10 +594,16 @@ export function buildCharacterRigAndMesh(
   const prims: SdfPrimitive[] = [];
   const tipCol = hexToRgbTuple(doc.extremityTipColor);
 
+  const isStylizedSmoothPelvis =
+    ext.humanoidStyle === 'stylized' || ext.shoulderDrape > 0.45;
+  const hipsBottomOffsetY = isStylizedSmoothPelvis
+    ? hipY + 0.012
+    : hipY - doc.hips.length * 0.15;
+
   // Hips / Pelvis
   prims.push({
     kind: 'capsule',
-    a: [0, hipY - doc.hips.length * 0.15, 0],
+    a: [0, hipsBottomOffsetY, isStylizedSmoothPelvis ? 0.005 : 0],
     b: [0, spineBaseY + doc.hips.length * 0.35, 0],
     oval: [doc.hips.squashX ?? 1.15, doc.hips.squashZ ?? 0.92],
     startRadius: doc.hips.startRadius,
@@ -600,11 +619,30 @@ export function buildCharacterRigAndMesh(
   });
 
   // Clean pelvic crotch clearance on the core body island (sdfGroup: 0) ONLY:
-  // prevents deep hip capsule bottom caps from hanging into the inter-thigh gap and dragging mid-legs together.
-  const hipsBottomY = hipY - doc.hips.length * 0.15 - doc.hips.startRadius;
+  // For stylized draped bodies use a shallow external U-arch strictly below hipY so it never tunnels through the pelvis.
+  const hipsBottomY = hipsBottomOffsetY - doc.hips.startRadius;
   const crotchArchTopY =
     hipY - Math.min(0.032, doc.upperLeg.length * 0.16, doc.upperLeg.startRadius * 0.42);
-  if (hipX > 0.015 && hipsBottomY < crotchArchTopY - 0.008) {
+  if (isStylizedSmoothPelvis) {
+    if (hipX > 0.018 && hipsBottomY < hipY - 0.05) {
+      const archRx = Math.max(0.014, Math.min(hipX * 0.46, hipX - doc.upperLeg.startRadius * 0.48));
+      const archRz = Math.max(0.12, doc.hips.startRadius * (doc.hips.squashZ ?? 0.96) * 1.4);
+      prims.push({
+        kind: 'ellipsoid',
+        op: 'sub',
+        sdfGroup: 0,
+        a: [0, hipY - 0.088, 0],
+        b: [archRx, 0.034, archRz],
+        startRadius: 0.02,
+        midRadius: 0.02,
+        endRadius: 0.02,
+        curvature: 0,
+        blendScale: 0.18,
+        color: [0, 0, 0],
+        boneA: hipsB.index,
+      });
+    }
+  } else if (hipX > 0.015 && hipsBottomY < crotchArchTopY - 0.008) {
     const cutBotY = Math.min(crotchArchTopY - 0.04, hipsBottomY - 0.035);
     const cutCenterY = (crotchArchTopY + cutBotY) * 0.5;
     const cutHalfH = Math.max(0.025, (crotchArchTopY - cutBotY) * 0.5);
@@ -627,11 +665,14 @@ export function buildCharacterRigAndMesh(
     });
   }
 
-  // Belly / Lower Torso
+  // Belly / Lower Torso (supports languid forward cartoon curve without widening sides)
+  const bellyCurveT = ext.bellyForwardCurve;
+  const bellyForwardZ = bellyCurveT * 0.024;
+  const chestBackZ = -bellyCurveT * 0.008;
   prims.push({
     kind: 'capsule',
-    a: [0, spineBaseY, 0],
-    b: [0, chestY + 0.035, 0],
+    a: [0, spineBaseY, bellyForwardZ * 0.68],
+    b: [0, chestY + 0.035, chestBackZ],
     oval: [doc.belly.squashX ?? 1.12, doc.belly.squashZ ?? 0.92],
     startRadius: doc.belly.startRadius,
     midRadius: doc.belly.midRadius,
@@ -645,17 +686,44 @@ export function buildCharacterRigAndMesh(
     partKey: 'belly',
   });
 
+  // Gentle languid cartoon belly curve (slender front width, soft curved forward belly pudge)
+  if (bellyCurveT > 0.02) {
+    const bellySpanY = Math.max(0.08, chestY - spineBaseY);
+    const pudgeRx = doc.belly.midRadius * (doc.belly.squashX ?? 1.05) * 0.84;
+    const pudgeRy = bellySpanY * 0.62;
+    const pudgeRz = doc.belly.midRadius * (doc.belly.squashZ ?? 1.02) * (0.68 + bellyCurveT * 0.2);
+    prims.push({
+      kind: 'ellipsoid',
+      a: [
+        0,
+        spineBaseY + bellySpanY * 0.34,
+        doc.belly.midRadius * (0.28 + bellyCurveT * 0.22),
+      ],
+      b: [pudgeRx, pudgeRy, pudgeRz],
+      startRadius: pudgeRy,
+      midRadius: pudgeRy,
+      endRadius: pudgeRy,
+      curvature: 0,
+      blendScale: 0.95,
+      color: hexToRgbTuple(doc.belly.color),
+      boneA: spineB.index,
+      boneB: chestB.index,
+      boneLerp: 0.35,
+      partKey: 'belly',
+    });
+  }
+
   // Chest / Upper Torso
   prims.push({
     kind: 'capsule',
-    a: [0, chestY, 0],
-    b: [0, torsoSpineTopY, 0],
+    a: [0, chestY, chestBackZ],
+    b: [0, torsoSpineTopY, chestBackZ * 0.5],
     oval: [doc.torso.squashX ?? 1.24, doc.torso.squashZ ?? 0.86],
     startRadius: doc.torso.startRadius,
     midRadius: doc.torso.midRadius,
     endRadius: doc.torso.endRadius,
     curvature: doc.torso.curvature,
-    blendScale: 0.95,
+    blendScale: 0.95 + ext.shoulderDrape * 0.16,
     color: hexToRgbTuple(doc.torso.color),
     boneA: chestB.index,
     boneB: neckB.index,
@@ -663,24 +731,77 @@ export function buildCharacterRigAndMesh(
     partKey: 'torso',
   });
 
-  // Shoulder bridge connecting upper chest smoothly out to both shoulder pivots (prevents chest taper)
+  // Shoulder bridge: defined athletic shelf at shoulderDrape=0, near-nonexistent graceful pear-drop taper at high drape
   if (doc.shoulderWidth > 0.08) {
-    const bridgeCapR = Math.max(doc.upperArm.startRadius * 1.04, shoulderBridgeR * 0.72);
-    const bridgeMidR = Math.max(shoulderBridgeR, doc.upperArm.startRadius * 1.02);
-    prims.push({
-      kind: 'capsule',
-      a: [-shoulderX * 0.9, shoulderY - 0.006, 0],
-      b: [shoulderX * 0.9, shoulderY - 0.006, 0],
-      startRadius: bridgeCapR,
-      midRadius: bridgeMidR,
-      endRadius: bridgeCapR,
-      curvature: 0.06,
-      blendScale: 0.76,
-      color: hexToRgbTuple(doc.torso.color),
-      boneA: chestB.index,
-      partKey: 'torso',
-    });
+    const drape = ext.shoulderDrape;
+    const bridgeCapR = Math.max(
+      doc.upperArm.startRadius * (1.04 - drape * 0.16),
+      shoulderBridgeR * (0.72 - drape * 0.16)
+    );
+    const bridgeMidR = Math.max(
+      shoulderBridgeR * (1.0 - drape * 0.22),
+      doc.upperArm.startRadius * (1.02 - drape * 0.10)
+    );
+    if (drape > 0.45) {
+      // Very tapered, almost non-existent sloping shoulders: anchor cleanly BELOW neck base & taper gently into narrow ribcage/upper-arm curve
+      if (shoulderX > doc.torso.endRadius * 0.85) {
+        const slopeApexY = Math.min(collarTopY - 0.014, shoulderY + 0.022);
+        const slopeDropY = shoulderY - 0.010;
+        const slopeOutX = shoulderX * 0.68;
+        ([-1, 1] as const).forEach((side) => {
+          prims.push({
+            kind: 'capsule',
+            a: [0, slopeApexY, chestBackZ * 0.35],
+            b: [side * slopeOutX, slopeDropY, 0],
+            oval: [0.98, 0.92],
+            startRadius: Math.min(doc.torso.endRadius * 0.86, doc.neck.startRadius * 1.18),
+            midRadius: Math.min(bridgeMidR * 0.72, doc.upperArm.startRadius * 0.96),
+            endRadius: doc.upperArm.startRadius * 0.86,
+            curvature: -0.14,
+            blendScale: 0.72,
+            color: hexToRgbTuple(doc.torso.color),
+            boneA: chestB.index,
+            partKey: 'torso',
+          });
+        });
+      }
+    } else if (drape > 0.02) {
+      const slopeApexY = Math.max(shoulderY + 0.022, torsoSpineTopY + doc.torso.endRadius * 0.52);
+      const slopeDropY = shoulderY - 0.008 - drape * 0.016;
+      const slopeOutX = shoulderX * (0.84 - drape * 0.09);
+      ([-1, 1] as const).forEach((side) => {
+        prims.push({
+          kind: 'capsule',
+          a: [0, slopeApexY, chestBackZ * 0.35],
+          b: [side * slopeOutX, slopeDropY, 0],
+          oval: [1.0, 0.94],
+          startRadius: Math.max(doc.neck.startRadius * 0.98, doc.torso.endRadius * 0.88),
+          midRadius: bridgeMidR * 0.86,
+          endRadius: bridgeCapR * 0.84,
+          curvature: -0.10 * drape,
+          blendScale: 0.92 + drape * 0.34,
+          color: hexToRgbTuple(doc.torso.color),
+          boneA: chestB.index,
+          partKey: 'torso',
+        });
+      });
+    } else {
+      prims.push({
+        kind: 'capsule',
+        a: [-shoulderX * 0.9, shoulderY - 0.006, 0],
+        b: [shoulderX * 0.9, shoulderY - 0.006, 0],
+        startRadius: bridgeCapR,
+        midRadius: bridgeMidR,
+        endRadius: bridgeCapR,
+        curvature: 0.06,
+        blendScale: 0.76,
+        color: hexToRgbTuple(doc.torso.color),
+        boneA: chestB.index,
+        partKey: 'torso',
+      });
+    }
     if (
+      drape <= 0.45 &&
       shoulderHeightOffset > 0.01 &&
       shoulderY - bridgeMidR > torsoSpineTopY + doc.torso.endRadius * 0.55
     ) {
@@ -751,8 +872,15 @@ export function buildCharacterRigAndMesh(
   // Neck (dedicated vertical span between collarbone & skull base; omitted when zero-length or tucked into chest)
   const effectiveNeckSpan = neckTopY - neckBaseY;
   const neckMinR = Math.min(doc.neck.startRadius, doc.neck.midRadius, doc.neck.endRadius);
-  const neckBlendScale = THREE.MathUtils.clamp(neckMinR / 0.095, 0.22, 0.48);
-  const neckRootAnchorY = Math.min(neckBaseY, neckTopY) - Math.min(0.028, doc.neck.startRadius * 0.45);
+  const neckBlendScale =
+    ext.shoulderDrape > 0.45
+      ? THREE.MathUtils.clamp(neckMinR / 0.135, 0.15, 0.26)
+      : THREE.MathUtils.clamp(neckMinR / 0.095, 0.22, 0.48);
+  const neckRootAnchorY =
+    Math.min(neckBaseY, neckTopY) -
+    (ext.shoulderDrape > 0.45
+      ? Math.min(0.014, doc.neck.startRadius * 0.28)
+      : Math.min(0.028, doc.neck.startRadius * 0.45));
   const neckHeadAnchorY = neckTopY + Math.min(0.026, doc.head.startRadius * 0.2);
   const neckTopZ = doc.headForwardTilt * 0.85 - Math.min(0.026, doc.head.startRadius * 0.18);
   if (effectiveNeckSpan > 0.004) {
@@ -1133,8 +1261,11 @@ export function buildCharacterRigAndMesh(
       return;
     }
 
-    const socketIn = new THREE.Vector3(sh.x * (isExtra ? 0.65 : 0.86), sh.y, sh.z);
-    const socketR = upProf.startRadius * 1.03;
+    const isDrapedShoulder = !isExtra && ext.shoulderDrape > 0.45;
+    const socketIn = isDrapedShoulder
+      ? new THREE.Vector3(sh.x * 0.44, sh.y + 0.008, sh.z)
+      : new THREE.Vector3(sh.x * (isExtra ? 0.65 : 0.86), sh.y, sh.z);
+    const socketR = upProf.startRadius * (isDrapedShoulder ? 0.94 : 1.03);
     prims.push({
       kind: 'capsule',
       a: tupleVec(socketIn),
@@ -1143,7 +1274,7 @@ export function buildCharacterRigAndMesh(
       midRadius: socketR,
       endRadius: socketR,
       curvature: 0,
-      blendScale: 0.54,
+      blendScale: isDrapedShoulder ? 0.48 : 0.54,
       color: hexToRgbTuple(upProf.color),
       boneA: isExtra ? spineB.index : chestB.index,
       boneB: upIdx,
@@ -1163,11 +1294,11 @@ export function buildCharacterRigAndMesh(
       midRadius: upProf.midRadius,
       endRadius: upProf.endRadius,
       curvature: upProf.curvature,
-      blendScale: 0.58,
+      blendScale: isDrapedShoulder ? 0.64 : 0.58,
       color: hexToRgbTuple(upProf.color),
       boneA: upIdx,
       boneB: loIdx,
-      boneLerp: 0.55,
+      boneLerp: 0,
       partKey: upPartKey,
       sdfGroup: armGroup,
       skinGroup: armGroup,
@@ -1468,7 +1599,7 @@ export function buildCharacterRigAndMesh(
       color: hexToRgbTuple(upProf.color),
       boneA: upIdx,
       boneB: loIdx,
-      boneLerp: 0.65,
+      boneLerp: 0,
       partKey: upPartKey,
       sdfGroup: legGroup,
       skinGroup: legGroup,
@@ -1486,7 +1617,7 @@ export function buildCharacterRigAndMesh(
       color: hexToRgbTuple(loProf.color),
       boneA: loIdx,
       boneB: footIdx,
-      boneLerp: 0.4,
+      boneLerp: 0,
       partKey: loPartKey,
       sdfGroup: legGroup,
       skinGroup: legGroup,
@@ -1594,17 +1725,64 @@ export function buildCharacterRigAndMesh(
           skinGroup: legGroup,
         });
       }
+    } else if (!isExtra && ext.humanoidStyle === 'stylized') {
+      // Stylized bare foot: sturdy flat-planted cartoon foot flaring into a wide forefoot + 5 distinct chunky rounded toes
+      const ballY = Math.max(0.024 * fs, footCenterY - 0.005);
+      prims.push({
+        kind: 'capsule',
+        a: [ankle.x, footCenterY + 0.005, ankle.z - 0.014 * fs],
+        b: [ankle.x + sideSign * 0.009 * fs, ballY, ankle.z + 0.080 * fs],
+        oval: [1.34, 0.72],
+        startRadius: 0.033 * fs,
+        midRadius: 0.041 * fs,
+        endRadius: 0.048 * fs,
+        curvature: 0.14,
+        blendScale: 0.34,
+        color: fCol,
+        boneA: footIdx,
+        partKey: footPartKey,
+        seamZone: footSeamZone,
+        sdfGroup: legGroup,
+        skinGroup: legGroup,
+      });
+      // 5 distinct chunky rounded toes: t=0 medial big toe (-sideSign), t=4 lateral pinky toe (+sideSign)
+      for (let t = 0; t < 5; t++) {
+        const uT = t / 4;
+        const toeBaseX = ankle.x + sideSign * THREE.MathUtils.lerp(-0.027, 0.038, uT) * fs;
+        const toeTipX = ankle.x + sideSign * THREE.MathUtils.lerp(-0.030, 0.048, uT) * fs;
+        const toeStartZ = ankle.z + (0.080 - Math.pow(uT, 1.35) * 0.018) * fs;
+        const toeLen = THREE.MathUtils.lerp(0.042, 0.022, Math.pow(uT, 0.85)) * fs;
+        const toeR = THREE.MathUtils.lerp(0.0155, 0.0095, uT) * fs;
+        const toeY = Math.max(toeR + 0.001, 0.014 * fs);
+        prims.push({
+          kind: 'capsule',
+          a: [toeBaseX, toeY + 0.002, toeStartZ],
+          b: [toeTipX, toeY, toeStartZ + toeLen],
+          oval: [1.0, 0.88],
+          startRadius: toeR * 0.98,
+          midRadius: toeR * 1.04,
+          endRadius: toeR * 0.88,
+          curvature: 0.12,
+          blendScale: 0.11,
+          color: fCol,
+          boneA: footIdx,
+          partKey: footPartKey,
+          seamZone: footSeamZone,
+          sdfGroup: legGroup,
+          skinGroup: legGroup,
+        });
+      }
     } else {
       prims.push({
         kind: 'capsule',
-        a: [ankle.x, footCenterY + 0.008, ankle.z - 0.02],
-        b: [ankle.x + sideSign * 0.008, footCenterY, ankle.z + 0.125 * fs],
-        oval: [1.14, 0.88],
-        startRadius: 0.05 * fs,
-        midRadius: 0.054 * fs,
-        endRadius: 0.044 * fs,
-        curvature: 0.22,
-        blendScale: 0.42,
+        a: [ankle.x, footCenterY + 0.004, ankle.z - 0.016 * fs],
+        b: [ankle.x + sideSign * 0.004, footCenterY - 0.002, ankle.z + 0.106 * fs],
+        oval: [0.92, 0.76],
+        startRadius: 0.038 * fs,
+        midRadius: 0.04 * fs,
+        endRadius: 0.034 * fs,
+        curvature: 0.18,
+        blendScale: 0.38,
         color: fCol,
         boneA: footIdx,
         partKey: footPartKey,
@@ -2685,6 +2863,378 @@ export function buildCharacterRigAndMesh(
         : []),
   ]);
 
+  // 4.0b Whole-Head Lower Width + Curved-Rectangle Sculpt + Facial Plane Relief (Eye Sockets, Soft Nasolabial Cheek Valley, Cheek Fullness, Mouth Dimension, Brow Plane)
+  // Smooth C2 deformation across the entire head so broadening/squaring the lower cheeks flows gently up through mid/upper head with zero seam or bump.
+  const headBottomEdgeY = Math.min(
+    headBotY - doc.head.startRadius * 0.94,
+    jawEndY - jawProf.endRadius * 0.88
+  );
+  const headCrownTopY = Math.max(
+    headTopY + doc.head.endRadius * 0.92,
+    crownEndY + crownProf.endRadius * 0.88
+  );
+  const headSpanY = Math.max(0.14, headCrownTopY - headBottomEdgeY);
+  const headRxRef = Math.max(0.08, doc.head.midRadius * (doc.head.squashX ?? 1));
+  const headRzRef = Math.max(0.08, doc.head.midRadius * (doc.head.squashZ ?? 1.04));
+  const headRadiusRef = Math.max(0.08, doc.head.midRadius);
+  const headCenterZRef = doc.headForwardTilt;
+
+  const hasHeadShapeDeform =
+    Math.abs(ext.faceLowerWidth) > 0.005 ||
+    ext.faceLowerSquareness > 0.005 ||
+    Math.abs(ext.faceChinFlatten) > 0.005;
+  const hasFacialPlaneRelief =
+    !hasMuzzle &&
+    ext.beakStyle === 'none' &&
+    (ext.faceEyeSocketDepth > 0.005 ||
+      ext.faceCheekRecessDepth > 0.005 ||
+      ext.faceCheekFullness > 0.005 ||
+      ext.faceMouthDimension > 0.005 ||
+      ext.faceBrowSoftness > 0.005);
+  const hasHeadVertexSculpt = hasHeadShapeDeform || hasFacialPlaneRelief;
+
+  const eyeCenterYRef = headCenterY + ext.eyeSideConfig.left.height;
+  const eyeSpacingRef = Math.max(0.03, ext.eyeSideConfig.left.spacing);
+  const noseBaseYRef = headCenterY - 0.015 + ext.noseOffsetY - 0.014;
+  const mouthCenterYRef = mouthAnchorY;
+
+  const evalHeadShapeDeform = (
+    px: number,
+    py: number,
+    pz: number,
+    out: THREE.Vector3
+  ): THREE.Vector3 => {
+    out.set(0, 0, 0);
+    if (!hasHeadShapeDeform) return out;
+
+    const v = THREE.MathUtils.clamp((py - headBottomEdgeY) / headSpanY, 0, 1);
+    const absX = Math.abs(px);
+    const signX = absX < 1e-6 ? 0 : px > 0 ? 1 : -1;
+    const relZ = pz - headCenterZRef;
+
+    // 1. Lower Face Width (Narrow <-> Wide): C2 monotonic flow from wide lower cheeks up into temples/crown
+    if (Math.abs(ext.faceLowerWidth) > 0.005) {
+      const lw = ext.faceLowerWidth;
+      const flowEnv = Math.pow(1 - THREE.MathUtils.smoothstep(v, 0.06, 0.98), 1.18);
+      out.x += px * (lw * 0.40 * flowEnv);
+
+      // Gentle 3D cheek volume on outer lower cheeks so front & 3/4 views stay lush and rounded
+      const cheekSideMask = THREE.MathUtils.smoothstep(absX / headRxRef, 0.22, 0.85);
+      const cheekZVert =
+        THREE.MathUtils.smoothstep(v, 0.08, 0.26) *
+        (1 - THREE.MathUtils.smoothstep(v, 0.48, 0.82));
+      const frontCheekEnv = THREE.MathUtils.smoothstep(relZ, -headRzRef * 0.15, headRzRef * 0.65);
+      out.z += headRzRef * (0.042 * lw * cheekSideMask * cheekZVert * frontCheekEnv);
+    }
+
+    // 2. Lower Face Curved-Rectangle Shaping (Oval <-> Curved Rect): soft bottom-heavy squircle fullness, zero sharp corners
+    if (ext.faceLowerSquareness > 0.005) {
+      const sq = ext.faceLowerSquareness;
+      const jawPivotY = headBottomEdgeY + headSpanY * 0.48;
+      const nyLow = Math.max(0, (jawPivotY - py) / (headSpanY * 0.48));
+      const ax = Math.min(1.4, absX / headRxRef);
+      const ay = Math.min(1.4, nyLow);
+      const r2 = ax * ax + ay * ay;
+      const rSq = Math.sqrt(r2);
+
+      // Broad silky superellipse 45-degree jaw-corner fullness (zero corner pinch)
+      const diagLobe = (2.0 * ax * ay) / (r2 + 0.30);
+      const radialShell =
+        THREE.MathUtils.smoothstep(rSq, 0.22, 0.68) *
+        (1 - THREE.MathUtils.smoothstep(rSq, 1.55, 2.35));
+      const zWrapEnv = THREE.MathUtils.smoothstep(relZ, -headRzRef * 0.95, -headRzRef * 0.05);
+
+      // Smooth curved-rectangle sidewall fullness linking temples gently down into the rounded jaw corners
+      const sideWallVert =
+        THREE.MathUtils.smoothstep(v, 0.08, 0.34) *
+        (1 - THREE.MathUtils.smoothstep(v, 0.64, 0.96));
+      out.x += px * (sq * 0.105 * sideWallVert * zWrapEnv);
+
+      const cornerFill = sq * diagLobe * radialShell * zWrapEnv;
+      out.x += signX * headRxRef * (0.105 * cornerFill);
+      const chinBottomGuard = THREE.MathUtils.smoothstep(v, 0.10, 0.30);
+      out.y -= headSpanY * (0.014 * cornerFill * chinBottomGuard);
+
+      const frontCornerEnv = THREE.MathUtils.smoothstep(relZ, headRzRef * 0.05, headRzRef * 0.68);
+      out.z += headRzRef * (0.028 * sq * diagLobe * radialShell * frontCornerEnv);
+    }
+
+    // 3. Chin / Base Flatness: monotone circle-to-squircle bottom blend -> horizontal base with soft rounded square corners
+    if (Math.abs(ext.faceChinFlatten) > 0.005) {
+      const cf = ext.faceChinFlatten;
+      const cx = absX / headRxRef;
+      const cz = Math.abs(relZ) / (headRzRef * 1.12);
+      const rH = Math.sqrt(cx * cx + cz * cz);
+      const r = Math.min(1.0, rH);
+
+      // Sphere bottom depth vs p=4.6 squircle bottom depth (monotonically convex — zero W-dip)
+      // Raises center chin modestly while bringing outer lower corners down to form a soft curved-square base
+      const sCircle = Math.sqrt(Math.max(0, 1 - r * r));
+      const sSquircle = 0.88 * Math.pow(Math.max(0, 1 - Math.pow(r, 4.6)), 1 / 4.6);
+      const deltaH = sCircle - sSquircle;
+
+      const radialEnv = 1 - THREE.MathUtils.smoothstep(rH, 0.88, 1.24);
+      const vertEnv = 1 - THREE.MathUtils.smoothstep(v, 0.10, 0.54);
+      out.y += headRadiusRef * (0.78 * cf * deltaH * radialEnv * vertEnv);
+
+      // Subtle outer-corner breadth so vertical cheek walls round cleanly into the horizontal base
+      // Masked strictly away from centerline (cx = 0) so center nose/mouth never shift or crease
+      const cornerZone =
+        THREE.MathUtils.smoothstep(cx, 0.22, 0.62) *
+        THREE.MathUtils.smoothstep(rH, 0.48, 0.80) *
+        (1 - THREE.MathUtils.smoothstep(rH, 0.96, 1.24)) *
+        THREE.MathUtils.smoothstep(v, 0.04, 0.18) *
+        (1 - THREE.MathUtils.smoothstep(v, 0.32, 0.52));
+      out.x += signX * headRxRef * (0.072 * cf * cornerZone);
+    }
+
+    return out;
+  };
+
+  const evalFacialPlaneReliefZ = (px: number, py: number, pz: number): number => {
+    if (!hasFacialPlaneRelief) return 0;
+    const relZ = pz - headCenterZRef;
+    // Strictly smooth front-of-face envelope so back/sides of skull are untouched
+    const frontEnv = THREE.MathUtils.smoothstep(relZ, headRadiusRef * 0.12, headRadiusRef * 0.56);
+    if (frontEnv <= 1e-4) return 0;
+
+    const absX = Math.abs(px);
+    let dz = 0;
+
+    // 1. Sunken Eye Sockets (soft orbital hollows centered directly on actual eye anchors so brow & cheeks stand proud)
+    if (ext.faceEyeSocketDepth > 0.005) {
+      const ex = (absX - eyeSpacingRef * 0.98) / (headRadiusRef * 0.27);
+      const ey = (py - (eyeCenterYRef + 0.003)) / (headRadiusRef * 0.225);
+      const socketBell = Math.exp(-(ex * ex + ey * ey));
+      dz -= 0.0255 * ext.faceEyeSocketDepth * socketBell;
+    }
+
+    // 2. Soft Organic Nasolabial / Cheek Valley (gentle diffuse valley from nose base to sides of mouth — NEVER a hard triangle!)
+    if (ext.faceCheekRecessDepth > 0.005) {
+      const yTop = noseBaseYRef + 0.008;
+      const yBot = mouthCenterYRef - 0.024;
+      const spanY = Math.max(0.028, yTop - yBot);
+      const u = THREE.MathUtils.clamp((yTop - py) / spanY, 0, 1);
+      if (u > 0 && u < 1) {
+        // C2 raised-sine vertical feathering so top & bottom blend seamlessly into skin
+        const vertEnv = Math.pow(Math.sin(u * Math.PI), 1.35);
+        // Smooth S-curve path sweeping softly from beside nose wing down toward outer corner of mouth
+        const uSmooth = u * u * (3 - 2 * u);
+        const valleyX = THREE.MathUtils.lerp(headRadiusRef * 0.15, headRadiusRef * 0.38, uSmooth);
+        // Wide silky Gaussian cross-section (zero sharp crease!)
+        const sigmaX = THREE.MathUtils.lerp(headRadiusRef * 0.145, headRadiusRef * 0.225, uSmooth);
+        const dxV = (absX - valleyX) / sigmaX;
+        const valleyBell = Math.exp(-0.5 * dxV * dxV) * vertEnv;
+        dz -= 0.0155 * ext.faceCheekRecessDepth * valleyBell;
+      }
+    }
+
+    // 3. Soft Malar Cheekbone Fullness (proud rounded cheeks below eye sockets & outside nasolabial valley)
+    if (ext.faceCheekFullness > 0.005) {
+      const cx = (absX - headRadiusRef * 0.45) / (headRadiusRef * 0.29);
+      const cy = (py - (eyeCenterYRef - headRadiusRef * 0.23)) / (headRadiusRef * 0.24);
+      const cheekBell = Math.exp(-(cx * cx + cy * cy));
+      dz += 0.0145 * ext.faceCheekFullness * cheekBell;
+    }
+
+    // 4. Subtle 3D Mouth Dimension (soft lip/muzzle pillow, gentle philtrum, mouth corner dimples & chin pad)
+    if (ext.faceMouthDimension > 0.005) {
+      const md = ext.faceMouthDimension;
+      const mx = absX / (headRadiusRef * 0.30);
+      const my = (py - mouthCenterYRef) / (headRadiusRef * 0.17);
+      const lipPillow = Math.exp(-(mx * mx + my * my));
+      dz += 0.0095 * md * lipPillow;
+
+      const phX = absX / (headRadiusRef * 0.10);
+      const phY = (py - (mouthCenterYRef + headRadiusRef * 0.13)) / (headRadiusRef * 0.085);
+      dz -= 0.0038 * md * Math.exp(-(phX * phX + phY * phY));
+
+      const mouthCornerX = Math.max(
+        headRadiusRef * 0.29,
+        (ext.mouthRecess.enabled ? ext.mouthRecess.width : 0.05) * 1.04
+      );
+      const mcX = (absX - mouthCornerX) / (headRadiusRef * 0.115);
+      const mcY = (py - (mouthCenterYRef + 0.004)) / (headRadiusRef * 0.10);
+      dz -= 0.0072 * md * Math.exp(-(mcX * mcX + mcY * mcY));
+
+      const lmX = absX / (headRadiusRef * 0.22);
+      const lmY = (py - (mouthCenterYRef - headRadiusRef * 0.165)) / (headRadiusRef * 0.085);
+      dz -= 0.0056 * md * Math.exp(-(lmX * lmX + lmY * lmY));
+
+      const chX = absX / (headRadiusRef * 0.24);
+      const chY = (py - (mouthCenterYRef - headRadiusRef * 0.29)) / (headRadiusRef * 0.13);
+      dz += 0.0052 * md * Math.exp(-(chX * chX + chY * chY));
+    }
+
+    // 5. Gentle Soft Rounded Brow / Forehead Arch framing top of sunken eye sockets
+    if (ext.faceBrowSoftness > 0.005) {
+      const bx = (absX - eyeSpacingRef * 0.85) / (headRadiusRef * 0.34);
+      const by = (py - (eyeCenterYRef + headRadiusRef * 0.23)) / (headRadiusRef * 0.14);
+      dz += 0.0078 * ext.faceBrowSoftness * Math.exp(-(bx * bx + by * by));
+    }
+
+    return dz * frontEnv;
+  };
+
+  const evalTotalHeadSculpt = (
+    px: number,
+    py: number,
+    pz: number,
+    out: THREE.Vector3
+  ): THREE.Vector3 => {
+    evalHeadShapeDeform(px, py, pz, out);
+    if (hasFacialPlaneRelief) {
+      out.z += evalFacialPlaneReliefZ(px, py, pz);
+    }
+    return out;
+  };
+
+  const _dCenter = new THREE.Vector3();
+  const _dPos = new THREE.Vector3();
+  const _dNeg = new THREE.Vector3();
+  const _jMat = new THREE.Matrix3();
+  const _nMat = new THREE.Matrix3();
+
+  const evalHeadDeformedNormal = (
+    px: number,
+    py: number,
+    pz: number,
+    nx: number,
+    ny: number,
+    nz: number,
+    w: number,
+    outNormal: THREE.Vector3
+  ): THREE.Vector3 => {
+    outNormal.set(nx, ny, nz);
+    if (!hasHeadVertexSculpt || w <= 1e-4) return outNormal.normalize();
+    const eps = 0.0025;
+    const inv2Eps = w / (2 * eps);
+
+    evalTotalHeadSculpt(px + eps, py, pz, _dPos);
+    evalTotalHeadSculpt(px - eps, py, pz, _dNeg);
+    const j00 = 1 + (_dPos.x - _dNeg.x) * inv2Eps;
+    const j10 = (_dPos.y - _dNeg.y) * inv2Eps;
+    const j20 = (_dPos.z - _dNeg.z) * inv2Eps;
+
+    evalTotalHeadSculpt(px, py + eps, pz, _dPos);
+    evalTotalHeadSculpt(px, py - eps, pz, _dNeg);
+    const j01 = (_dPos.x - _dNeg.x) * inv2Eps;
+    const j11 = 1 + (_dPos.y - _dNeg.y) * inv2Eps;
+    const j21 = (_dPos.z - _dNeg.z) * inv2Eps;
+
+    evalTotalHeadSculpt(px, py, pz + eps, _dPos);
+    evalTotalHeadSculpt(px, py, pz - eps, _dNeg);
+    const j02 = (_dPos.x - _dNeg.x) * inv2Eps;
+    const j12 = (_dPos.y - _dNeg.y) * inv2Eps;
+    const j22 = 1 + (_dPos.z - _dNeg.z) * inv2Eps;
+
+    _jMat.set(j00, j01, j02, j10, j11, j12, j20, j21, j22);
+    if (Math.abs(_jMat.determinant()) > 1e-4) {
+      _nMat.copy(_jMat).invert().transpose();
+      outNormal.applyMatrix3(_nMat);
+    }
+    return outNormal.normalize();
+  };
+
+  const deformHeadSurfacePoint = (worldPt: THREE.Vector3): THREE.Vector3 => {
+    if (!hasHeadVertexSculpt) return worldPt;
+    evalTotalHeadSculpt(worldPt.x, worldPt.y, worldPt.z, _dCenter);
+    return worldPt.add(_dCenter);
+  };
+
+  const deformHeadShellPoint = (worldPt: THREE.Vector3): THREE.Vector3 => {
+    if (!hasHeadShapeDeform) return worldPt;
+    evalHeadShapeDeform(worldPt.x, worldPt.y, worldPt.z, _dCenter);
+    return worldPt.add(_dCenter);
+  };
+
+  if (hasHeadVertexSculpt) {
+    const posAttr = mcResult.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const nrmAttr = mcResult.geometry.getAttribute('normal') as THREE.BufferAttribute | undefined;
+    const siAttr = mcResult.geometry.getAttribute('skinIndex') as THREE.BufferAttribute | undefined;
+    const swAttr = mcResult.geometry.getAttribute('skinWeight') as THREE.BufferAttribute | undefined;
+    const tmpN = new THREE.Vector3();
+    for (let i = 0; i < posAttr.count; i++) {
+      let headWeight = 1.0;
+      if (siAttr && swAttr) {
+        headWeight = 0;
+        if (siAttr.getX(i) === headB.index) headWeight += swAttr.getX(i);
+        if (siAttr.getY(i) === headB.index) headWeight += swAttr.getY(i);
+        if (siAttr.getZ(i) === headB.index) headWeight += swAttr.getZ(i);
+        if (siAttr.getW(i) === headB.index) headWeight += swAttr.getW(i);
+        if (headWeight < 0.01) continue;
+      }
+      const vx = posAttr.getX(i);
+      const vy = posAttr.getY(i);
+      const vz = posAttr.getZ(i);
+      if (vy < headBottomEdgeY - 0.06) continue;
+      const w = siAttr && swAttr ? THREE.MathUtils.smoothstep(headWeight, 0.04, 0.86) : 1.0;
+      if (w <= 1e-4) continue;
+      evalTotalHeadSculpt(vx, vy, vz, _dCenter);
+      const dx = _dCenter.x * w;
+      const dy = _dCenter.y * w;
+      const dz = _dCenter.z * w;
+      if (Math.abs(dx) > 1e-6 || Math.abs(dy) > 1e-6 || Math.abs(dz) > 1e-6) {
+        posAttr.setXYZ(i, vx + dx, vy + dy, vz + dz);
+        if (nrmAttr) {
+          evalHeadDeformedNormal(
+            vx,
+            vy,
+            vz,
+            nrmAttr.getX(i),
+            nrmAttr.getY(i),
+            nrmAttr.getZ(i),
+            w,
+            tmpN
+          );
+          nrmAttr.setXYZ(i, tmpN.x, tmpN.y, tmpN.z);
+        }
+      }
+    }
+    posAttr.needsUpdate = true;
+    if (nrmAttr) nrmAttr.needsUpdate = true;
+  }
+
+  // Soft subsurface cheek, knee & toe warmth tinting on stylized characters for gentle Pixar clay vitality
+  if (ext.humanoidStyle === 'stylized' && !doc.bellyPatchEnabled) {
+    const gPos = mcResult.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const gCol = mcResult.geometry.getAttribute('color') as THREE.BufferAttribute;
+    if (gPos && gCol) {
+      const blushColor = new THREE.Color('#DC826B'); // Linear RGB matching MC vertex color space
+      const kneeWarmColor = new THREE.Color('#D98F73');
+      const cheekY = eyeCenterYRef - headRadiusRef * 0.24;
+      const cheekX = headRadiusRef * 0.45;
+      const frontMinZ = headCenterZRef + headRadiusRef * 0.28;
+      for (let i = 0; i < gPos.count; i++) {
+        const vx = gPos.getX(i);
+        const vy = gPos.getY(i);
+        const vz = gPos.getZ(i);
+        let tBlush = 0;
+        if (vy > headBotY - 0.02 && vz > frontMinZ) {
+          const cx = (Math.abs(vx) - cheekX) / (headRadiusRef * 0.26);
+          const cy = (vy - cheekY) / (headRadiusRef * 0.20);
+          const cz = THREE.MathUtils.smoothstep(vz, frontMinZ, frontMinZ + headRadiusRef * 0.35);
+          tBlush = 0.26 * Math.exp(-(cx * cx + cy * cy)) * cz;
+        } else if (vy < hipY && vy > ankleY + 0.04 && vz > 0.01) {
+          // Subtle warm tint on knees
+          const kx = (Math.abs(vx) - hipX) / 0.055;
+          const ky = (vy - kneeY) / 0.055;
+          tBlush = 0.14 * Math.exp(-(kx * kx + ky * ky));
+        }
+        if (tBlush > 0.005) {
+          const target = vy > headBotY - 0.02 ? blushColor : kneeWarmColor;
+          gCol.setXYZ(
+            i,
+            THREE.MathUtils.lerp(gCol.getX(i), target.r, tBlush),
+            THREE.MathUtils.lerp(gCol.getY(i), target.g, tBlush),
+            THREE.MathUtils.lerp(gCol.getZ(i), target.b, tBlush)
+          );
+        }
+      }
+      gCol.needsUpdate = true;
+    }
+  }
+
   let mouthRecessFrame: MouthRecessFrame | null = null;
   if (ext.mouthRecess.enabled && ext.beakStyle === 'none') {
     const nonHeadBones = new Set<number>();
@@ -2704,6 +3254,7 @@ export function buildCharacterRigAndMesh(
       mouthAnchorZ,
       tipSkinPad,
       interiorFallback: new THREE.Vector3(0, headCenterY, doc.headForwardTilt),
+      deformHeadPoint: hasHeadVertexSculpt ? deformHeadSurfacePoint : undefined,
     });
   }
 
@@ -2932,6 +3483,7 @@ export function buildCharacterRigAndMesh(
   }
 
   const bodyMat = createClayMaterial(doc.materialFinish);
+  applyDetailMaterialSpec(bodyMat, ext.detailMaterials.body, 'organic', 0.0024);
   const coatTextures = createSurfaceCoatTextures(ext.surfaceCoat);
   if (coatTextures) {
     if (ext.surfaceCoat.mode.startsWith('scales')) {
@@ -2939,14 +3491,14 @@ export function buildCharacterRigAndMesh(
       bodyMat.bumpMap = coatTextures.bumpMap;
       bodyMat.bumpScale = coatTextures.bumpScale;
       bodyMat.roughnessMap = coatTextures.roughnessMap;
-      bodyMat.roughness = 0.42;
-      bodyMat.metalness = 0.08;
+      bodyMat.roughness = doc.detailMaterials?.body ? ext.detailMaterials.body.roughness : 0.42;
+      bodyMat.metalness = doc.detailMaterials?.body ? ext.detailMaterials.body.metalness : 0.08;
     } else {
       bodyMat.bumpMap = coatTextures.bumpMap;
       bodyMat.bumpScale = coatTextures.bumpScale * 0.55;
       bodyMat.roughnessMap = coatTextures.roughnessMap;
-      bodyMat.roughness = 0.84;
-      bodyMat.metalness = 0.0;
+      bodyMat.roughness = doc.detailMaterials?.body ? ext.detailMaterials.body.roughness : 0.84;
+      bodyMat.metalness = doc.detailMaterials?.body ? ext.detailMaterials.body.metalness : 0.0;
 
       // Bind-pose-space procedural velvety fur/feather undercoat so short/thin coats NEVER expose bare plastic patches
       if ((isFurCoat || isFeatherCoat) && ext.surfaceCoat.intensity > 0.05) {
@@ -3102,7 +3654,8 @@ export function buildCharacterRigAndMesh(
 
     ([-1, 1] as const).forEach((side) => {
       const earPlace = computeEarSidePlacement(doc.earStyle, side, doc, ext, headCenterY, headTopY);
-      const focusCenterWorld = earPlace.rootPt.clone().add(earPlace.earCenterOffset);
+      const earRootWorld = deformHeadShellPoint(earPlace.rootPt.clone());
+      const focusCenterWorld = earRootWorld.clone().add(earPlace.earCenterOffset);
 
       if (doc.earStyle === 'antennae') {
         const antGeo = buildSculptedAntennaGeometry(
@@ -3116,7 +3669,7 @@ export function buildCharacterRigAndMesh(
         const antMesh = new THREE.Mesh(antGeo, bodyMat);
         antMesh.name = side === 1 ? 'SculptedLeftAntenna' : 'SculptedRightAntenna';
         antMesh.userData.isSculptedEar = true;
-        antMesh.position.copy(earPlace.rootPt).sub(headPos);
+        antMesh.position.copy(earRootWorld).sub(headPos);
         antMesh.castShadow = true;
         antMesh.receiveShadow = true;
         headB.bone.add(antMesh);
@@ -3140,7 +3693,7 @@ export function buildCharacterRigAndMesh(
         const earMesh = new THREE.Mesh(earGeo, bodyMat);
         earMesh.name = side === 1 ? 'SculptedLeftEar' : 'SculptedRightEar';
         earMesh.userData.isSculptedEar = true;
-        earMesh.position.copy(earPlace.rootPt).sub(headPos);
+        earMesh.position.copy(earRootWorld).sub(headPos);
         earMesh.castShadow = true;
         earMesh.receiveShadow = true;
         headB.bone.add(earMesh);
@@ -3536,6 +4089,7 @@ export function buildCharacterRigAndMesh(
       eyeLocalY: doc.eyeHeight,
       eyeSpacing: doc.eyeSpacing,
       eyeRadius: doc.eyeSize * 0.82,
+      deformHeadPoint: hasHeadShapeDeform ? deformHeadShellPoint : undefined,
     }
   );
   if (layeredHair) {
@@ -3569,7 +4123,9 @@ export function buildCharacterRigAndMesh(
     mcResult.seamZones,
     extraFurHosts,
     evaluator,
-    evalBellyPatchMask
+    evalBellyPatchMask,
+    ext.detailMaterials.coat,
+    ext.detailMaterials.spikes
   );
 
   // 5. Surface-Mounted Facial Features (Parented to Head Bone)
@@ -3585,11 +4141,26 @@ export function buildCharacterRigAndMesh(
     surfaceBias = 0.0,
     normalBlendForward = 0.45
   ) => {
-    const finalWorldPos = proj.point.clone().addScaledVector(proj.normal, surfaceBias);
+    const deformedPt = hasHeadVertexSculpt
+      ? deformHeadSurfacePoint(proj.point.clone())
+      : proj.point.clone();
+    const deformedNormal = hasHeadVertexSculpt
+      ? evalHeadDeformedNormal(
+          proj.point.x,
+          proj.point.y,
+          proj.point.z,
+          proj.normal.x,
+          proj.normal.y,
+          proj.normal.z,
+          1.0,
+          new THREE.Vector3()
+        )
+      : proj.normal.clone();
+    const finalWorldPos = deformedPt.addScaledVector(deformedNormal, surfaceBias);
     const localPos = finalWorldPos.clone().applyMatrix4(headWorldInverse);
     object.position.copy(localPos);
 
-    const blendedFwd = proj.normal
+    const blendedFwd = deformedNormal
       .clone()
       .multiplyScalar(1 - normalBlendForward)
       .add(new THREE.Vector3(0, 0, normalBlendForward))
@@ -3695,8 +4266,12 @@ export function buildCharacterRigAndMesh(
     }),
     botLidMat: new THREE.MeshStandardMaterial({
       color: cfg.eyelidColor,
-      roughness: doc.materialFinish === 'glossySlime' ? 0.18 : 0.62,
-      metalness: 0.02,
+      roughness: doc.detailMaterials?.body
+        ? ext.detailMaterials.body.roughness
+        : doc.materialFinish === 'glossySlime'
+          ? 0.18
+          : 0.62,
+      metalness: doc.detailMaterials?.body ? ext.detailMaterials.body.metalness : 0.02,
       side: THREE.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: -4,
@@ -3704,8 +4279,12 @@ export function buildCharacterRigAndMesh(
     }),
     topLidMat: new THREE.MeshStandardMaterial({
       color: cfg.eyelidColor,
-      roughness: doc.materialFinish === 'glossySlime' ? 0.18 : 0.62,
-      metalness: 0.02,
+      roughness: doc.detailMaterials?.body
+        ? ext.detailMaterials.body.roughness
+        : doc.materialFinish === 'glossySlime'
+          ? 0.18
+          : 0.62,
+      metalness: doc.detailMaterials?.body ? ext.detailMaterials.body.metalness : 0.02,
       side: THREE.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: -5,
@@ -3720,20 +4299,21 @@ export function buildCharacterRigAndMesh(
   const browRidgeMat = ext.browRidgeEnabled
     ? (() => {
         const m = createClayMaterial(doc.materialFinish);
+        applyDetailMaterialSpec(m, ext.detailMaterials.body, 'organic', 0.0024);
         if (coatTextures) {
           if (ext.surfaceCoat.mode.startsWith('scales')) {
             m.map = coatTextures.map;
             m.bumpMap = coatTextures.bumpMap;
             m.bumpScale = coatTextures.bumpScale;
             m.roughnessMap = coatTextures.roughnessMap;
-            m.roughness = 0.42;
-            m.metalness = 0.08;
+            m.roughness = doc.detailMaterials?.body ? ext.detailMaterials.body.roughness : 0.42;
+            m.metalness = doc.detailMaterials?.body ? ext.detailMaterials.body.metalness : 0.08;
           } else {
             m.bumpMap = coatTextures.bumpMap;
             m.bumpScale = coatTextures.bumpScale * 0.55;
             m.roughnessMap = coatTextures.roughnessMap;
-            m.roughness = 0.84;
-            m.metalness = 0.0;
+            m.roughness = doc.detailMaterials?.body ? ext.detailMaterials.body.roughness : 0.84;
+            m.metalness = doc.detailMaterials?.body ? ext.detailMaterials.body.metalness : 0.0;
           }
         }
         return m;
@@ -3875,6 +4455,20 @@ export function buildCharacterRigAndMesh(
       );
       topLidShell.castShadow = false;
       topLidPivot.add(topLidShell);
+      if (ext.humanoidStyle === 'stylized') {
+        // Subtle dark upper eyelash rim moving naturally with blink along the lower rim of the top eyelid
+        const lashRim = new THREE.Mesh(
+          new THREE.TorusGeometry(1.092, 0.044, 8, 28, Math.PI * 1.06),
+          new THREE.MeshStandardMaterial({
+            color: '#22140E',
+            roughness: 0.48,
+            metalness: 0.02,
+          })
+        );
+        lashRim.rotation.x = Math.PI * 0.5;
+        lashRim.rotation.z = -Math.PI * 0.03;
+        topLidPivot.add(lashRim);
+      }
       eyelidFrame.add(topLidPivot);
       eyelidsOut.push({
         node: topLidPivot,
@@ -3976,6 +4570,7 @@ export function buildCharacterRigAndMesh(
           boundsMinY: bodyBoundsMinY,
           material: browRidgeMat,
           slotIndex: idx,
+          deformHeadPoint: hasHeadVertexSculpt ? deformHeadSurfacePoint : undefined,
         });
         if (browMesh) {
           headB.bone.add(browMesh);
@@ -4030,6 +4625,7 @@ export function buildCharacterRigAndMesh(
         roughness: 0.65,
         metalness: 0.02,
       });
+      applyDetailMaterialSpec(browMat, ext.detailMaterials.eyebrows, 'hair', 0.0028);
       const exprTilt = expressionTiltOffset(browCfg.expression);
       const browGroup = new THREE.Group();
       browGroup.name = `CharEyebrow_${bIdx}`;
@@ -4096,7 +4692,7 @@ export function buildCharacterRigAndMesh(
     ext.noseOffsetY;
   const noseAnchorZ =
     (hasMuzzle ? muzzleEndPt.z + tipSkinPad : baseHeadDepthZ + 0.14) + ext.noseOffsetZ;
-  const noseRayOrigin = new THREE.Vector3(0, noseAnchorY, noseAnchorZ);
+  const noseRayOrigin = new THREE.Vector3(ext.noseOffsetX, noseAnchorY, noseAnchorZ);
   const noseProj = evaluator.projectPointToSurface(
     noseRayOrigin,
     new THREE.Vector3(0, 0.06, 1).normalize(),
@@ -4508,7 +5104,7 @@ export function buildCharacterRigAndMesh(
       muzzleDir: muzzleDir.clone(),
       muzzleWidth: hasMuzzle ? muzzleCfg.segments[4].rx : measuredHeadRx * 0.45,
       muzzleHeight: hasMuzzle ? muzzleCfg.segments[4].ry : measuredHeadRy * 0.35,
-      noseSurfacePt: noseProj.point.clone(),
+      noseSurfacePt: deformHeadSurfacePoint(noseProj.point.clone()),
       noseRadiusX:
         ext.noseStyle === 'none'
           ? 0.011 * (measuredHeadRx / 0.19)
@@ -4517,7 +5113,10 @@ export function buildCharacterRigAndMesh(
         ext.noseStyle === 'none'
           ? 0.01 * (measuredHeadRx / 0.19)
           : Math.max(0.01, ext.noseSize * ext.noseScaleY * 1.05),
-      mouthSurfacePt: mouthFallbackProj.point.clone().addScaledVector(mouthFallbackProj.normal, mouthCenterAvgOffsetZ),
+      mouthSurfacePt: deformHeadSurfacePoint(mouthFallbackProj.point.clone()).addScaledVector(
+        mouthFallbackProj.normal,
+        mouthCenterAvgOffsetZ
+      ),
       mouthHalfWidth:
         doc.mouthStyle === 'none'
           ? 0.032 * (measuredHeadRx / 0.19)
@@ -4542,6 +5141,8 @@ export function buildCharacterRigAndMesh(
       hairTempleY: hairTempleWorldY,
       hairSideOffsetX: ext.hairOffsetX,
       skinColorHex: doc.head.color,
+      deformHeadPoint: hasHeadVertexSculpt ? deformHeadSurfacePoint : undefined,
+      detailMatSpec: ext.detailMaterials.facialHair,
     });
     if (facialHairGroup) {
       headB.bone.add(facialHairGroup);
@@ -4562,6 +5163,12 @@ export function buildCharacterRigAndMesh(
   );
 
   root.updateMatrixWorld(true);
+
+  // 5c. Mount zero-breakage body-conformed Character Maker wardrobe when requested (GLB export & world instances)
+  if (includeWardrobe && doc.wardrobe && Object.values(doc.wardrobe).some(Boolean)) {
+    mountCharacterMakerWardrobe(root, doc.wardrobe);
+    root.updateMatrixWorld(true);
+  }
 
   const tailAnchorPos =
     tailBones.length >= 2

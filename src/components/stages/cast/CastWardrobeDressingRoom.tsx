@@ -43,6 +43,8 @@ function slotShortLabel(slot: GarmentSlot): string {
   switch (slot) {
     case 'head':
       return 'Hat';
+    case 'neck':
+      return 'Scarf';
     case 'mask':
       return 'Mask';
     case 'top':

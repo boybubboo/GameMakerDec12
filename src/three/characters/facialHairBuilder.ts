@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type {
   CharacterBeardConfig,
   CharacterBeardStyle,
+  CharacterDetailMaterialSpec,
   CharacterFacialHairConfig,
   CharacterMakerDoc,
   CharacterMustacheConfig,
@@ -12,6 +13,7 @@ import type {
   CharacterStubbleConfig,
   CharacterStubbleStyle,
 } from '../../types/maker';
+import { applyDetailMaterialSpec } from '../characterMaker/materials';
 import type { SdfFieldEvaluator } from '../world/sdfMarchingCubes';
 
 export interface FacialHairOption<T extends string> {
@@ -734,6 +736,8 @@ export interface FacialHairSpatialContext {
   hairTempleY: number;
   hairSideOffsetX: number;
   skinColorHex: string;
+  deformHeadPoint?: (worldPt: THREE.Vector3) => THREE.Vector3;
+  detailMatSpec?: CharacterDetailMaterialSpec;
 }
 
 /**
@@ -761,6 +765,7 @@ function createSoftStrandGeometry(
   const vertCount = bodyVerts + 2;
   const positions = new Float32Array(vertCount * 3);
   const colors = new Float32Array(vertCount * 3);
+  const uvs = new Float32Array(vertCount * 2);
   const indices: number[] = [];
 
   const tangents: THREE.Vector3[] = [];
@@ -859,6 +864,9 @@ function createSoftStrandGeometry(
       colors[idx] = tmpCol.r;
       colors[idx + 1] = tmpCol.g;
       colors[idx + 2] = tmpCol.b;
+      const uvIdx = (i * ringVerts + j) * 2;
+      uvs[uvIdx] = j / radialSegs;
+      uvs[uvIdx + 1] = u;
     }
   }
 
@@ -872,6 +880,8 @@ function createSoftStrandGeometry(
   colors[startPoleIdx * 3] = rootColor.r;
   colors[startPoleIdx * 3 + 1] = rootColor.g;
   colors[startPoleIdx * 3 + 2] = rootColor.b;
+  uvs[startPoleIdx * 2] = 0.5;
+  uvs[startPoleIdx * 2 + 1] = 0;
 
   // Smooth feathered tip pole
   const endPoleIdx = bodyVerts + 1;
@@ -883,6 +893,8 @@ function createSoftStrandGeometry(
   colors[endPoleIdx * 3] = tipColor.r;
   colors[endPoleIdx * 3 + 1] = tipColor.g;
   colors[endPoleIdx * 3 + 2] = tipColor.b;
+  uvs[endPoleIdx * 2] = 0.5;
+  uvs[endPoleIdx * 2 + 1] = 1;
 
   for (let j = 0; j < radialSegs; j++) {
     indices.push(startPoleIdx, j, j + 1);
@@ -904,6 +916,7 @@ function createSoftStrandGeometry(
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
@@ -921,6 +934,7 @@ function mergeStrandGeometries(parts: THREE.BufferGeometry[]): THREE.BufferGeome
   const positions = new Float32Array(totalVerts * 3);
   const normals = new Float32Array(totalVerts * 3);
   const colors = new Float32Array(totalVerts * 3);
+  const uvs = new Float32Array(totalVerts * 2);
   let offset = 0;
 
   for (let idx = 0; idx < normalized.length; idx++) {
@@ -928,6 +942,7 @@ function mergeStrandGeometries(parts: THREE.BufferGeometry[]): THREE.BufferGeome
     const posAttr = g.attributes.position as THREE.BufferAttribute;
     const normAttr = g.attributes.normal as THREE.BufferAttribute | undefined;
     const colAttr = g.attributes.color as THREE.BufferAttribute | undefined;
+    const uvAttr = g.attributes.uv as THREE.BufferAttribute | undefined;
     const count = posAttr.count;
     for (let i = 0; i < count; i++) {
       const dst = (offset + i) * 3;
@@ -950,6 +965,11 @@ function mergeStrandGeometries(parts: THREE.BufferGeometry[]): THREE.BufferGeome
         colors[dst + 1] = 1;
         colors[dst + 2] = 1;
       }
+      const uvDst = (offset + i) * 2;
+      if (uvAttr) {
+        uvs[uvDst] = uvAttr.getX(i);
+        uvs[uvDst + 1] = uvAttr.getY(i);
+      }
     }
     offset += count;
     if (g !== parts[idx]) g.dispose();
@@ -960,6 +980,7 @@ function mergeStrandGeometries(parts: THREE.BufferGeometry[]): THREE.BufferGeome
   merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   merged.computeBoundingSphere();
   return merged;
 }
@@ -996,7 +1017,8 @@ function projectFaceSurfacePoint(
       20
     );
 
-  const pt = hit.point.clone().addScaledVector(hit.normal, surfaceBias);
+  const deformedHit = ctx.deformHeadPoint ? ctx.deformHeadPoint(hit.point.clone()) : hit.point.clone();
+  const pt = deformedHit.addScaledVector(hit.normal, surfaceBias);
   return { point: pt, normal: hit.normal.clone().normalize() };
 }
 
@@ -1032,8 +1054,9 @@ function projectAzimuthToFace(
       22
     );
 
+  const deformedHit = ctx.deformHeadPoint ? ctx.deformHeadPoint(hit.point.clone()) : hit.point.clone();
   return {
-    point: hit.point.clone().addScaledVector(hit.normal, surfaceBias),
+    point: deformedHit.addScaledVector(hit.normal, surfaceBias),
     normal: hit.normal.clone().normalize(),
   };
 }
@@ -2073,12 +2096,14 @@ export function buildFacialHairGroup(
 
   const mergedStrands = mergeStrandGeometries(allStrandGeos);
   if (mergedStrands) {
+    const fhSpec = ctx.detailMatSpec ?? { roughness: 0.72, metalness: 0.02, textureGrain: 0.18 };
     const strandMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.72,
-      metalness: 0.02,
+      roughness: fhSpec.roughness,
+      metalness: fhSpec.metalness,
       side: THREE.FrontSide,
     });
+    applyDetailMaterialSpec(strandMat, fhSpec, 'hair', 0.0036);
     const hairMesh = new THREE.Mesh(mergedStrands, strandMat);
     hairMesh.name = 'CharFacialHairStrands';
     hairMesh.castShadow = false;

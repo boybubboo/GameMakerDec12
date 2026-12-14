@@ -55,7 +55,12 @@ import type {
 import type { ResolvedCharacterExtras } from '../../../../three/characterMakerBuilder';
 import type { CustomHairPresetEntry } from '../../../../utils/vaults/customHairPresets';
 import { HAIR_OPTIONS, SURFACE_COAT_OPTIONS, FUR_ARCHETYPE_OPTIONS, SPIKES_STYLE_OPTIONS, SPIKES_ZONE_OPTIONS, EYEWEAR_OPTIONS, HEADGEAR_OPTIONS, BODYGEAR_OPTIONS } from '../constants';
-import type { ColorRowRenderer, DocUpdater, SliderRowRenderer } from '../uiControls';
+import {
+  DetailTextureControls,
+  type ColorRowRenderer,
+  type DocUpdater,
+  type SliderRowRenderer,
+} from '../uiControls';
 
 export interface CoatTabProps {
   doc: CharacterMakerDoc;
@@ -979,6 +984,15 @@ export const CoatTab: React.FC<CoatTabProps> = ({
                             {renderColorRow('Hair Band / Accent', ext.hairAccentColor, (hex) =>
                               updateDoc((d) => ({ ...d, hairAccentColor: hex }))
                             )}
+                            <DetailTextureControls
+                              doc={doc}
+                              ext={ext}
+                              detailKey="hair"
+                              title="Hair Texture & Finish"
+                              grainLabel="Hair Strand Texture"
+                              updateDoc={updateDoc}
+                              renderSliderRow={renderSliderRow}
+                            />
                           </div>
                         </>
                       )}
@@ -1075,6 +1089,15 @@ export const CoatTab: React.FC<CoatTabProps> = ({
                           (val) => patchFacialHair((prev) => ({ ...prev, depthOffset: val })),
                           'm'
                         )}
+                        <DetailTextureControls
+                          doc={doc}
+                          ext={ext}
+                          detailKey="facialHair"
+                          title="Facial Hair Finish"
+                          grainLabel="Strand Texture"
+                          updateDoc={updateDoc}
+                          renderSliderRow={renderSliderRow}
+                        />
                       </div>
 
                       {/* 4 Sub-tabs: Mustache / Beard / Sideburns / Stubble */}
@@ -2321,6 +2344,15 @@ export const CoatTab: React.FC<CoatTabProps> = ({
                             {renderColorRow('Tip / Edge Highlight', sc.tipColor, (hex) =>
                               patchCoat({ tipColor: hex })
                             )}
+                            <DetailTextureControls
+                              doc={doc}
+                              ext={ext}
+                              detailKey="coat"
+                              title="Coat Texture & Finish"
+                              grainLabel="Coat Micro-Grain"
+                              updateDoc={updateDoc}
+                              renderSliderRow={renderSliderRow}
+                            />
                           </div>
                         </div>
                       )}
@@ -2415,6 +2447,15 @@ export const CoatTab: React.FC<CoatTabProps> = ({
                           )}
                           {renderColorRow('Base Color', sp.color, (hex) => patchSpikes({ color: hex }))}
                           {renderColorRow('Tip Color', sp.tipColor, (hex) => patchSpikes({ tipColor: hex }))}
+                          <DetailTextureControls
+                            doc={doc}
+                            ext={ext}
+                            detailKey="spikes"
+                            title="Spikes Texture & Finish"
+                            grainLabel="Horn / Spike Grain"
+                            updateDoc={updateDoc}
+                            renderSliderRow={renderSliderRow}
+                          />
                         </div>
                       )}
                     </div>
@@ -2584,6 +2625,18 @@ export const CoatTab: React.FC<CoatTabProps> = ({
                           </div>
                         )}
                       </div>
+
+                      {(ad.eyewear !== 'none' || ad.headGear !== 'none' || ad.bodyGear !== 'none') && (
+                        <DetailTextureControls
+                          doc={doc}
+                          ext={ext}
+                          detailKey="addons"
+                          title="Addons Texture & Finish"
+                          grainLabel="Accessory Grain"
+                          updateDoc={updateDoc}
+                          renderSliderRow={renderSliderRow}
+                        />
+                      )}
                     </div>
                   </>
                 );

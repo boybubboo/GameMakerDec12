@@ -284,29 +284,29 @@ export function buildSculptedBladeEarGeometry(
 
   switch (style) {
     case 'human': {
-      // Classic semi-circle ear locked into side head, arching gently outward & back with sculpted helix + lobe
-      const reachX = 0.048 * lScale * eScale;
+      // Pillowy classic C-shaped ear locked cleanly into side head with rounded outer helix rim + deep inner concha cup
+      const reachX = 0.052 * lScale * eScale;
       const pointExt = 0.042 * pAmt * lScale * eScale;
       spinePts = [
         new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(side * (reachX * 0.56), (0.004 + earTilt * 0.010 + pAmt * 0.008) * lScale * eScale, -0.009 * lScale * eScale),
+        new THREE.Vector3(side * (reachX * 0.58), (0.003 + earTilt * 0.010 + pAmt * 0.008) * lScale * eScale, -0.007 * lScale * eScale),
         new THREE.Vector3(
           side * (reachX + pointExt * 0.85),
-          (0.008 + earTilt * 0.022 + pAmt * 0.028) * lScale * eScale,
-          (-0.019 - pAmt * 0.020) * lScale * eScale
+          (0.006 + earTilt * 0.022 + pAmt * 0.028) * lScale * eScale,
+          (-0.016 - pAmt * 0.020) * lScale * eScale
         ),
       ];
-      refFront = new THREE.Vector3(side * 0.42, 0.05, 0.90).normalize();
-      baseHalfW = 0.029;
-      outerHalfW = 0.036;
-      frontThickBase = 0.017;
-      frontThickTip = 0.011;
-      backThickBase = 0.022;
-      backThickTip = 0.014;
-      helixCurveUp = (0.007 + 0.016 * pAmt) * lScale;
-      uDishCenter = 0.48;
-      uDishSpan = 0.34;
-      dishWidthFrac = 0.72;
+      refFront = new THREE.Vector3(side * 0.36, 0.04, 0.93).normalize();
+      baseHalfW = 0.031;
+      outerHalfW = 0.039;
+      frontThickBase = 0.019;
+      frontThickTip = 0.013;
+      backThickBase = 0.024;
+      backThickTip = 0.016;
+      helixCurveUp = (0.008 + 0.016 * pAmt) * lScale;
+      uDishCenter = 0.46;
+      uDishSpan = 0.35;
+      dishWidthFrac = 0.70;
       break;
     }
     case 'elfPointed': {

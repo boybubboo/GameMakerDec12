@@ -8,7 +8,7 @@ import type {
   CharacterMaterialFinish,
 } from '../../types/maker';
 import type { HeadHairSpatialContext, ResolvedCharacterExtras } from './types';
-import { createClayMaterial } from './materials';
+import { applyDetailMaterialSpec, createClayMaterial } from './materials';
 import { hashInt01, mergeVertexColoredGeometries, paintGeometryGradient } from './surfaceCoat';
 import { buildClassicGlassesGroup } from './addonBuilder';
 
@@ -116,6 +116,7 @@ export function createSculptedLockGeometry(
   const ringVerts = radialSegs + 1;
   const vertCount = (lengthSegs + 1) * ringVerts;
   const positions = new Float32Array(vertCount * 3);
+  const uvs = new Float32Array(vertCount * 2);
   const indices: number[] = [];
 
   const tangents: THREE.Vector3[] = [];
@@ -209,6 +210,9 @@ export function createSculptedLockGeometry(
       positions[idx] = p.x + n.x * ca + b.x * sa;
       positions[idx + 1] = p.y + n.y * ca + b.y * sa;
       positions[idx + 2] = p.z + n.z * ca + b.z * sa;
+      const uvIdx = (i * ringVerts + j) * 2;
+      uvs[uvIdx] = j / radialSegs;
+      uvs[uvIdx + 1] = i / lengthSegs;
     }
   }
 
@@ -224,7 +228,7 @@ export function createSculptedLockGeometry(
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((positions.length / 3) * 2), 2));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
@@ -346,16 +350,19 @@ export function buildLayeredHairGroup(
   scaleGroup.scale.setScalar(s);
   rootGroup.add(scaleGroup);
 
+  const isSweptSidePart = doc.hairStyle === 'sweptSidePart';
+  const hairSpec = ext.detailMaterials.hair;
   const hairMat = new THREE.MeshStandardMaterial({
     color: doc.hairColor,
-    roughness: 0.6,
-    metalness: 0.03,
+    roughness: hairSpec.roughness,
+    metalness: hairSpec.metalness,
     side: THREE.DoubleSide,
   });
+  applyDetailMaterialSpec(hairMat, hairSpec, 'hair', 0.0042);
   const accentMat = new THREE.MeshStandardMaterial({
     color: ext.hairAccentColor,
-    roughness: 0.4,
-    metalness: 0.06,
+    roughness: Math.max(0.08, Math.min(0.95, hairSpec.roughness * 0.85)),
+    metalness: hairSpec.metalness,
     side: THREE.DoubleSide,
   });
 
@@ -403,7 +410,8 @@ export function buildLayeredHairGroup(
       const hit =
         spatial.headSdf.projectOutwardFromInterior(origWorld, dir, 0.85) ??
         spatial.headSdf.projectPointToSurface(origWorld.clone().addScaledVector(dir, r), dir, 22);
-      const pt = hit.point.clone().sub(spatial.headBonePos).sub(crownTopLocal);
+      const worldPt = spatial.deformHeadPoint ? spatial.deformHeadPoint(hit.point.clone()) : hit.point;
+      const pt = worldPt.clone().sub(spatial.headBonePos).sub(crownTopLocal);
       const crownLiftTerm = Math.max(0, hit.normal.y) * (flatnessMult - 0.92) * 0.045;
       pt.addScaledVector(hit.normal, extraLift + crownLiftTerm);
       return { point: pt, normal: hit.normal.clone().normalize() };
@@ -445,7 +453,8 @@ export function buildLayeredHairGroup(
       const hit =
         spatial.headSdf.projectOutwardFromInterior(origWorld, dir, 0.85) ??
         spatial.headSdf.projectPointToSurface(origWorld.clone().addScaledVector(dir, r), dir, 22);
-      const pt = hit.point.clone().sub(spatial.headBonePos).sub(crownTopLocal);
+      const worldPt = spatial.deformHeadPoint ? spatial.deformHeadPoint(hit.point.clone()) : hit.point;
+      const pt = worldPt.clone().sub(spatial.headBonePos).sub(crownTopLocal);
       const crownLiftTerm = Math.max(0, hit.normal.y) * (flatnessMult - 0.92) * 0.045;
       pt.addScaledVector(hit.normal, extraLift + crownLiftTerm);
       return { point: pt, normal: hit.normal.clone().normalize() };
@@ -1124,6 +1133,134 @@ export function buildLayeredHairGroup(
       puff.castShadow = true;
       scaleGroup.add(puff);
     }
+  } else if (isSweptSidePart) {
+    // Glossy Pixar-style swept side part: deep right-of-viewer part (+X), lush elevated S-wave sweeping UP & across toward -X with zero forehead bangs
+    const majorCfg = cfg.left.enabled ? cfg.left : cfg.right;
+    const minorCfg = cfg.right.enabled ? cfg.right : cfg.left;
+    const waveFull = THREE.MathUtils.clamp((majorCfg.fullness || 1.7) / 1.74, 0.55, 1.55);
+    const waveFlat = THREE.MathUtils.clamp((majorCfg.flatness || 1.22) / 1.22, 0.65, 1.55);
+    const waveHug = majorCfg.skinHug ?? 0.008;
+    const partLineX = THREE.MathUtils.clamp(
+      cfg.partShift || rx * 0.28,
+      -rx * 0.56,
+      rx * 0.56
+    );
+    // Direction of major sweep: when part is on +X (screen right), major wave sweeps toward -X (screen left)
+    const majorDir: 1 | -1 = partLineX >= 0 ? -1 : 1;
+    const minorDir: 1 | -1 = -majorDir as 1 | -1;
+
+    // 1. Single Cohesive Sculpted Clay S-Wave Shell (high-res SDF-conformed dome with crisp +X part, smooth -X wave crest & temple flick, zero floating planks)
+    const segU = 72; // azimuth (-PI .. +PI)
+    const segV = 36; // hairline -> crown apex
+    const wavePositions = new Float32Array((segU + 1) * (segV + 1) * 3);
+    const waveUvs = new Float32Array((segU + 1) * (segV + 1) * 2);
+    const waveIndices: number[] = [];
+
+    const partXNorm = THREE.MathUtils.clamp(partLineX / Math.max(0.09, rx), -0.55, 0.55);
+
+    for (let iv = 0; iv <= segV; iv++) {
+      const vFrac = iv / segV; // 0 = crown apex, 1 = hairline edge
+      for (let iu = 0; iu <= segU; iu++) {
+        const uFrac = iu / segU;
+        const theta = (uFrac - 0.5) * Math.PI * 2; // -PI .. +PI (0 = front +Z)
+        const absAz = Math.abs(theta);
+
+        // High clean forehead in front (0.74), integrated temple sideburns (1.44), arching neatly over ears (1.20), full nape at back (2.36)
+        const templeT = THREE.MathUtils.smoothstep(absAz, 0.40, 0.88) * (1 - THREE.MathUtils.smoothstep(absAz, 1.05, 1.48));
+        const earArchT = THREE.MathUtils.smoothstep(absAz, 1.05, 1.40) * (1 - THREE.MathUtils.smoothstep(absAz, 1.60, 2.05));
+        const backT = THREE.MathUtils.smoothstep(absAz, 1.45, 2.30);
+        const maxPhi =
+          0.74 +
+          templeT * 0.70 +
+          earArchT * 0.46 +
+          backT * 1.62;
+
+        // Avoid exact pole degeneracy by starting at tiny eps
+        const phi = THREE.MathUtils.lerp(0.025, maxPhi, vFrac);
+        const sinPhi = Math.sin(phi);
+        const ux = sinPhi * Math.sin(theta);
+        const uz = sinPhi * Math.cos(theta);
+        const sideS: 1 | -1 = ux >= 0 ? 1 : -1;
+
+        const baseSurf = sampleHeadSurface(sideS, phi, absAz, 0, 1.0);
+        const pt = baseSurf.point.clone();
+        const nrm = baseSurf.normal.clone().normalize();
+
+        // Determine smooth lateral offset from the part line along major (-X) vs minor (+X)
+        const signedFromPart = (ux - partXNorm) * majorDir; // > 0 on major wave side, < 0 on minor side
+        const crownFrontEnv = THREE.MathUtils.smoothstep(uz, -0.58, 0.52) * (1 - THREE.MathUtils.smoothstep(vFrac, 0.78, 1.0));
+        const edgeFeather = 1 - Math.pow(THREE.MathUtils.smoothstep(vFrac, 0.80, 1.0), 1.4) * 0.78;
+
+        // Crisp +X part crease on top/front crown (never cuts back of skull)
+        const partProximity = Math.exp(-Math.pow((ux - partXNorm) / 0.085, 2));
+        const partZoneEnv = THREE.MathUtils.smoothstep(uz, -0.35, 0.48) * (1 - THREE.MathUtils.smoothstep(phi, 0.72, 1.05));
+        const partDip = partProximity * partZoneEnv;
+
+        // Lush smooth wave crest peaking on major side near center-left, tapering gracefully to temple
+        const majorWaveEnv =
+          signedFromPart > 0
+            ? Math.sin(THREE.MathUtils.clamp(signedFromPart / 1.05, 0, 1) * Math.PI) *
+              (0.75 + 0.25 * Math.sin(THREE.MathUtils.clamp(signedFromPart * 1.4, 0, Math.PI)))
+            : 0;
+        const minorCushionEnv =
+          signedFromPart < 0
+            ? THREE.MathUtils.smoothstep(-signedFromPart, 0.04, 0.35) * (1 - THREE.MathUtils.smoothstep(-signedFromPart, 0.38, 0.85))
+            : 0;
+
+        // Subtle longitudinal sculpted flow grooves following the sweep direction
+        const flowPhase = (ux * 0.85 + uz * 0.45 + vFrac * 0.55) * Math.PI * 12;
+        const grooveRipple = 0.0021 * Math.cos(flowPhase) * (1 - partDip * 0.85) * edgeFeather;
+
+        const baseThickness = 0.015 * waveFull;
+        const majorHeight = 0.044 * waveFlat * waveFull * majorWaveEnv * (0.38 + 0.62 * crownFrontEnv);
+        const minorHeight = 0.014 * waveFull * minorCushionEnv * (0.4 + 0.6 * crownFrontEnv);
+        const partFloor = 0.006;
+
+        const totalLift =
+          waveHug +
+          THREE.MathUtils.lerp(baseThickness + majorHeight + minorHeight, partFloor, partDip * 0.82) * edgeFeather +
+          grooveRipple;
+
+        pt.addScaledVector(nrm, totalLift);
+
+        // Signature soft upward-outward curl/flick at the front major temple edge (-X)
+        if (signedFromPart > 0.45 && uz > 0.05 && absAz < 1.15) {
+          const flickEdge =
+            THREE.MathUtils.smoothstep(vFrac, 0.52, 0.90) *
+            THREE.MathUtils.smoothstep(uz, 0.05, 0.45) *
+            THREE.MathUtils.smoothstep(signedFromPart, 0.45, 0.82);
+          pt.x += majorDir * (0.015 * flickEdge * waveFull);
+          pt.y += 0.010 * flickEdge * waveFlat;
+        }
+
+        const vIdx = iv * (segU + 1) + iu;
+        wavePositions[vIdx * 3] = pt.x;
+        wavePositions[vIdx * 3 + 1] = pt.y;
+        wavePositions[vIdx * 3 + 2] = pt.z;
+        waveUvs[vIdx * 2] = uFrac;
+        waveUvs[vIdx * 2 + 1] = vFrac;
+      }
+    }
+
+    for (let iv = 0; iv < segV; iv++) {
+      for (let iu = 0; iu < segU; iu++) {
+        const a = iv * (segU + 1) + iu;
+        const b = (iv + 1) * (segU + 1) + iu;
+        const c = (iv + 1) * (segU + 1) + (iu + 1);
+        const d = iv * (segU + 1) + (iu + 1);
+        waveIndices.push(a, b, d, b, c, d);
+      }
+    }
+
+    const waveGeo = new THREE.BufferGeometry();
+    waveGeo.setAttribute('position', new THREE.BufferAttribute(wavePositions, 3));
+    waveGeo.setAttribute('uv', new THREE.BufferAttribute(waveUvs, 2));
+    waveGeo.setIndex(waveIndices);
+    waveGeo.computeVertexNormals();
+    const waveMesh = new THREE.Mesh(waveGeo, hairMat);
+    waveMesh.castShadow = true;
+    waveMesh.receiveShadow = true;
+    scaleGroup.add(waveMesh);
   } else {
     // Dual-side symmetric or asymmetric hair base
     buildSideHair(1, cfg.left);
@@ -1254,11 +1391,15 @@ export function buildLayeredAddons(
         : new THREE.Group();
     ew.name = 'CharAddon_Eyewear';
     ew.scale.setScalar(addons.eyewearScale);
+    const addonSpec = ext.detailMaterials.addons;
     const frameMat = new THREE.MeshStandardMaterial({
       color: addons.eyewearColor,
-      roughness: 0.35,
-      metalness: 0.45,
+      roughness: doc.detailMaterials?.addons ? addonSpec.roughness : 0.35,
+      metalness: doc.detailMaterials?.addons ? addonSpec.metalness : 0.45,
     });
+    if (doc.detailMaterials?.addons) {
+      applyDetailMaterialSpec(frameMat, addonSpec, 'organic', 0.0025);
+    }
     const lensMat = new THREE.MeshStandardMaterial({
       color: addons.eyewearLensColor,
       roughness: 0.12,
@@ -1315,11 +1456,23 @@ export function buildLayeredAddons(
     hg.position.set(0, crownLocalY + addons.headGearOffsetY, 0);
     hg.rotation.x = THREE.MathUtils.degToRad(addons.headGearRotX);
     hg.scale.setScalar(addons.headGearScale);
-    const primMat = new THREE.MeshStandardMaterial({ color: addons.headGearColor, roughness: 0.55 });
+    const addonSpec = ext.detailMaterials.addons;
+    const hasCustomAddonMat = Boolean(doc.detailMaterials?.addons);
+    const primMat = new THREE.MeshStandardMaterial({
+      color: addons.headGearColor,
+      roughness: hasCustomAddonMat ? addonSpec.roughness : 0.55,
+      metalness: hasCustomAddonMat ? addonSpec.metalness : 0.04,
+    });
+    if (hasCustomAddonMat) applyDetailMaterialSpec(primMat, addonSpec, 'organic', 0.003);
     const accMat = new THREE.MeshStandardMaterial({
       color: addons.headGearAccentColor,
-      roughness: 0.3,
-      metalness: addons.headGear === 'crown' || addons.headGear === 'halo' ? 0.65 : 0.1,
+      roughness: hasCustomAddonMat ? Math.max(0.08, addonSpec.roughness * 0.72) : 0.3,
+      metalness:
+        addons.headGear === 'crown' || addons.headGear === 'halo'
+          ? Math.max(0.65, addonSpec.metalness)
+          : hasCustomAddonMat
+            ? addonSpec.metalness
+            : 0.1,
       emissive: addons.headGear === 'halo' ? new THREE.Color(addons.headGearAccentColor) : new THREE.Color('#000000'),
       emissiveIntensity: addons.headGear === 'halo' ? 0.7 : 0,
     });
@@ -1362,7 +1515,12 @@ export function buildLayeredAddons(
       upperTip.castShadow = true;
       hg.add(brim, band, buckle, lowerCone, upperTip);
     } else if (addons.headGear === 'strawHat') {
-      const strawMat = new THREE.MeshStandardMaterial({ color: addons.headGearColor || '#DFC27D', roughness: 0.84 });
+      const strawMat = new THREE.MeshStandardMaterial({
+        color: addons.headGearColor || '#DFC27D',
+        roughness: hasCustomAddonMat ? addonSpec.roughness : 0.84,
+        metalness: hasCustomAddonMat ? addonSpec.metalness : 0.0,
+      });
+      if (hasCustomAddonMat) applyDetailMaterialSpec(strawMat, addonSpec, 'organic', 0.003);
       const brim = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.88, r * 1.96, 0.022, 24), strawMat);
       brim.position.y = -r * 0.22;
       brim.rotation.x = -0.05;
@@ -1420,8 +1578,19 @@ export function buildLayeredAddons(
     const bg = new THREE.Group();
     bg.name = 'CharAddon_BodyGear';
     bg.scale.setScalar(addons.bodyGearScale);
-    const primMat = new THREE.MeshStandardMaterial({ color: addons.bodyGearColor, roughness: 0.65 });
-    const accMat = new THREE.MeshStandardMaterial({ color: addons.bodyGearAccentColor, roughness: 0.45 });
+    const addonSpec = ext.detailMaterials.addons;
+    const hasCustomAddonMat = Boolean(doc.detailMaterials?.addons);
+    const primMat = new THREE.MeshStandardMaterial({
+      color: addons.bodyGearColor,
+      roughness: hasCustomAddonMat ? addonSpec.roughness : 0.65,
+      metalness: hasCustomAddonMat ? addonSpec.metalness : 0.04,
+    });
+    if (hasCustomAddonMat) applyDetailMaterialSpec(primMat, addonSpec, 'organic', 0.003);
+    const accMat = new THREE.MeshStandardMaterial({
+      color: addons.bodyGearAccentColor,
+      roughness: hasCustomAddonMat ? Math.max(0.08, addonSpec.roughness * 0.72) : 0.45,
+      metalness: hasCustomAddonMat ? addonSpec.metalness : 0.08,
+    });
     const torsoZ = -doc.torso.midRadius * (doc.torso.squashZ ?? 0.88) - 0.04;
     const torsoTopY = doc.torso.length * 0.72;
 
@@ -1451,7 +1620,13 @@ export function buildLayeredAddons(
       chestB.add(bg);
     } else if (addons.bodyGear === 'cape') {
       const capeGeo = new THREE.CylinderGeometry(0.16, 0.28, doc.torso.length + doc.belly.length + 0.18, 12, 1, true, Math.PI * 0.62, Math.PI * 0.76);
-      const capeMat = new THREE.MeshStandardMaterial({ color: addons.bodyGearColor, roughness: 0.75, side: THREE.DoubleSide });
+      const capeMat = new THREE.MeshStandardMaterial({
+        color: addons.bodyGearColor,
+        roughness: hasCustomAddonMat ? addonSpec.roughness : 0.75,
+        metalness: hasCustomAddonMat ? addonSpec.metalness : 0.0,
+        side: THREE.DoubleSide,
+      });
+      if (hasCustomAddonMat) applyDetailMaterialSpec(capeMat, addonSpec, 'organic', 0.003);
       const cape = new THREE.Mesh(capeGeo, capeMat);
       cape.position.set(0, torsoTopY * 0.36, -0.02);
       cape.castShadow = true;

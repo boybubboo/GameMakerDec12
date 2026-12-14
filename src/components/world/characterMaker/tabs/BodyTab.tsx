@@ -243,7 +243,7 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                                     ))}
                                   </div>
                                   {renderSliderRow(
-                                    'Recess Depth',
+                                    'Recess Hole Depth',
                                     ext.nostrilDepth,
                                     0,
                                     1.0,
@@ -251,15 +251,7 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                                     (val) => updateDoc((d) => ({ ...d, nostrilDepth: val }))
                                   )}
                                   {renderSliderRow(
-                                    'Edge Softness',
-                                    ext.nostrilEdgeSoftness,
-                                    0,
-                                    1.0,
-                                    0.02,
-                                    (val) => updateDoc((d) => ({ ...d, nostrilEdgeSoftness: val }))
-                                  )}
-                                  {renderSliderRow(
-                                    'Rim Puff',
+                                    'Border Puff (Flush ↔ Plump Donut)',
                                     ext.nostrilRimPuff,
                                     0,
                                     1.5,
@@ -268,7 +260,42 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                                     '×'
                                   )}
                                   {renderSliderRow(
-                                    'Nostril Width',
+                                    'Border Width (Thin ↔ Wide)',
+                                    ext.nostrilRimWidth,
+                                    0.3,
+                                    2.2,
+                                    0.05,
+                                    (val) => updateDoc((d) => ({ ...d, nostrilRimWidth: val })),
+                                    '×'
+                                  )}
+                                  {renderSliderRow(
+                                    'Border Thickness (Flat ↔ Thick)',
+                                    ext.nostrilRimThickness,
+                                    0.2,
+                                    2.2,
+                                    0.05,
+                                    (val) => updateDoc((d) => ({ ...d, nostrilRimThickness: val })),
+                                    '×'
+                                  )}
+                                  {renderSliderRow(
+                                    'Border Blend Softness',
+                                    ext.nostrilEdgeSoftness,
+                                    0,
+                                    1.0,
+                                    0.02,
+                                    (val) => updateDoc((d) => ({ ...d, nostrilEdgeSoftness: val }))
+                                  )}
+                                  {renderSliderRow(
+                                    'Hole Master Size',
+                                    ext.nostrilSize,
+                                    0.4,
+                                    2.2,
+                                    0.05,
+                                    (val) => updateDoc((d) => ({ ...d, nostrilSize: val })),
+                                    '×'
+                                  )}
+                                  {renderSliderRow(
+                                    'Hole Width',
                                     ext.nostrilScaleX,
                                     0.4,
                                     2.5,
@@ -277,7 +304,7 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                                     '×'
                                   )}
                                   {renderSliderRow(
-                                    'Nostril Height',
+                                    'Hole Height',
                                     ext.nostrilScaleY,
                                     0.4,
                                     2.5,
@@ -286,10 +313,10 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                                     '×'
                                   )}
                                   {renderSliderRow(
-                                    'Front ↔ Side Wrap',
+                                    'Left / Right Spread',
                                     ext.nostrilSideAngleDeg,
-                                    4,
-                                    92,
+                                    2,
+                                    98,
                                     1,
                                     (val) => updateDoc((d) => ({ ...d, nostrilSideAngleDeg: val })),
                                     '°'
@@ -312,7 +339,16 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                                     (val) => updateDoc((d) => ({ ...d, nostrilForwardOffset: val })),
                                     'm'
                                   )}
-                                  {renderColorRow('Inside Pit Color', ext.nostrilColor, (hex) =>
+                                  {renderSliderRow(
+                                    'In / Out Depth',
+                                    ext.nostrilSurfaceOffset,
+                                    -0.014,
+                                    0.014,
+                                    0.0005,
+                                    (val) => updateDoc((d) => ({ ...d, nostrilSurfaceOffset: val })),
+                                    'm'
+                                  )}
+                                  {renderColorRow('Nostril Hole Color', ext.nostrilColor, (hex) =>
                                     updateDoc((d) => ({ ...d, nostrilColor: hex }))
                                   )}
                                 </div>
@@ -887,6 +923,33 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                       </>
                     )}
                       </div>
+                    )}
+                  </div>
+
+                  {/* Organic Mesh Smoothness & Resolution Flow */}
+                  <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="text-xs font-extrabold">Surface &amp; Mesh Smoothness</div>
+                      {(doc.meshSmoothness ?? 0.62) !== 0.62 && (
+                        <button
+                          type="button"
+                          onClick={() => updateDoc((d) => ({ ...d, meshSmoothness: 0.62 }), true)}
+                          className="px-2 py-0.5 rounded-lg bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] text-[10px] font-bold hover:border-[#F3C454]"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                    <div className="text-[10px] text-[#3C5C47] dark:text-[#9CB0A3] leading-snug">
+                      Relaxes sharp polygon creases and smooths segmented contours (cheeks, belly, limbs) into gentle organic curves.
+                    </div>
+                    {renderSliderRow(
+                      'Surface Smoothness (Crisp ↔ Smooth)',
+                      doc.meshSmoothness ?? 0.62,
+                      0.0,
+                      1.0,
+                      0.02,
+                      (val) => updateDoc((d) => ({ ...d, meshSmoothness: val }))
                     )}
                   </div>
 

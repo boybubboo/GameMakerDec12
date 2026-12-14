@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type {
   CharacterMouthRecessConfig,
   CharacterMouthTeethConfig,
+  CharacterMouthTeethMode,
+  CharacterMouthTeethRowConfig,
   CharacterMouthTongueConfig,
 } from '../../types/maker';
 import {
@@ -519,6 +521,52 @@ function buildSmoothDentalArchGeometry(
   return finalizeBuffers(buf);
 }
 
+export interface ResolvedTeethRowSettings {
+  enabled: boolean;
+  style: CharacterMouthTeethMode;
+  toothCount: number;
+  widthScale: number;
+  heightScale: number;
+  thickness: number;
+  pointiness: number;
+  gapSpacing: number;
+  curveMatch: number;
+  offsetX: number;
+  offsetY: number;
+  offsetZ: number;
+  pitchDeg: number;
+  color: string;
+  gumTintColor: string;
+}
+
+export function resolveTeethRowSettings(
+  teethCfg: CharacterMouthTeethConfig,
+  isLower: boolean
+): ResolvedTeethRowSettings {
+  const rowOverride = isLower ? teethCfg.lower : teethCfg.upper;
+  const defaultEnabled = isLower
+    ? teethCfg.archMode === 'lowerOnly' || teethCfg.archMode === 'both'
+    : teethCfg.archMode === 'upperOnly' || teethCfg.archMode === 'both';
+
+  return {
+    enabled: rowOverride?.enabled !== undefined ? rowOverride.enabled : defaultEnabled,
+    style: rowOverride?.style ?? teethCfg.style,
+    toothCount: Math.max(2, Math.min(10, Math.round(rowOverride?.toothCount ?? teethCfg.toothCount ?? 6))),
+    widthScale: THREE.MathUtils.clamp(rowOverride?.widthScale ?? teethCfg.widthScale ?? 0.92, 0.4, 1.45),
+    heightScale: THREE.MathUtils.clamp(rowOverride?.heightScale ?? teethCfg.heightScale ?? 1.0, 0.35, 1.85),
+    thickness: THREE.MathUtils.clamp(rowOverride?.thicknessScale ?? teethCfg.thickness ?? 1.0, 0.4, 1.8),
+    pointiness: THREE.MathUtils.clamp(rowOverride?.pointiness ?? teethCfg.pointiness ?? 0.14, 0, 1),
+    gapSpacing: THREE.MathUtils.clamp(rowOverride?.gapSpacing ?? teethCfg.gapSpacing ?? 0.14, 0, 0.65),
+    curveMatch: THREE.MathUtils.clamp(rowOverride?.curveMatch ?? teethCfg.curveMatch ?? 0.9, 0, 1.3),
+    offsetX: THREE.MathUtils.clamp(rowOverride?.offsetX ?? 0, -0.04, 0.04),
+    offsetY: THREE.MathUtils.clamp(rowOverride?.offsetY ?? 0, -0.04, 0.04),
+    offsetZ: THREE.MathUtils.clamp(rowOverride?.offsetZ ?? 0, -0.04, 0.04),
+    pitchDeg: THREE.MathUtils.clamp(rowOverride?.pitchDeg ?? 0, -40, 40),
+    color: rowOverride?.color || teethCfg.color || '#F7F5EE',
+    gumTintColor: rowOverride?.gumTintColor || teethCfg.gumTintColor || '#E5BEB8',
+  };
+}
+
 /**
  * Builds sculpted 3D Upper and/or Lower Teeth geometries in mouth-local coordinates.
  */
@@ -527,19 +575,33 @@ function build3DTeethRowGeometry(
   teethCfg: CharacterMouthTeethConfig,
   isLower: boolean
 ): THREE.BufferGeometry | null {
-  const crownColor = new THREE.Color(teethCfg.color || '#F7F5EE');
-  const rootColor = new THREE.Color(teethCfg.gumTintColor || '#E5BEB8');
+  const row = resolveTeethRowSettings(teethCfg, isLower);
+  const crownColor = new THREE.Color(row.color);
+  const rootColor = new THREE.Color(row.gumTintColor);
 
-  if (teethCfg.style === 'smoothArch') {
-    return buildSmoothDentalArchGeometry(frame, teethCfg, isLower, crownColor, rootColor);
+  if (row.style === 'smoothArch') {
+    const virtualCfg: CharacterMouthTeethConfig = {
+      ...teethCfg,
+      style: row.style,
+      toothCount: row.toothCount,
+      widthScale: row.widthScale,
+      heightScale: row.heightScale,
+      thickness: row.thickness,
+      pointiness: row.pointiness,
+      gapSpacing: row.gapSpacing,
+      curveMatch: row.curveMatch,
+      color: row.color,
+      gumTintColor: row.gumTintColor,
+    };
+    return buildSmoothDentalArchGeometry(frame, virtualCfg, isLower, crownColor, rootColor);
   }
 
-  const widthScale = THREE.MathUtils.clamp(teethCfg.widthScale ?? 0.92, 0.4, 1.45);
-  const heightScale = THREE.MathUtils.clamp(teethCfg.heightScale ?? 1.0, 0.35, 1.85);
-  const thickScale = THREE.MathUtils.clamp(teethCfg.thickness ?? 1.0, 0.4, 1.8);
-  const pointiness = THREE.MathUtils.clamp(teethCfg.pointiness ?? 0.14, 0, 1);
-  const gapSpacing = THREE.MathUtils.clamp(teethCfg.gapSpacing ?? 0.14, 0, 0.65);
-  const curveDepth = 0.011 * THREE.MathUtils.clamp(teethCfg.curveMatch ?? 0.9, 0, 1.3);
+  const widthScale = row.widthScale;
+  const heightScale = row.heightScale;
+  const thickScale = row.thickness;
+  const pointiness = row.pointiness;
+  const gapSpacing = row.gapSpacing;
+  const curveDepth = 0.011 * row.curveMatch;
 
   const evalLipY = (u: number): number => {
     const t = THREE.MathUtils.clamp(u / Math.max(0.01, frame.halfWidth), -1, 1);
@@ -563,7 +625,7 @@ function build3DTeethRowGeometry(
     const lipY = evalLipY(u);
     const uNorm = THREE.MathUtils.clamp(u / Math.max(0.01, archHalfW), -1, 1);
     const z = zFront - curveDepth * uNorm * uNorm;
-    const yawRad = -uNorm * 0.42 * THREE.MathUtils.clamp(teethCfg.curveMatch ?? 0.9, 0, 1.3);
+    const yawRad = -uNorm * 0.42 * row.curveMatch;
 
     const gTooth = buildSculptedToothGeometry(spec);
     const m = new THREE.Matrix4();
@@ -576,11 +638,11 @@ function build3DTeethRowGeometry(
   const baseToothH = frame.dropHeight * (isLower ? 0.27 : 0.33) * heightScale;
   const baseThick = 0.006 * thickScale;
 
-  if (teethCfg.style === 'buck') {
-    if (!isLower) {
+  if (row.style === 'buck') {
+    if (!isLower || teethCfg.lower?.style === 'buck') {
       const gap = Math.max(0.0008, frame.halfWidth * 0.032 * (0.4 + gapSpacing * 1.8));
       const buckHalfW = Math.max(0.0035, frame.halfWidth * 0.16 * widthScale);
-      const buckH = frame.dropHeight * 0.48 * heightScale;
+      const buckH = frame.dropHeight * (isLower ? 0.44 : 0.48) * heightScale;
       const buckPoint = Math.min(0.45, pointiness * 0.65);
       ([-1, 1] as const).forEach((side) => {
         const u = side * (gap + buckHalfW * 0.96);
@@ -592,11 +654,11 @@ function build3DTeethRowGeometry(
           pointiness: buckPoint,
           crownColor,
           rootColor,
-          isLower: false,
+          isLower,
         });
       });
     } else {
-      // Optional smaller companion lower incisors when archMode === 'both'
+      // Optional smaller companion lower incisors when archMode === 'both' and lower is default
       const count = 4;
       const smallHalfW = archHalfW * 0.16 * (1 - gapSpacing * 0.45);
       for (let i = 0; i < count; i++) {
@@ -614,7 +676,7 @@ function build3DTeethRowGeometry(
         });
       }
     }
-  } else if (teethCfg.style === 'fangs') {
+  } else if (row.style === 'fangs') {
     const fangU = archHalfW * (isLower ? 0.62 : 0.64);
     const fangH = frame.dropHeight * (isLower ? 0.34 : 0.46) * heightScale;
     const fangW = Math.max(0.0028, frame.halfWidth * 0.115 * widthScale);
@@ -634,7 +696,7 @@ function build3DTeethRowGeometry(
     });
 
     // Place inner row of smaller incisors between the two fangs when toothCount >= 4
-    const innerCount = Math.max(0, Math.min(6, Math.round(teethCfg.toothCount) - 2));
+    const innerCount = Math.max(0, Math.min(6, Math.round(row.toothCount) - 2));
     if (innerCount > 0) {
       const innerSpan = fangU * 0.72;
       const slotW = (innerSpan * 2) / innerCount;
@@ -653,7 +715,7 @@ function build3DTeethRowGeometry(
         });
       }
     }
-  } else if (teethCfg.style === 'tusks') {
+  } else if (row.style === 'tusks') {
     if (isLower) {
       const tuskU = archHalfW * 0.72;
       const tuskH = frame.dropHeight * 0.52 * heightScale;
@@ -675,7 +737,7 @@ function build3DTeethRowGeometry(
         );
       });
     } else {
-      const innerCount = Math.max(2, Math.min(6, Math.round(teethCfg.toothCount) - 2));
+      const innerCount = Math.max(2, Math.min(6, Math.round(row.toothCount) - 2));
       const innerSpan = archHalfW * 0.66;
       const slotW = (innerSpan * 2) / innerCount;
       const hw = Math.max(0.002, slotW * 0.44 * (1 - gapSpacing * 0.7));
@@ -695,11 +757,11 @@ function build3DTeethRowGeometry(
     }
   } else {
     // 'roundedTeeth' or 'pointedTeeth'
-    const count = Math.max(2, Math.min(10, Math.round(teethCfg.toothCount || 6)));
+    const count = Math.max(2, Math.min(10, Math.round(row.toothCount || 6)));
     const slotW = (archHalfW * 2) / count;
     const baseHW = Math.max(0.002, slotW * 0.46 * (1 - gapSpacing * 0.72));
     const effPoint =
-      teethCfg.style === 'pointedTeeth'
+      row.style === 'pointedTeeth'
         ? Math.max(pointiness, 0.68)
         : pointiness;
 
@@ -1098,11 +1160,10 @@ export function buildMouthCavityInternalsGroup(
     const tz = THREE.MathUtils.clamp(teethCfg.offsetZ ?? 0, -0.04, 0.04);
     const tPitchRad = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(teethCfg.pitchDeg ?? 0, -40, 40));
 
-    // Tusks mode defaults lower row active even if archMode is 'lowerOnly' or 'both'; if user sets 'upperOnly', honor it.
-    const showUpper = teethCfg.archMode === 'upperOnly' || teethCfg.archMode === 'both';
-    const showLower = teethCfg.archMode === 'lowerOnly' || teethCfg.archMode === 'both';
+    const upperRow = resolveTeethRowSettings(teethCfg, false);
+    const lowerRow = resolveTeethRowSettings(teethCfg, true);
 
-    if (showUpper) {
+    if (upperRow.enabled) {
       const upperGeo = build3DTeethRowGeometry(frame, teethCfg, false);
       if (upperGeo) {
         attachTeethSpeechMorphTargets(upperGeo, mouthMetrics, false);
@@ -1111,12 +1172,13 @@ export function buildMouthCavityInternalsGroup(
         upperMesh.castShadow = false;
         upperMesh.receiveShadow = true;
         upperMesh.userData.noVertexPaint = true;
-        upperMesh.position.set(0, halfJawGap, 0);
+        upperMesh.position.set(upperRow.offsetX, halfJawGap + upperRow.offsetY, upperRow.offsetZ);
+        upperMesh.rotation.x = THREE.MathUtils.degToRad(upperRow.pitchDeg);
         teethGroup.add(upperMesh);
       }
     }
 
-    if (showLower) {
+    if (lowerRow.enabled) {
       const lowerGeo = build3DTeethRowGeometry(frame, teethCfg, true);
       if (lowerGeo) {
         attachTeethSpeechMorphTargets(lowerGeo, mouthMetrics, true);
@@ -1125,7 +1187,8 @@ export function buildMouthCavityInternalsGroup(
         lowerMesh.castShadow = false;
         lowerMesh.receiveShadow = true;
         lowerMesh.userData.noVertexPaint = true;
-        lowerMesh.position.set(0, -halfJawGap, 0);
+        lowerMesh.position.set(lowerRow.offsetX, -halfJawGap + lowerRow.offsetY, lowerRow.offsetZ);
+        lowerMesh.rotation.x = THREE.MathUtils.degToRad(lowerRow.pitchDeg);
         teethGroup.add(lowerMesh);
       }
     }

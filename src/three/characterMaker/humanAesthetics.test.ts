@@ -779,6 +779,59 @@ test('sculpted muzzle nostrils support recess depth, edge softness, rim puff, di
   const wideWidth = wideBox.max.x - wideBox.min.x;
   const wideHeight = wideBox.max.y - wideBox.min.y;
   assert.ok(wideWidth > wideHeight * 1.5, `Expected wide nostril (width ${wideWidth} > height ${wideHeight} * 1.5)`);
+
+  // 5. Test half-embedded donut border width/thickness & outward crest normals
+  const thickBorderExt = { ...ext, nostrilRimWidth: 1.8, nostrilRimThickness: 1.8 };
+  const thinBorderExt = { ...ext, nostrilRimWidth: 0.45, nostrilRimThickness: 0.35 };
+  const thickRim = buildSculptedMuzzleNostrilGroup(thickBorderExt, 1, '#E6AC85').getObjectByName('NostrilRim') as THREE.Mesh;
+  const thinRim = buildSculptedMuzzleNostrilGroup(thinBorderExt, 1, '#E6AC85').getObjectByName('NostrilRim') as THREE.Mesh;
+  const thickBox = new THREE.Box3().setFromObject(thickRim);
+  const thinBox = new THREE.Box3().setFromObject(thinRim);
+  assert.ok(
+    thickBox.max.z > thinBox.max.z * 1.8,
+    `Expected thick donut border to protrude more (${thickBox.max.z} > ${thinBox.max.z * 1.8})`
+  );
+  assert.ok(
+    thickBox.max.x - thickBox.min.x > thinBox.max.x - thinBox.min.x,
+    'Expected wider donut border to expand outer footprint'
+  );
+  const thickNorm = thickRim.geometry.getAttribute('normal') as THREE.BufferAttribute;
+  const thickPos = thickRim.geometry.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < thickPos.count; i++) {
+    if (thickPos.getZ(i) > 0.002) {
+      assert.ok(thickNorm.getZ(i) > 0, `Expected front-facing donut crest normal at vertex ${i}`);
+    }
+  }
+
+  // 6. Test carved watertight cavity in OrganicBodyMesh + full [-1, 1] pupil reach
+  const fullRigDoc = createCharacterPresetDoc('storyHorse');
+  fullRigDoc.pupilOffsetX = 1.0;
+  fullRigDoc.pupilOffsetY = -1.0;
+  const rig = buildCharacterRigAndMesh(fullRigDoc, 32);
+  const bodyMesh = rig.root.getObjectByName('OrganicBodyMesh') as THREE.SkinnedMesh;
+  assert.ok(bodyMesh && bodyMesh.geometry.getIndex(), 'Expected indexed OrganicBodyMesh');
+  const idxArr = bodyMesh.geometry.getIndex()!.array;
+  const directed = new Set<string>();
+  const edgeList: Array<[number, number]> = [];
+  for (let t = 0; t < idxArr.length; t += 3) {
+    const a = idxArr[t], b = idxArr[t + 1], c = idxArr[t + 2];
+    for (const [u, v] of [[a, b], [b, c], [c, a]] as const) {
+      directed.add(`${u}_${v}`);
+      edgeList.push([u, v]);
+    }
+  }
+  const openEdges = edgeList.filter(([u, v]) => !directed.has(`${v}_${u}`)).length;
+  assert.equal(openEdges, 0, `Expected 0 open directed half-edges after nostril cavity carving, got ${openEdges}`);
+  const bodyVertCount = bodyMesh.geometry.getAttribute('position').count;
+  for (const mAttr of bodyMesh.geometry.morphAttributes.position ?? []) {
+    assert.equal(mAttr.count, bodyVertCount, `Expected morph attribute ${mAttr.name} count === ${bodyVertCount}`);
+  }
+
+  const gaze0 = rig.root.getObjectByName('CharEye_0_GazeFrame');
+  assert.ok(gaze0, 'Expected CharEye_0_GazeFrame');
+  assert.ok(Math.abs(gaze0.rotation.y) > 1.15, `Expected full-eye yaw reach > 1.15 rad, got ${gaze0.rotation.y}`);
+  assert.ok(Math.abs(gaze0.rotation.x) > 1.1, `Expected full-eye pitch reach > 1.1 rad, got ${gaze0.rotation.x}`);
 });
+
 
 

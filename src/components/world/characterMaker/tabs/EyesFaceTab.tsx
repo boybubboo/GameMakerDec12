@@ -26,6 +26,7 @@ import type {
   CharacterMouthTeethArchMode,
   CharacterMouthTeethConfig,
   CharacterMouthTeethMode,
+  CharacterMouthTeethRowConfig,
   CharacterMouthTongueConfig,
   CharacterMouthTongueStyle,
   CharacterVoiceProfile,
@@ -88,6 +89,7 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                 const mouthCfg = ext.mouthSideConfig;
                 const activeMouthSide = mouthEditSide === 'right' ? mouthCfg.right : mouthCfg.left;
                 const [mouthRecessSubTab, setMouthRecessSubTab] = React.useState<'cavity' | 'tongue' | 'teeth'>('cavity');
+                const [teethRowTarget, setTeethRowTarget] = React.useState<'upper' | 'lower' | 'both'>('upper');
                 const [isTestingSpeech, setIsTestingSpeech] = React.useState(false);
                 const [testPhrase, setTestPhrase] = React.useState(
                   'Hello there! Ready for a grand adventure?'
@@ -223,10 +225,13 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                   eyeDepthOffset: s.depthOffset,
                   pupilStyle: s.pupilStyle,
                   pupilSize: s.pupilSize,
+                  pupilOffsetX: s.pupilOffsetX ?? 0,
+                  pupilOffsetY: s.pupilOffsetY ?? 0,
                   irisColor: s.irisColor,
                   scleraColor: s.scleraColor,
                   eyelidEnabled: s.eyelidEnabled,
                   eyelidRestHeight: s.eyelidRestHeight,
+                  eyelidTiltDeg: s.eyelidTiltDeg ?? 0,
                   eyelidLowerEnabled: s.eyelidLowerEnabled,
                   eyelidColor: s.eyelidColor,
                 });
@@ -494,9 +499,9 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                       renderSliderRow(
                         'Eye Spacing',
                         activeEyeSide.spacing,
-                        0.04,
+                        0.005,
                         0.15,
-                        0.004,
+                        0.002,
                         (val) => patchEyeSide({ spacing: val })
                       )}
                     {renderSliderRow(
@@ -537,15 +542,15 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                     {renderSliderRow(
                       'Pupil Size',
                       activeEyeSide.pupilSize,
-                      0.25,
-                      0.82,
+                      0.15,
+                      0.90,
                       0.02,
                       (val) => patchEyeSide({ pupilSize: val })
                     )}
-                    <div className="p-2 rounded-xl bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] space-y-2">
+                    <div className="p-2.5 rounded-xl bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-[10.5px] font-extrabold text-[#3C5C47] dark:text-[#CBE0D2]">
-                          Pupil Position
+                          Pupil Position (Drag Anywhere Inside Eye)
                         </span>
                         {((activeEyeSide.pupilOffsetX ?? 0) !== 0 ||
                           (activeEyeSide.pupilOffsetY ?? 0) !== 0) && (
@@ -558,24 +563,105 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                           </button>
                         )}
                       </div>
-                      {renderSliderRow(
-                        eyeEditSide === 'both'
-                          ? 'Horizontal (Inward ↔ Outward)'
-                          : 'Horizontal Position (In ↔ Out)',
-                        activeEyeSide.pupilOffsetX ?? 0,
-                        -0.42,
-                        0.42,
-                        0.02,
-                        (val) => patchEyeSide({ pupilOffsetX: val })
-                      )}
-                      {renderSliderRow(
-                        'Vertical Position (Down ↔ Up)',
-                        activeEyeSide.pupilOffsetY ?? 0,
-                        -0.42,
-                        0.42,
-                        0.02,
-                        (val) => patchEyeSide({ pupilOffsetY: val })
-                      )}
+                      {(() => {
+                        const curX = Math.max(-1.35, Math.min(1.35, activeEyeSide.pupilOffsetX ?? 0));
+                        const curY = Math.max(-1.35, Math.min(1.35, activeEyeSide.pupilOffsetY ?? 0));
+                        const updateFromPointer = (
+                          e: React.PointerEvent<SVGSVGElement>,
+                          record: boolean
+                        ) => {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          if (rect.width <= 0 || rect.height <= 0) return;
+                          const nx = ((e.clientX - rect.left) / rect.width) * 3.0 - 1.5;
+                          const ny = -(((e.clientY - rect.top) / rect.height) * 3.0 - 1.5);
+                          const len = Math.hypot(nx, ny);
+                          const maxR = 1.35;
+                          const clampedX = len > maxR ? (nx / len) * maxR : nx;
+                          const clampedY = len > maxR ? (ny / len) * maxR : ny;
+                          patchEyeSide(
+                            {
+                              pupilOffsetX: Math.round(clampedX * 50) / 50,
+                              pupilOffsetY: Math.round(clampedY * 50) / 50,
+                            },
+                            record
+                          );
+                        };
+                        const irisR = Math.max(0.16, Math.min(0.46, activeEyeSide.pupilSize * 0.48));
+                        const pupilR = irisR * 0.58;
+                        return (
+                          <div className="flex items-center gap-3">
+                            <svg
+                              viewBox="-1.5 -1.5 3.0 3.0"
+                              className="w-24 h-24 shrink-0 cursor-crosshair touch-none select-none rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border border-[#365B43]"
+                              onPointerDown={(e) => {
+                                e.currentTarget.setPointerCapture(e.pointerId);
+                                updateFromPointer(e, false);
+                              }}
+                              onPointerMove={(e) => {
+                                if (e.buttons === 0 && !e.currentTarget.hasPointerCapture(e.pointerId)) {
+                                  return;
+                                }
+                                updateFromPointer(e, false);
+                              }}
+                              onPointerUp={(e) => {
+                                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                                  e.currentTarget.releasePointerCapture(e.pointerId);
+                                }
+                                updateFromPointer(e, true);
+                              }}
+                            >
+                              <circle
+                                cx="0"
+                                cy="0"
+                                r="1.3"
+                                fill={activeEyeSide.scleraColor || '#F8F6F0'}
+                                stroke="#365B43"
+                                strokeWidth="0.06"
+                              />
+                              <line x1="-1.25" y1="0" x2="1.25" y2="0" stroke="#365B43" strokeOpacity="0.25" strokeWidth="0.03" />
+                              <line x1="0" y1="-1.25" x2="0" y2="1.25" stroke="#365B43" strokeOpacity="0.25" strokeWidth="0.03" />
+                              <circle
+                                cx={curX * 0.72}
+                                cy={-curY * 0.72}
+                                r={irisR}
+                                fill={activeEyeSide.irisColor || '#4E342E'}
+                              />
+                              <circle
+                                cx={curX * 0.72}
+                                cy={-curY * 0.72}
+                                r={pupilR}
+                                fill="#0D0D10"
+                              />
+                              <circle
+                                cx={curX * 0.72 + irisR * 0.34}
+                                cy={-curY * 0.72 - irisR * 0.34}
+                                r={Math.max(0.05, irisR * 0.22)}
+                                fill="#FFFFFF"
+                              />
+                            </svg>
+                            <div className="flex-1 min-w-0 space-y-1.5">
+                              {renderSliderRow(
+                                eyeEditSide === 'both'
+                                  ? 'Horizontal (In ↔ Out)'
+                                  : 'Horizontal (In ↔ Out)',
+                                activeEyeSide.pupilOffsetX ?? 0,
+                                -1.35,
+                                1.35,
+                                0.02,
+                                (val) => patchEyeSide({ pupilOffsetX: val })
+                              )}
+                              {renderSliderRow(
+                                'Vertical (Down ↔ Up)',
+                                activeEyeSide.pupilOffsetY ?? 0,
+                                -1.35,
+                                1.35,
+                                0.02,
+                                (val) => patchEyeSide({ pupilOffsetY: val })
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
                     {renderColorRow('Iris Color', activeEyeSide.irisColor, (hex) =>
                       patchEyeSide({ irisColor: hex })
@@ -1248,7 +1334,7 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                           </div>
 
                           {renderSliderRow(
-                            'Recess Cavity Depth',
+                            'Recess Hole Depth',
                             ext.nostrilDepth,
                             0,
                             1.0,
@@ -1256,15 +1342,7 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                             (val) => updateDoc((d) => ({ ...d, nostrilDepth: val }))
                           )}
                           {renderSliderRow(
-                            'Edge Softness (Sharp ↔ Soft)',
-                            ext.nostrilEdgeSoftness,
-                            0,
-                            1.0,
-                            0.02,
-                            (val) => updateDoc((d) => ({ ...d, nostrilEdgeSoftness: val }))
-                          )}
-                          {renderSliderRow(
-                            'Rim Puff (Flush / None ↔ Puffy Lip)',
+                            'Border Puff (Flush ↔ Plump Donut)',
                             ext.nostrilRimPuff,
                             0,
                             1.5,
@@ -1273,7 +1351,33 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                             '×'
                           )}
                           {renderSliderRow(
-                            'Nostril Master Size',
+                            'Border Width (Thin ↔ Wide)',
+                            ext.nostrilRimWidth,
+                            0.3,
+                            2.2,
+                            0.05,
+                            (val) => updateDoc((d) => ({ ...d, nostrilRimWidth: val })),
+                            '×'
+                          )}
+                          {renderSliderRow(
+                            'Border Thickness (Flat ↔ Thick)',
+                            ext.nostrilRimThickness,
+                            0.2,
+                            2.2,
+                            0.05,
+                            (val) => updateDoc((d) => ({ ...d, nostrilRimThickness: val })),
+                            '×'
+                          )}
+                          {renderSliderRow(
+                            'Border Blend Softness',
+                            ext.nostrilEdgeSoftness,
+                            0,
+                            1.0,
+                            0.02,
+                            (val) => updateDoc((d) => ({ ...d, nostrilEdgeSoftness: val }))
+                          )}
+                          {renderSliderRow(
+                            'Hole Master Size',
                             ext.nostrilSize,
                             0.4,
                             2.2,
@@ -1282,7 +1386,7 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                             '×'
                           )}
                           {renderSliderRow(
-                            'Nostril Width',
+                            'Hole Width',
                             ext.nostrilScaleX,
                             0.4,
                             2.5,
@@ -1291,7 +1395,7 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                             '×'
                           )}
                           {renderSliderRow(
-                            'Nostril Height',
+                            'Hole Height',
                             ext.nostrilScaleY,
                             0.4,
                             2.5,
@@ -1300,16 +1404,16 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                             '×'
                           )}
                           {renderSliderRow(
-                            'Front ↔ Side Wrap Angle',
+                            'Nostril Left / Right Spread',
                             ext.nostrilSideAngleDeg,
-                            4,
-                            92,
+                            2,
+                            98,
                             1,
                             (val) => updateDoc((d) => ({ ...d, nostrilSideAngleDeg: val })),
                             '°'
                           )}
                           {renderSliderRow(
-                            'Nostril Height (Up / Down)',
+                            'Nostril Up / Down',
                             ext.nostrilHeightOffset,
                             -0.04,
                             0.05,
@@ -1326,7 +1430,16 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                             (val) => updateDoc((d) => ({ ...d, nostrilForwardOffset: val })),
                             'm'
                           )}
-                          {renderColorRow('Nostril Inside Pit Color', ext.nostrilColor, (hex) =>
+                          {renderSliderRow(
+                            'Nostril In / Out Depth',
+                            ext.nostrilSurfaceOffset,
+                            -0.014,
+                            0.014,
+                            0.0005,
+                            (val) => updateDoc((d) => ({ ...d, nostrilSurfaceOffset: val })),
+                            'm'
+                          )}
+                          {renderColorRow('Nostril Hole Color', ext.nostrilColor, (hex) =>
                             updateDoc((d) => ({ ...d, nostrilColor: hex }))
                           )}
                         </>
@@ -1755,191 +1868,365 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                                 </button>
                               </div>
 
-                              {teethCfg.enabled && (
-                                <>
-                                  <div className="grid grid-cols-2 gap-1">
-                                    {(
-                                      [
-                                        { id: 'roundedTeeth', label: 'Rounded Row' },
-                                        { id: 'smoothArch', label: 'Smooth Arch' },
-                                        { id: 'pointedTeeth', label: 'Sharp / Spiky' },
-                                        { id: 'buck', label: 'Buck Teeth' },
-                                        { id: 'fangs', label: 'Fangs' },
-                                        { id: 'tusks', label: 'Lower Tusks' },
-                                      ] as { id: CharacterMouthTeethMode; label: string }[]
-                                    ).map((opt) => (
-                                      <button
-                                        key={opt.id}
-                                        type="button"
-                                        onClick={() =>
-                                          patchTeeth(
-                                            {
-                                              style: opt.id,
-                                              archMode:
-                                                opt.id === 'tusks' && teethCfg.archMode === 'upperOnly'
-                                                  ? 'both'
-                                                  : teethCfg.archMode,
-                                            },
-                                            true
-                                          )
-                                        }
-                                        className={`py-1 px-1.5 rounded-xl text-[10px] font-bold border truncate ${
-                                          teethCfg.style === opt.id
-                                            ? 'bg-[#F3C454] text-[#171C18] border-[#2F503B]'
-                                            : 'bg-[#E6F0E4] dark:bg-[#1B2F23] border-[#365B43] text-slate-900 dark:text-[#EFE9DB]'
-                                        }`}
-                                      >
-                                        {opt.label}
-                                      </button>
-                                    ))}
-                                  </div>
+                              {teethCfg.enabled && (() => {
+                                const effectiveRowTarget =
+                                  teethCfg.archMode === 'upperOnly'
+                                    ? 'upper'
+                                    : teethCfg.archMode === 'lowerOnly'
+                                      ? 'lower'
+                                      : teethRowTarget;
+                                const activeRowOverride =
+                                  effectiveRowTarget === 'lower'
+                                    ? teethCfg.lower
+                                    : effectiveRowTarget === 'upper'
+                                      ? teethCfg.upper
+                                      : undefined;
+                                const activeStyle: CharacterMouthTeethMode =
+                                  activeRowOverride?.style ??
+                                  (effectiveRowTarget === 'lower' && teethCfg.style === 'tusks'
+                                    ? 'pointedTeeth'
+                                    : teethCfg.style);
+                                const activeToothCount = activeRowOverride?.toothCount ?? teethCfg.toothCount;
+                                const activeWidthScale = activeRowOverride?.widthScale ?? teethCfg.widthScale;
+                                const activeHeightScale = activeRowOverride?.heightScale ?? teethCfg.heightScale;
+                                const activeThickness = activeRowOverride?.thicknessScale ?? teethCfg.thickness;
+                                const activePointiness = activeRowOverride?.pointiness ?? teethCfg.pointiness;
+                                const activeGapSpacing = activeRowOverride?.gapSpacing ?? teethCfg.gapSpacing;
+                                const activeCurveMatch = activeRowOverride?.curveMatch ?? teethCfg.curveMatch;
+                                const activeOffsetX = activeRowOverride?.offsetX ?? teethCfg.offsetX;
+                                const activeOffsetY = activeRowOverride?.offsetY ?? teethCfg.offsetY;
+                                const activeOffsetZ = activeRowOverride?.offsetZ ?? teethCfg.offsetZ;
+                                const activePitchDeg = activeRowOverride?.pitchDeg ?? teethCfg.pitchDeg;
+                                const activeColor = activeRowOverride?.color ?? teethCfg.color;
+                                const activeGumColor = activeRowOverride?.gumTintColor ?? teethCfg.gumTintColor;
 
-                                  <div className="grid grid-cols-3 gap-1">
-                                    {(
-                                      [
-                                        { id: 'upperOnly', label: 'Upper Only' },
-                                        { id: 'both', label: 'Top & Bottom' },
-                                        { id: 'lowerOnly', label: 'Lower Only' },
-                                      ] as { id: CharacterMouthTeethArchMode; label: string }[]
-                                    ).map((opt) => (
-                                      <button
-                                        key={opt.id}
-                                        type="button"
-                                        onClick={() => patchTeeth({ archMode: opt.id }, true)}
-                                        className={`py-1 px-1 rounded-xl text-[10px] font-bold border truncate ${
-                                          teethCfg.archMode === opt.id
-                                            ? 'bg-[#2BB673] text-[#0D1A12] border-[#2F503B]'
-                                            : 'bg-[#E6F0E4] dark:bg-[#1B2F23] border-[#365B43] text-slate-900 dark:text-[#EFE9DB]'
-                                        }`}
-                                      >
-                                        {opt.label}
-                                      </button>
-                                    ))}
-                                  </div>
+                                const patchActiveRow = (
+                                  patch: Partial<CharacterMouthTeethRowConfig>,
+                                  immediate = false
+                                ) => {
+                                  if (effectiveRowTarget === 'upper') {
+                                    patchTeeth(
+                                      {
+                                        upper: {
+                                          style: activeStyle,
+                                          toothCount: activeToothCount,
+                                          widthScale: activeWidthScale,
+                                          heightScale: activeHeightScale,
+                                          thicknessScale: activeThickness,
+                                          pointiness: activePointiness,
+                                          gapSpacing: activeGapSpacing,
+                                          curveMatch: activeCurveMatch,
+                                          offsetX: activeOffsetX,
+                                          offsetY: activeOffsetY,
+                                          offsetZ: activeOffsetZ,
+                                          pitchDeg: activePitchDeg,
+                                          color: activeColor,
+                                          gumTintColor: activeGumColor,
+                                          ...(teethCfg.upper ?? {}),
+                                          ...patch,
+                                        },
+                                      },
+                                      immediate
+                                    );
+                                  } else if (effectiveRowTarget === 'lower') {
+                                    patchTeeth(
+                                      {
+                                        lower: {
+                                          style: activeStyle,
+                                          toothCount: activeToothCount,
+                                          widthScale: activeWidthScale,
+                                          heightScale: activeHeightScale,
+                                          thicknessScale: activeThickness,
+                                          pointiness: activePointiness,
+                                          gapSpacing: activeGapSpacing,
+                                          curveMatch: activeCurveMatch,
+                                          offsetX: activeOffsetX,
+                                          offsetY: activeOffsetY,
+                                          offsetZ: activeOffsetZ,
+                                          pitchDeg: activePitchDeg,
+                                          color: activeColor,
+                                          gumTintColor: activeGumColor,
+                                          ...(teethCfg.lower ?? {}),
+                                          ...patch,
+                                        },
+                                      },
+                                      immediate
+                                    );
+                                  } else {
+                                    const basePatch: Partial<CharacterMouthTeethConfig> = {};
+                                    if (patch.style !== undefined) basePatch.style = patch.style;
+                                    if (patch.toothCount !== undefined) basePatch.toothCount = patch.toothCount;
+                                    if (patch.widthScale !== undefined) basePatch.widthScale = patch.widthScale;
+                                    if (patch.heightScale !== undefined) basePatch.heightScale = patch.heightScale;
+                                    if (patch.thicknessScale !== undefined) basePatch.thickness = patch.thicknessScale;
+                                    if (patch.pointiness !== undefined) basePatch.pointiness = patch.pointiness;
+                                    if (patch.gapSpacing !== undefined) basePatch.gapSpacing = patch.gapSpacing;
+                                    if (patch.curveMatch !== undefined) basePatch.curveMatch = patch.curveMatch;
+                                    if (patch.offsetX !== undefined) basePatch.offsetX = patch.offsetX;
+                                    if (patch.offsetY !== undefined) basePatch.offsetY = patch.offsetY;
+                                    if (patch.offsetZ !== undefined) basePatch.offsetZ = patch.offsetZ;
+                                    if (patch.pitchDeg !== undefined) basePatch.pitchDeg = patch.pitchDeg;
+                                    if (patch.color !== undefined) basePatch.color = patch.color;
+                                    if (patch.gumTintColor !== undefined) basePatch.gumTintColor = patch.gumTintColor;
+                                    patchTeeth(
+                                      {
+                                        ...basePatch,
+                                        upper: teethCfg.upper ? { ...teethCfg.upper, ...patch } : undefined,
+                                        lower: teethCfg.lower ? { ...teethCfg.lower, ...patch } : undefined,
+                                      },
+                                      immediate
+                                    );
+                                  }
+                                };
 
-                                  <div className="pt-1 space-y-2">
-                                    {teethCfg.style !== 'buck' &&
-                                      renderSliderRow(
-                                        'Teeth Count',
-                                        teethCfg.toothCount,
-                                        2,
-                                        10,
-                                        1,
-                                        (val) => patchTeeth({ toothCount: val })
+                                return (
+                                  <>
+                                    {/* Arch Visibility Mode */}
+                                    <div className="grid grid-cols-3 gap-1">
+                                      {(
+                                        [
+                                          { id: 'upperOnly', label: 'Upper Only' },
+                                          { id: 'both', label: 'Top & Bottom' },
+                                          { id: 'lowerOnly', label: 'Lower Only' },
+                                        ] as { id: CharacterMouthTeethArchMode; label: string }[]
+                                      ).map((opt) => (
+                                        <button
+                                          key={opt.id}
+                                          type="button"
+                                          onClick={() => patchTeeth({ archMode: opt.id }, true)}
+                                          className={`py-1 px-1 rounded-xl text-[10px] font-bold border truncate ${
+                                            teethCfg.archMode === opt.id
+                                              ? 'bg-[#2BB673] text-[#0D1A12] border-[#2F503B]'
+                                              : 'bg-[#E6F0E4] dark:bg-[#1B2F23] border-[#365B43] text-slate-900 dark:text-[#EFE9DB]'
+                                          }`}
+                                        >
+                                          {opt.label}
+                                        </button>
+                                      ))}
+                                    </div>
+
+                                    {/* Top vs Bottom Row Target Selector (when both rows active) */}
+                                    {teethCfg.archMode === 'both' && (
+                                      <div className="flex items-center gap-1 p-1 rounded-xl bg-[#E6F0E4]/80 dark:bg-[#1B2F23]/80 border border-[#365B43]">
+                                        <button
+                                          type="button"
+                                          onClick={() => setTeethRowTarget('upper')}
+                                          className={`flex-1 py-1 px-1.5 rounded-lg text-[10px] font-extrabold transition-colors flex items-center justify-center gap-1 ${
+                                            effectiveRowTarget === 'upper'
+                                              ? 'bg-[#F3C454] text-[#171C18] shadow-sm'
+                                              : 'text-slate-700 dark:text-[#CBE0D2] hover:bg-black/5'
+                                          }`}
+                                        >
+                                          <span>Top Teeth</span>
+                                          {teethCfg.upper && <span className="w-1.5 h-1.5 rounded-full bg-[#1D8A52]" />}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setTeethRowTarget('lower')}
+                                          className={`flex-1 py-1 px-1.5 rounded-lg text-[10px] font-extrabold transition-colors flex items-center justify-center gap-1 ${
+                                            effectiveRowTarget === 'lower'
+                                              ? 'bg-[#F3C454] text-[#171C18] shadow-sm'
+                                              : 'text-slate-700 dark:text-[#CBE0D2] hover:bg-black/5'
+                                          }`}
+                                        >
+                                          <span>Bottom Teeth</span>
+                                          {teethCfg.lower && <span className="w-1.5 h-1.5 rounded-full bg-[#1D8A52]" />}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setTeethRowTarget('both')}
+                                          className={`py-1 px-1.5 rounded-lg text-[10px] font-extrabold transition-colors ${
+                                            effectiveRowTarget === 'both'
+                                              ? 'bg-[#2BB673] text-[#0D1A12] shadow-sm'
+                                              : 'text-slate-700 dark:text-[#CBE0D2] hover:bg-black/5'
+                                          }`}
+                                        >
+                                          Linked
+                                        </button>
+                                      </div>
+                                    )}
+
+                                    {/* Active Row Indicator & Reset */}
+                                    <div className="flex items-center justify-between text-[11px] font-extrabold text-[#171C18] dark:text-[#F3C454] px-0.5">
+                                      <span>
+                                        Editing:{' '}
+                                        {effectiveRowTarget === 'upper'
+                                          ? 'Top Teeth Row'
+                                          : effectiveRowTarget === 'lower'
+                                            ? 'Bottom Teeth Row'
+                                            : 'Both Rows (Linked)'}
+                                      </span>
+                                      {effectiveRowTarget === 'upper' && teethCfg.upper && (
+                                        <button
+                                          type="button"
+                                          onClick={() => patchTeeth({ upper: undefined }, true)}
+                                          className="text-[10px] text-slate-500 hover:text-red-500 underline"
+                                        >
+                                          Unlink &amp; Reset Top
+                                        </button>
                                       )}
-                                    {renderSliderRow(
-                                      'Arch Width Span',
-                                      teethCfg.widthScale,
-                                      0.4,
-                                      1.45,
-                                      0.02,
-                                      (val) => patchTeeth({ widthScale: val }),
-                                      '×'
-                                    )}
-                                    {renderSliderRow(
-                                      'Teeth Height / Length',
-                                      teethCfg.heightScale,
-                                      0.35,
-                                      1.85,
-                                      0.03,
-                                      (val) => patchTeeth({ heightScale: val }),
-                                      '×'
-                                    )}
-                                    {renderSliderRow(
-                                      '3D Thickness',
-                                      teethCfg.thickness,
-                                      0.4,
-                                      1.8,
-                                      0.03,
-                                      (val) => patchTeeth({ thickness: val }),
-                                      '×'
-                                    )}
-                                    {renderSliderRow(
-                                      'Crown Pointiness',
-                                      teethCfg.pointiness,
-                                      0,
-                                      1.0,
-                                      0.02,
-                                      (val) => patchTeeth({ pointiness: val })
-                                    )}
-                                    {teethCfg.style !== 'smoothArch' &&
-                                      renderSliderRow(
-                                        'Gap Between Teeth',
-                                        teethCfg.gapSpacing,
-                                        0,
-                                        0.65,
+                                      {effectiveRowTarget === 'lower' && teethCfg.lower && (
+                                        <button
+                                          type="button"
+                                          onClick={() => patchTeeth({ lower: undefined }, true)}
+                                          className="text-[10px] text-slate-500 hover:text-red-500 underline"
+                                        >
+                                          Unlink &amp; Reset Bottom
+                                        </button>
+                                      )}
+                                    </div>
+
+                                    {/* Tooth Shape / Style */}
+                                    <div className="grid grid-cols-2 gap-1">
+                                      {(
+                                        [
+                                          { id: 'roundedTeeth', label: 'Rounded Row' },
+                                          { id: 'smoothArch', label: 'Smooth Arch' },
+                                          { id: 'pointedTeeth', label: 'Sharp / Spiky' },
+                                          { id: 'buck', label: 'Buck Teeth' },
+                                          { id: 'fangs', label: 'Fangs' },
+                                          { id: 'tusks', label: 'Lower Tusks' },
+                                        ] as { id: CharacterMouthTeethMode; label: string }[]
+                                      ).map((opt) => (
+                                        <button
+                                          key={opt.id}
+                                          type="button"
+                                          onClick={() => patchActiveRow({ style: opt.id }, true)}
+                                          className={`py-1 px-1.5 rounded-xl text-[10px] font-bold border truncate ${
+                                            activeStyle === opt.id
+                                              ? 'bg-[#F3C454] text-[#171C18] border-[#2F503B]'
+                                              : 'bg-[#E6F0E4] dark:bg-[#1B2F23] border-[#365B43] text-slate-900 dark:text-[#EFE9DB]'
+                                          }`}
+                                        >
+                                          {opt.label}
+                                        </button>
+                                      ))}
+                                    </div>
+
+                                    <div className="pt-1 space-y-2">
+                                      {activeStyle !== 'buck' &&
+                                        renderSliderRow(
+                                          'Teeth Count',
+                                          activeToothCount,
+                                          2,
+                                          10,
+                                          1,
+                                          (val) => patchActiveRow({ toothCount: val })
+                                        )}
+                                      {renderSliderRow(
+                                        'Arch Width Span',
+                                        activeWidthScale,
+                                        0.4,
+                                        1.45,
                                         0.02,
-                                        (val) => patchTeeth({ gapSpacing: val })
+                                        (val) => patchActiveRow({ widthScale: val }),
+                                        '×'
                                       )}
-                                    {renderSliderRow(
-                                      'Dental Arch Curve',
-                                      teethCfg.curveMatch,
-                                      0,
-                                      1.3,
-                                      0.03,
-                                      (val) => patchTeeth({ curveMatch: val })
-                                    )}
-                                  </div>
+                                      {renderSliderRow(
+                                        'Teeth Height / Length',
+                                        activeHeightScale,
+                                        0.35,
+                                        1.85,
+                                        0.03,
+                                        (val) => patchActiveRow({ heightScale: val }),
+                                        '×'
+                                      )}
+                                      {renderSliderRow(
+                                        '3D Thickness',
+                                        activeThickness,
+                                        0.4,
+                                        1.8,
+                                        0.03,
+                                        (val) => patchActiveRow({ thicknessScale: val }),
+                                        '×'
+                                      )}
+                                      {renderSliderRow(
+                                        'Crown Pointiness',
+                                        activePointiness,
+                                        0,
+                                        1.0,
+                                        0.02,
+                                        (val) => patchActiveRow({ pointiness: val })
+                                      )}
+                                      {activeStyle !== 'smoothArch' &&
+                                        renderSliderRow(
+                                          'Gap Between Teeth',
+                                          activeGapSpacing,
+                                          0,
+                                          0.65,
+                                          0.02,
+                                          (val) => patchActiveRow({ gapSpacing: val })
+                                        )}
+                                      {renderSliderRow(
+                                        'Dental Arch Curve',
+                                        activeCurveMatch,
+                                        0,
+                                        1.3,
+                                        0.03,
+                                        (val) => patchActiveRow({ curveMatch: val })
+                                      )}
+                                    </div>
 
-                                  <div className="pt-2 border-t border-[#365B43]/60 space-y-2">
-                                    {teethCfg.archMode === 'both' &&
-                                      renderSliderRow(
-                                        'Top ↔ Bottom Jaw Gap',
-                                        teethCfg.jawGap,
-                                        -0.015,
+                                    <div className="pt-2 border-t border-[#365B43]/60 space-y-2">
+                                      {teethCfg.archMode === 'both' &&
+                                        renderSliderRow(
+                                          'Top ↔ Bottom Jaw Gap',
+                                          teethCfg.jawGap,
+                                          -0.015,
+                                          0.025,
+                                          0.001,
+                                          (val) => patchTeeth({ jawGap: val }),
+                                          'm'
+                                        )}
+                                      {renderSliderRow(
+                                        'Place Left / Right',
+                                        activeOffsetX,
+                                        -0.025,
                                         0.025,
                                         0.001,
-                                        (val) => patchTeeth({ jawGap: val }),
+                                        (val) => patchActiveRow({ offsetX: val }),
                                         'm'
                                       )}
-                                    {renderSliderRow(
-                                      'Place Left / Right',
-                                      teethCfg.offsetX,
-                                      -0.025,
-                                      0.025,
-                                      0.001,
-                                      (val) => patchTeeth({ offsetX: val }),
-                                      'm'
-                                    )}
-                                    {renderSliderRow(
-                                      'Place Up / Down',
-                                      teethCfg.offsetY,
-                                      -0.03,
-                                      0.03,
-                                      0.001,
-                                      (val) => patchTeeth({ offsetY: val }),
-                                      'm'
-                                    )}
-                                    {renderSliderRow(
-                                      'Place Deeper ↔ Forward',
-                                      teethCfg.offsetZ,
-                                      -0.025,
-                                      0.025,
-                                      0.001,
-                                      (val) => patchTeeth({ offsetZ: val }),
-                                      'm'
-                                    )}
-                                    {renderSliderRow(
-                                      'Teeth Bite Tilt',
-                                      teethCfg.pitchDeg,
-                                      -35,
-                                      35,
-                                      1,
-                                      (val) => patchTeeth({ pitchDeg: val }),
-                                      '°'
-                                    )}
-                                  </div>
+                                      {renderSliderRow(
+                                        'Place Up / Down',
+                                        activeOffsetY,
+                                        -0.03,
+                                        0.03,
+                                        0.001,
+                                        (val) => patchActiveRow({ offsetY: val }),
+                                        'm'
+                                      )}
+                                      {renderSliderRow(
+                                        'Place Deeper ↔ Forward',
+                                        activeOffsetZ,
+                                        -0.025,
+                                        0.025,
+                                        0.001,
+                                        (val) => patchActiveRow({ offsetZ: val }),
+                                        'm'
+                                      )}
+                                      {renderSliderRow(
+                                        'Teeth Bite Tilt',
+                                        activePitchDeg,
+                                        -35,
+                                        35,
+                                        1,
+                                        (val) => patchActiveRow({ pitchDeg: val }),
+                                        '°'
+                                      )}
+                                    </div>
 
-                                  <div className="pt-2 border-t border-[#365B43]/60 space-y-2">
-                                    {renderColorRow('Enamel Color', teethCfg.color, (hex) =>
-                                      patchTeeth({ color: hex })
-                                    )}
-                                    {renderColorRow('Root Gum Shade', teethCfg.gumTintColor, (hex) =>
-                                      patchTeeth({ gumTintColor: hex })
-                                    )}
-                                  </div>
-                                </>
-                              )}
+                                    <div className="pt-2 border-t border-[#365B43]/60 space-y-2">
+                                      {renderColorRow('Enamel Color', activeColor, (hex) =>
+                                        patchActiveRow({ color: hex })
+                                      )}
+                                      {renderColorRow('Root Gum Shade', activeGumColor, (hex) =>
+                                        patchActiveRow({ gumTintColor: hex })
+                                      )}
+                                    </div>
+                                  </>
+                                );
+                              })()}
                             </div>
                           )}
                         </>

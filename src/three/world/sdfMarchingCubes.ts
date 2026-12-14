@@ -1337,7 +1337,7 @@ export function polygonizeSdfToGeometry(
   const size = new THREE.Vector3();
   bounds.getSize(size);
   const maxDim = Math.max(0.25, size.x, size.y, size.z);
-  const res = THREE.MathUtils.clamp(Math.round(targetResolution), 18, 80);
+  const res = THREE.MathUtils.clamp(Math.round(targetResolution), 18, 84);
 
   // Uniform cubic voxel size preserves exact proportions without distortion
   const pad = maxDim * 0.08 + 0.05;

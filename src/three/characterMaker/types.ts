@@ -103,10 +103,13 @@ export interface ResolvedCharacterExtras {
   nostrilSideAngleDeg: number;
   nostrilHeightOffset: number;
   nostrilForwardOffset: number;
+  nostrilSurfaceOffset: number;
   nostrilSize: number;
   nostrilDepth: number;
   nostrilEdgeSoftness: number;
   nostrilRimPuff: number;
+  nostrilRimWidth: number;
+  nostrilRimThickness: number;
   nostrilScaleX: number;
   nostrilScaleY: number;
   nostrilColor: string;
@@ -154,6 +157,7 @@ export interface ResolvedCharacterExtras {
   faceChinFlatten: number;
   shoulderDrape: number;
   bellyForwardCurve: number;
+  meshSmoothness: number;
   humanoidStyle: 'stylized' | 'realistic';
   browRidgeEnabled: boolean;
   browRidgeSize: number;
@@ -224,9 +228,11 @@ export type CharacterFurArchetypeId =
 
 export interface HeadHairSpatialContext {
   headSdf: SdfFieldEvaluator;
+  bodyEvaluator?: SdfFieldEvaluator;
   headBonePos: THREE.Vector3;
   headBotY: number;
   crownEndY: number;
+  neckBaseY?: number;
   headForwardTilt: number;
   crownOffsetZ: number;
   eyeLocalY: number;

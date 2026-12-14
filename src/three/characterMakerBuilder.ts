@@ -52,8 +52,15 @@ import {
   MOUTH_CAVITY_SEAM_ZONE,
   type MouthRecessFrame,
 } from './characterMaker/mouthRecessGeometry';
+import {
+  applyNostrilRecessToGeometry,
+  computeNostrilFrame,
+  NOSTRIL_CAVITY_SEAM_ZONE,
+  type NostrilFrame,
+} from './characterMaker/nostrilRecessGeometry';
 import { buildMouthCavityInternalsGroup } from './characterMaker/mouthInternalsBuilder';
 import {
+  buildHoofMittenHandGroup,
   buildSculptedHandGroup,
   computeForearmSdfHandoffPull,
   FOREARM_WRIST_TIP_SCALE,
@@ -626,19 +633,20 @@ export function buildCharacterRigAndMesh(
     hipY - Math.min(0.032, doc.upperLeg.length * 0.16, doc.upperLeg.startRadius * 0.42);
   if (isStylizedSmoothPelvis) {
     if (hipX > 0.018 && hipsBottomY < hipY - 0.05) {
-      const archRx = Math.max(0.014, Math.min(hipX * 0.46, hipX - doc.upperLeg.startRadius * 0.48));
-      const archRz = Math.max(0.12, doc.hips.startRadius * (doc.hips.squashZ ?? 0.96) * 1.4);
+      const archRx = Math.max(0.012, Math.min(hipX * 0.42, hipX - doc.upperLeg.startRadius * 0.52));
+      const archY = hipsBottomY - 0.008;
+      const archRz = Math.max(0.04, Math.min(0.082, doc.hips.startRadius * (doc.hips.squashZ ?? 0.96) * 0.48));
       prims.push({
         kind: 'ellipsoid',
         op: 'sub',
         sdfGroup: 0,
-        a: [0, hipY - 0.088, 0],
-        b: [archRx, 0.034, archRz],
-        startRadius: 0.02,
-        midRadius: 0.02,
-        endRadius: 0.02,
+        a: [0, archY, 0],
+        b: [archRx, 0.022, archRz],
+        startRadius: 0.015,
+        midRadius: 0.015,
+        endRadius: 0.015,
         curvature: 0,
-        blendScale: 0.18,
+        blendScale: 0.12,
         color: [0, 0, 0],
         boneA: hipsB.index,
       });
@@ -697,13 +705,13 @@ export function buildCharacterRigAndMesh(
       kind: 'ellipsoid',
       a: [
         0,
-        spineBaseY + bellySpanY * 0.34,
+        spineBaseY + bellySpanY * 0.22,
         doc.belly.midRadius * (0.28 + bellyCurveT * 0.22),
       ],
-      b: [pudgeRx, pudgeRy, pudgeRz],
-      startRadius: pudgeRy,
-      midRadius: pudgeRy,
-      endRadius: pudgeRy,
+      b: [pudgeRx, pudgeRy * 0.88, pudgeRz],
+      startRadius: pudgeRy * 0.88,
+      midRadius: pudgeRy * 0.88,
+      endRadius: pudgeRy * 0.88,
       curvature: 0,
       blendScale: 0.95,
       color: hexToRgbTuple(doc.belly.color),
@@ -744,22 +752,22 @@ export function buildCharacterRigAndMesh(
       doc.upperArm.startRadius * (1.02 - drape * 0.10)
     );
     if (drape > 0.45) {
-      // Very tapered, almost non-existent sloping shoulders: anchor cleanly BELOW neck base & taper gently into narrow ribcage/upper-arm curve
-      if (shoulderX > doc.torso.endRadius * 0.85) {
-        const slopeApexY = Math.min(collarTopY - 0.014, shoulderY + 0.022);
-        const slopeDropY = shoulderY - 0.010;
-        const slopeOutX = shoulderX * 0.68;
+      // Very tapered, non-existent sloping shoulders: continuous smooth slope flowing from neck base into upper arm joint
+      if (shoulderX > doc.torso.endRadius * 0.82) {
+        const slopeApexY = Math.min(collarTopY - 0.008, shoulderY + 0.026);
+        const slopeDropY = shoulderY - 0.008;
+        const slopeOutX = shoulderX * 0.88;
         ([-1, 1] as const).forEach((side) => {
           prims.push({
             kind: 'capsule',
             a: [0, slopeApexY, chestBackZ * 0.35],
             b: [side * slopeOutX, slopeDropY, 0],
             oval: [0.98, 0.92],
-            startRadius: Math.min(doc.torso.endRadius * 0.86, doc.neck.startRadius * 1.18),
-            midRadius: Math.min(bridgeMidR * 0.72, doc.upperArm.startRadius * 0.96),
-            endRadius: doc.upperArm.startRadius * 0.86,
-            curvature: -0.14,
-            blendScale: 0.72,
+            startRadius: Math.min(doc.torso.endRadius * 0.88, doc.neck.startRadius * 1.15),
+            midRadius: Math.min(bridgeMidR * 0.74, doc.upperArm.startRadius * 0.94),
+            endRadius: doc.upperArm.startRadius * 0.88,
+            curvature: -0.10,
+            blendScale: 0.84,
             color: hexToRgbTuple(doc.torso.color),
             boneA: chestB.index,
             partKey: 'torso',
@@ -974,13 +982,13 @@ export function buildCharacterRigAndMesh(
       doc.headForwardTilt +
       headRz * (THREE.MathUtils.lerp(0.46, 0.66, Math.min(1.0, puffT)) - depthFalloff) +
       ext.cheekPosZ;
-    const cheekRx = headRx * THREE.MathUtils.lerp(0.18, 0.50, puffT);
-    const cheekRy = headRx * THREE.MathUtils.lerp(0.16, 0.42, puffT);
-    const cheekRz = headRx * THREE.MathUtils.lerp(0.16, 0.44, puffT);
+    const cheekRx = headRx * THREE.MathUtils.lerp(0.24, 0.52, puffT);
+    const cheekRy = headRx * THREE.MathUtils.lerp(0.28, 0.56, puffT);
+    const cheekRz = headRx * THREE.MathUtils.lerp(0.26, 0.54, puffT);
     const cheekCol = hexToRgbTuple(doc.head.color);
     ([-1, 1] as const).forEach((side) => {
       const qCheek = new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(0.14, side * 0.34, side * -0.18)
+        new THREE.Euler(0.08, side * 0.18, side * -0.10)
       );
       prims.push({
         kind: 'ellipsoid',
@@ -991,7 +999,7 @@ export function buildCharacterRigAndMesh(
         midRadius: cheekRy,
         endRadius: cheekRy,
         curvature: 0,
-        blendScale: 0.46,
+        blendScale: 0.68,
         color: cheekCol,
         boneA: headB.index,
         partKey: 'headJaw',
@@ -1264,9 +1272,9 @@ export function buildCharacterRigAndMesh(
 
     const isDrapedShoulder = !isExtra && ext.shoulderDrape > 0.45;
     const socketIn = isDrapedShoulder
-      ? new THREE.Vector3(sh.x * 0.44, sh.y + 0.008, sh.z)
+      ? new THREE.Vector3(sh.x * 0.54, sh.y - 0.004, sh.z)
       : new THREE.Vector3(sh.x * (isExtra ? 0.65 : 0.86), sh.y, sh.z);
-    const socketR = upProf.startRadius * (isDrapedShoulder ? 0.94 : 1.03);
+    const socketR = upProf.startRadius * (isDrapedShoulder ? 0.86 : 1.03);
     prims.push({
       kind: 'capsule',
       a: tupleVec(socketIn),
@@ -1275,7 +1283,7 @@ export function buildCharacterRigAndMesh(
       midRadius: socketR,
       endRadius: socketR,
       curvature: 0,
-      blendScale: isDrapedShoulder ? 0.48 : 0.54,
+      blendScale: isDrapedShoulder ? 0.72 : 0.54,
       color: hexToRgbTuple(upProf.color),
       boneA: isExtra ? spineB.index : chestB.index,
       boneB: upIdx,
@@ -1369,21 +1377,22 @@ export function buildCharacterRigAndMesh(
     }
 
     if (doc.handStyle === 'hoof') {
-      const hoofEnd = wr.clone().addScaledVector(handDir, 0.08 * hs);
+      // Flared fur-covered wrist cuff wrapping over the sculpted hoof-mitten wrist plug
+      const cuffStart = wr.clone().addScaledVector(handDir, -0.044 * hs);
+      const cuffEnd = wr.clone().addScaledVector(handDir, -0.008 * hs);
       prims.push({
         kind: 'capsule',
-        a: tupleVec(wr),
-        b: tupleVec(hoofEnd),
-        oval: [1.15, 0.95],
-        startRadius: loProf.endRadius * 1.02 * hs,
-        midRadius: loProf.endRadius * 1.28 * hs,
-        endRadius: loProf.endRadius * 1.32 * hs,
-        curvature: 0.05,
-        blendScale: 0.3,
-        color: tipCol,
-        boneA: handIdx,
-        partKey: handPartKey,
-        seamZone: handSeamZone,
+        a: tupleVec(cuffStart),
+        b: tupleVec(cuffEnd),
+        oval: [1.14, 1.04],
+        startRadius: loProf.endRadius * 1.0,
+        midRadius: loProf.endRadius * 1.34,
+        endRadius: loProf.endRadius * 1.40,
+        curvature: 0.04,
+        blendScale: 0.42,
+        color: handCol,
+        boneA: loIdx,
+        partKey: loPartKey,
         sdfGroup: armGroup,
         skinGroup: armGroup,
       });
@@ -1632,23 +1641,78 @@ export function buildCharacterRigAndMesh(
     const footCenterY = Math.max(0.032, footThickness * 0.48);
 
     if (doc.footStyle === 'hoof') {
+      // Shaggy flared fetlock bell cuff above the ankle (skinned to lowerLeg so fur grows onto the flare)
       prims.push({
         kind: 'capsule',
-        a: [ankle.x, ankle.y, ankle.z],
-        b: [ankle.x, footCenterY, ankle.z + 0.032 * fs],
-        oval: [1.1, 1.2],
-        startRadius: loProf.endRadius * 1.05 * fs,
-        midRadius: loProf.endRadius * 1.28 * fs,
-        endRadius: loProf.endRadius * 1.35 * fs,
+        a: [ankle.x, ankle.y + 0.068 * fs, ankle.z],
+        b: [ankle.x, ankle.y - 0.012 * fs, ankle.z + 0.005 * fs],
+        oval: [1.08, 1.08],
+        startRadius: loProf.endRadius * 1.02,
+        midRadius: loProf.endRadius * 1.42,
+        endRadius: loProf.endRadius * 1.62,
         curvature: 0.05,
-        blendScale: 0.32,
-        color: tipCol,
-        boneA: footIdx,
-        partKey: footPartKey,
-        seamZone: footSeamZone,
+        blendScale: 0.42,
+        color: hexToRgbTuple(loProf.color),
+        boneA: loIdx,
+        partKey: loPartKey,
         sdfGroup: legGroup,
         skinGroup: legGroup,
       });
+      // Broad, flat-bottomed bevelled dome hoof tucked snugly under the flared fetlock bell
+      const hoofCenterZ = ankle.z + 0.026 * fs;
+      const hoofWidthR = Math.max(0.064, loProf.endRadius * 1.72) * fs;
+      const hoofDepthR = Math.max(0.084, loProf.endRadius * 2.25) * fs;
+      const hoofDomeH = Math.max(0.084, footThickness * 0.94);
+      prims.push(
+        {
+          kind: 'ellipsoid',
+          a: [ankle.x, 0.012 * fs, hoofCenterZ],
+          b: [hoofWidthR, hoofDomeH, hoofDepthR],
+          startRadius: hoofDomeH,
+          midRadius: hoofDomeH,
+          endRadius: hoofDomeH,
+          curvature: 0,
+          blendScale: 0.24,
+          color: tipCol,
+          boneA: footIdx,
+          partKey: footPartKey,
+          seamZone: footSeamZone,
+          sdfGroup: legGroup,
+          skinGroup: legGroup,
+        },
+        {
+          kind: 'ellipsoid',
+          a: [ankle.x, 0.018 * fs, hoofCenterZ],
+          b: [hoofWidthR * 1.03, 0.022 * fs, hoofDepthR * 1.02],
+          startRadius: 0.022 * fs,
+          midRadius: 0.022 * fs,
+          endRadius: 0.022 * fs,
+          curvature: 0,
+          blendScale: 0.22,
+          color: tipCol,
+          boneA: footIdx,
+          partKey: footPartKey,
+          seamZone: footSeamZone,
+          sdfGroup: legGroup,
+          skinGroup: legGroup,
+        },
+        {
+          kind: 'roundedBox',
+          op: 'sub',
+          a: [ankle.x, -0.052 * fs, hoofCenterZ],
+          b: [hoofWidthR * 1.6, 0.052 * fs, hoofDepthR * 1.6],
+          roundness: 0.006 * fs,
+          startRadius: 0.02,
+          midRadius: 0.02,
+          endRadius: 0.02,
+          curvature: 0,
+          blendScale: 0.06,
+          color: tipCol,
+          boneA: footIdx,
+          sdfGroup: legGroup,
+          skinGroup: legGroup,
+        }
+      );
     } else if (doc.footStyle === 'paw') {
       prims.push({
         kind: 'capsule',
@@ -1952,30 +2016,38 @@ export function buildCharacterRigAndMesh(
         });
       }
     } else if (doc.tailStyle === 'horseTail') {
-      // Short top dock arching back, then flowing full downward tail plume (curl lifts dock & flares tail)
+      // Arched dock out of the rump -> long S-curved flowing plume reaching down between legs with layered tapered tip strands
       const sOff = tailSCurveVal - 0.45;
       const tipOff = tailTipCurlVal - 0.55;
       const pDock = pivotTailPt(
         new THREE.Vector3(
           0,
-          Math.max(0.12, tBase.y + 0.04 + tailCurlVal * 0.18),
-          tBase.z - 0.13 - Math.max(-0.04, tailCurlVal * 0.06)
+          Math.max(0.14, tBase.y + 0.015 + tailCurlVal * 0.14),
+          tBase.z - 0.12 - Math.max(-0.04, tailCurlVal * 0.05)
         ),
         tBase
       );
       const pMid = pivotTailPt(
         new THREE.Vector3(
           0,
-          Math.max(0.1, tBase.y - tLen * (0.28 - tailCurlVal * 0.16)),
-          tBase.z - 0.22 - Math.max(-0.06, tailCurlVal * 0.15 + sOff * 0.08)
+          Math.max(0.12, tBase.y - tLen * (0.34 - tailCurlVal * 0.12)),
+          tBase.z - 0.21 - Math.max(-0.06, tailCurlVal * 0.12 + sOff * 0.07)
+        ),
+        tBase
+      );
+      const pLow = pivotTailPt(
+        new THREE.Vector3(
+          0,
+          Math.max(0.10, tBase.y - tLen * (0.64 - tailCurlVal * 0.16)),
+          tBase.z - 0.20 - Math.max(-0.06, tailCurlVal * 0.14 + sOff * 0.04)
         ),
         tBase
       );
       const pBot = pivotTailPt(
         new THREE.Vector3(
           0,
-          Math.max(0.08, tBase.y - tLen * (0.74 - tailCurlVal * 0.26)),
-          tBase.z - 0.24 - Math.max(-0.08, tailCurlVal * 0.24 + tipOff * 0.08)
+          Math.max(0.08, tBase.y - tLen * (0.90 - tailCurlVal * 0.18)),
+          tBase.z - 0.24 - Math.max(-0.08, tailCurlVal * 0.20 + tipOff * 0.09)
         ),
         tBase
       );
@@ -1984,11 +2056,11 @@ export function buildCharacterRigAndMesh(
           kind: 'capsule',
           a: tupleVec(tBase),
           b: tupleVec(pDock),
-          startRadius: r0 * 0.75,
-          midRadius: r0 * 0.72,
-          endRadius: r1 * 0.9,
-          curvature: 0.15,
-          blendScale: 0.45,
+          startRadius: r0 * 0.72,
+          midRadius: r0 * 0.78,
+          endRadius: r1 * 0.92,
+          curvature: 0.14,
+          blendScale: 0.44,
           color: tCol,
           boneA: tailBones[0].index,
         },
@@ -1996,29 +2068,67 @@ export function buildCharacterRigAndMesh(
           kind: 'capsule',
           a: tupleVec(pDock),
           b: tupleVec(pMid),
-          oval: [0.95, 1.15],
-          startRadius: r1 * 0.9,
-          midRadius: r1 * 1.35,
-          endRadius: r1 * 1.18,
-          curvature: 0.3,
-          blendScale: 0.5,
+          oval: [0.96, 1.16],
+          startRadius: r1 * 0.92,
+          midRadius: r1 * 1.38,
+          endRadius: r1 * 1.24,
+          curvature: 0.24,
+          blendScale: 0.48,
           color: tCol,
           boneA: tailBones[1].index,
         },
         {
           kind: 'capsule',
           a: tupleVec(pMid),
+          b: tupleVec(pLow),
+          oval: [0.94, 1.12],
+          startRadius: r1 * 1.24,
+          midRadius: r1 * 1.08,
+          endRadius: r1 * 0.72,
+          curvature: 0.12,
+          blendScale: 0.46,
+          color: tCol,
+          boneA: tailBones[2].index,
+        },
+        {
+          kind: 'capsule',
+          a: tupleVec(pLow),
           b: tupleVec(pBot),
-          oval: [0.92, 1.12],
-          startRadius: r1 * 1.18,
-          midRadius: r1 * 0.92,
-          endRadius: Math.max(0.014, r2 * 0.55),
-          curvature: 0.15,
-          blendScale: 0.48,
+          oval: [0.88, 1.05],
+          startRadius: r1 * 0.68,
+          midRadius: Math.max(0.016, r2 * 0.92),
+          endRadius: Math.max(0.007, r2 * 0.24),
+          curvature: 0.16,
+          blendScale: 0.36,
           color: tCol,
           boneA: tailBones[2].index,
         }
       );
+      // Flanking layered plume tip wisps for natural sculpted horse-tail silhouette from back & front views
+      ([-1, 1] as const).forEach((side) => {
+        const wispStart = pMid.clone().lerp(pLow, 0.35).add(new THREE.Vector3(side * r1 * 0.46, 0, 0.006));
+        const wispEnd = pivotTailPt(
+          new THREE.Vector3(
+            side * r1 * 0.32,
+            Math.max(0.09, tBase.y - tLen * (0.78 - tailCurlVal * 0.16)),
+            pBot.z + 0.018
+          ),
+          tBase
+        );
+        prims.push({
+          kind: 'capsule',
+          a: tupleVec(wispStart),
+          b: tupleVec(wispEnd),
+          oval: [0.85, 1.05],
+          startRadius: r1 * 0.48,
+          midRadius: r1 * 0.38,
+          endRadius: Math.max(0.006, r2 * 0.22),
+          curvature: 0.12,
+          blendScale: 0.34,
+          color: tCol,
+          boneA: tailBones[2].index,
+        });
+      });
     } else if (doc.tailStyle === 'catTail' && tailSplinePts && tailSplinePts.length === 6) {
       // Long graceful slender S-curved cat tail driven by curl, sCurve & tipCurl
       const catR = Math.min(0.038, Math.max(0.016, r0 * 0.58));
@@ -2854,6 +2964,57 @@ export function buildCharacterRigAndMesh(
     }
   }
 
+  // Volume-preserving Taubin surface smoothing to eliminate low-res faceted angles along cheeks, neck and limbs
+  const meshSmoothPasses = Math.round(ext.meshSmoothness * 5);
+  if (meshSmoothPasses > 0 && mcResult.geometry.index) {
+    const sPos = mcResult.geometry.attributes.position as THREE.BufferAttribute;
+    const sIdx = mcResult.geometry.index.array;
+    const vCnt = sPos.count;
+    const posArr = sPos.array as Float32Array;
+    const accum = new Float32Array(vCnt * 3);
+    const counts = new Uint16Array(vCnt);
+    const footSoleMaxY = Math.max(0.006, doc.footScale * 0.012);
+
+    const runStep = (factor: number) => {
+      accum.fill(0);
+      counts.fill(0);
+      for (let t = 0; t < sIdx.length; t += 3) {
+        const i0 = sIdx[t];
+        const i1 = sIdx[t + 1];
+        const i2 = sIdx[t + 2];
+        accum[i0 * 3] += posArr[i1 * 3] + posArr[i2 * 3];
+        accum[i0 * 3 + 1] += posArr[i1 * 3 + 1] + posArr[i2 * 3 + 1];
+        accum[i0 * 3 + 2] += posArr[i1 * 3 + 2] + posArr[i2 * 3 + 2];
+        counts[i0] += 2;
+        accum[i1 * 3] += posArr[i0 * 3] + posArr[i2 * 3];
+        accum[i1 * 3 + 1] += posArr[i0 * 3 + 1] + posArr[i2 * 3 + 1];
+        accum[i1 * 3 + 2] += posArr[i0 * 3 + 2] + posArr[i2 * 3 + 2];
+        counts[i1] += 2;
+        accum[i2 * 3] += posArr[i0 * 3] + posArr[i1 * 3];
+        accum[i2 * 3 + 1] += posArr[i0 * 3 + 1] + posArr[i1 * 3 + 1];
+        accum[i2 * 3 + 2] += posArr[i0 * 3 + 2] + posArr[i1 * 3 + 2];
+        counts[i2] += 2;
+      }
+      for (let vi = 0; vi < vCnt; vi++) {
+        const c = counts[vi];
+        if (c === 0) continue;
+        const i3 = vi * 3;
+        if (posArr[i3 + 1] < footSoleMaxY) continue;
+        const inv = 1 / c;
+        posArr[i3] += (accum[i3] * inv - posArr[i3]) * factor;
+        posArr[i3 + 1] += (accum[i3 + 1] * inv - posArr[i3 + 1]) * factor;
+        posArr[i3 + 2] += (accum[i3 + 2] * inv - posArr[i3 + 2]) * factor;
+      }
+    };
+
+    for (let p = 0; p < meshSmoothPasses; p++) {
+      runStep(0.50);
+      runStep(-0.52);
+    }
+    sPos.needsUpdate = true;
+    mcResult.geometry.computeVertexNormals();
+  }
+
   const excludedCoatBones = new Set<number>([
     lFootB.index,
     rFootB.index,
@@ -3259,6 +3420,42 @@ export function buildCharacterRigAndMesh(
     });
   }
 
+  const nostrilAxisCenter = new THREE.Vector3(
+    0,
+    (hasMuzzle ? muzzleEndPt.y : headCenterY - doc.head.midRadius * 0.12) + ext.nostrilHeightOffset,
+    (hasMuzzle ? muzzleEndPt.z - muzzleCfg.length * 0.16 : baseHeadDepthZ * 0.55) +
+      ext.nostrilForwardOffset
+  );
+  const nostrilCavities: Partial<Record<-1 | 1, { frame: NostrilFrame; carved: boolean }>> = {};
+  if (ext.nostrilsEnabled) {
+    const nonHeadBones = new Set<number>();
+    for (let bi = 0; bi < bones.length; bi++) {
+      if (bi !== headB.index && bi !== neckB.index) {
+        nonHeadBones.add(bi);
+      }
+    }
+    ([-1, 1] as const).forEach((side) => {
+      const frame = computeNostrilFrame({
+        ext,
+        evaluator,
+        axisCenter: nostrilAxisCenter,
+        side,
+        deformHeadPoint: hasHeadVertexSculpt ? deformHeadSurfacePoint : undefined,
+      });
+      const carved = applyNostrilRecessToGeometry({
+        mcResult,
+        evaluator,
+        ext,
+        frame,
+        boneCount: bones.length,
+        headBoneIndex: headB.index,
+        excludedLimbBones: nonHeadBones,
+        deformHeadPoint: hasHeadVertexSculpt ? deformHeadSurfacePoint : undefined,
+      });
+      nostrilCavities[side] = { frame, carved };
+    });
+  }
+
   const isBirdBelly = doc.handStyle === 'birdWing' || ext.beakStyle !== 'none';
   const bellyPatchShape: CharacterBellyPatchShape =
     doc.bellyPatchShape ?? (isBirdBelly ? 'chestBib' : 'oval');
@@ -3294,7 +3491,7 @@ export function buildCharacterRigAndMesh(
   );
   const bellyRzLocal = doc.belly.midRadius * (doc.belly.squashZ ?? 0.92);
   const torsoRzLocal = doc.torso.midRadius * (doc.torso.squashZ ?? 0.86);
-  const bellyBlendHalfW = THREE.MathUtils.lerp(0.026, 0.005, bellyEdgeCrisp);
+  const bellyBlendHalfW = THREE.MathUtils.lerp(0.026, 0.003, bellyEdgeCrisp);
 
   const evalBellyPatchMask = doc.bellyPatchEnabled
     ? (px: number, py: number, pz: number, nz?: number): number => {
@@ -3317,7 +3514,11 @@ export function buildCharacterRigAndMesh(
           shapeMod = THREE.MathUtils.lerp(0.62, 1.24, THREE.MathUtils.smoothstep(uY, 0.12, 0.88));
           superPow = nyPos > 0 ? 2.65 : 1.75;
         } else if (bellyPatchShape === 'teardrop') {
-          shapeMod = THREE.MathUtils.lerp(1.18, 0.64, THREE.MathUtils.smoothstep(uY, 0.08, 0.92));
+          // Teardrop: rounded bulbous base on belly tapering into an elegant neck column
+          const bottomRound = Math.min(1, Math.sqrt(Math.max(0.01, uY / 0.12)));
+          const taperProgress = THREE.MathUtils.clamp((uY - 0.22) / 0.78, 0, 1);
+          const taperProfile = 0.34 + 0.92 * (1 - Math.pow(taperProgress, 1.25));
+          shapeMod = taperProfile * bottomRound;
           superPow = 2.0;
         } else if (bellyPatchShape === 'hourglass') {
           shapeMod = 1.08 - 0.30 * Math.exp(-Math.pow((uY - 0.44) / 0.18, 2));
@@ -3382,7 +3583,7 @@ export function buildCharacterRigAndMesh(
     for (let vi = 0; vi < vCnt; vi++) {
       if (bellyExcludeBones.has(gSkinIdx.getX(vi))) continue;
       const origZone = sz && vi < sz.length ? sz[vi] : -1;
-      if (origZone === MOUTH_CAVITY_SEAM_ZONE) continue;
+      if (origZone === MOUTH_CAVITY_SEAM_ZONE || origZone === NOSTRIL_CAVITY_SEAM_ZONE) continue;
       const vx = gPos.getX(vi);
       const vy = gPos.getY(vi);
       const vz = gPos.getZ(vi);
@@ -3435,7 +3636,11 @@ export function buildCharacterRigAndMesh(
         continue;
       }
       const zone = sz && vi < sz.length ? sz[vi] : -1;
-      if (zone === MOUTH_CAVITY_SEAM_ZONE) {
+      if (doc.footStyle === 'hoof' && zone === 16) {
+        furCover[vi] = 0;
+        continue;
+      }
+      if (zone === MOUTH_CAVITY_SEAM_ZONE || zone === NOSTRIL_CAVITY_SEAM_ZONE) {
         furCover[vi] = 0;
         continue;
       }
@@ -4034,6 +4239,37 @@ export function buildCharacterRigAndMesh(
   }
   root.userData.defaultHandGrip = ext.handGrip;
 
+  if (doc.handStyle === 'hoof') {
+    const lHandDir = new THREE.Vector3().subVectors(lWristPos, lElbowPos).normalize();
+    const rHandDir = new THREE.Vector3().subVectors(rWristPos, rElbowPos).normalize();
+    const hoofMat = new THREE.MeshStandardMaterial({
+      color: '#FFFFFF',
+      vertexColors: true,
+      roughness: 0.56,
+      metalness: 0.04,
+    });
+    const lHoofMitten = buildHoofMittenHandGroup({
+      sideSign: 1,
+      handDir: lHandDir,
+      wristRadius: doc.lowerArm.endRadius,
+      handScale: doc.handScale,
+      hoofColorHex: doc.extremityTipColor,
+      material: hoofMat,
+      qualityResolution: resolution,
+    });
+    lHandB.bone.add(lHoofMitten);
+    const rHoofMitten = buildHoofMittenHandGroup({
+      sideSign: -1,
+      handDir: rHandDir,
+      wristRadius: doc.lowerArm.endRadius,
+      handScale: doc.handScale,
+      hoofColorHex: doc.extremityTipColor,
+      material: hoofMat,
+      qualityResolution: resolution,
+    });
+    rHandB.bone.add(rHoofMitten);
+  }
+
   // 4a-2. Subtle sculpted cream chest feather scallops on upper chest for smooth-clay bird characters
   if (!hasActiveFurOrFeatherCoat && doc.bellyPatchEnabled && (doc.handStyle === 'birdWing' || ext.beakStyle !== 'none')) {
     const chestScallopGroup = new THREE.Group();
@@ -4083,6 +4319,8 @@ export function buildCharacterRigAndMesh(
     doc.head.midRadius * (doc.head.squashZ ?? 1.04),
     {
       headSdf,
+      bodyEvaluator: evaluator,
+      neckBaseY,
       headBonePos: headPos.clone(),
       headBotY,
       crownEndY,
@@ -4363,11 +4601,21 @@ export function buildCharacterRigAndMesh(
     const gazeFrame = new THREE.Group();
     gazeFrame.name = `CharEye_${idx}_GazeFrame`;
     gazeFrame.rotation.order = 'YXZ';
-    const px = THREE.MathUtils.clamp(sideCfg.pupilOffsetX ?? 0, -0.45, 0.45);
-    const py = THREE.MathUtils.clamp(sideCfg.pupilOffsetY ?? 0, -0.45, 0.45);
+    const px = THREE.MathUtils.clamp(sideCfg.pupilOffsetX ?? 0, -1.35, 1.35);
+    const py = THREE.MathUtils.clamp(sideCfg.pupilOffsetY ?? 0, -1.35, 1.35);
+    const mapPupilAngle = (v: number, innerScale: number, maxAngle: number): number => {
+      const av = Math.abs(v);
+      if (av <= 0.45) return v * innerScale;
+      if (av <= 1.0) {
+        const t = (av - 0.45) / 0.55;
+        return Math.sign(v) * THREE.MathUtils.lerp(0.45 * innerScale, maxAngle, Math.pow(t, 1.05));
+      }
+      const t = Math.min(1, (av - 1.0) / 0.35);
+      return Math.sign(v) * THREE.MathUtils.lerp(maxAngle, maxAngle * 1.18, t);
+    };
     const yawSideSign = slot.xMult < 0 ? -1 : 1;
-    gazeFrame.rotation.y = yawSideSign * px * 0.62;
-    gazeFrame.rotation.x = -py * 0.52;
+    gazeFrame.rotation.y = yawSideSign * mapPupilAngle(px, 0.62, 1.24);
+    gazeFrame.rotation.x = -mapPupilAngle(py, 0.52, 1.18);
     scaledEyeFrame.add(gazeFrame);
 
     const irisRadius = THREE.MathUtils.clamp(sideCfg.pupilSize * 1.28, 0.24, 0.88);
@@ -4709,22 +4957,27 @@ export function buildCharacterRigAndMesh(
   // Separate Movable Surface-Hugging Nostrils (Horses, Cows, Bulls, Bears, Dogs, Creatures)
   if (ext.nostrilsEnabled) {
     const muzzleColor = hasMuzzle ? muzzleCfg.color : doc.head.color;
-    const ang = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(ext.nostrilSideAngleDeg, 4, 92));
-
-    // Position centerline inside the muzzle near the front tip (adjustable forward/back & up/down)
-    const axisZ =
-      (hasMuzzle ? muzzleEndPt.z - muzzleCfg.length * 0.16 : baseHeadDepthZ * 0.55) +
-      ext.nostrilForwardOffset;
-    const axisY =
-      (hasMuzzle ? muzzleEndPt.y : headCenterY - doc.head.midRadius * 0.12) +
-      ext.nostrilHeightOffset;
-    const centerPt = new THREE.Vector3(0, axisY, axisZ);
+    const ang = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(ext.nostrilSideAngleDeg, 2, 98));
+    const surfOffset = THREE.MathUtils.clamp(ext.nostrilSurfaceOffset, -0.015, 0.015);
 
     ([-1, 1] as const).forEach((side) => {
-      const nostrilGroup = buildSculptedMuzzleNostrilGroup(ext, side, muzzleColor);
+      const cavityInfo = nostrilCavities[side];
+      const nostrilGroup = buildSculptedMuzzleNostrilGroup(ext, side, muzzleColor, {
+        includePit: !(cavityInfo?.carved),
+        sampleSurfaceOffset: cavityInfo?.frame.sampleSurfaceOffset,
+        roughness: bodyMat.roughness,
+        metalness: bodyMat.metalness,
+      });
       // Ray starts inside muzzle centerline and marches outward at +/- ang to kiss the exact surface normal!
       const dir = new THREE.Vector3(side * Math.sin(ang), 0.12, Math.cos(ang)).normalize();
-      attachFromSkullInterior(centerPt, dir, centerPt, nostrilGroup, -0.0008, 0.12);
+      attachFromSkullInterior(
+        nostrilAxisCenter,
+        dir,
+        nostrilAxisCenter,
+        nostrilGroup,
+        -0.0008 + surfOffset,
+        0.12
+      );
     });
   }
 

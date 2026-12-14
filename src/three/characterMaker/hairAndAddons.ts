@@ -961,7 +961,233 @@ export function buildLayeredHairGroup(
   };
 
   // Layout dispatcher
-  if (cfg.layout === 'crest') {
+  if (doc.hairStyle === 'horseMane') {
+    const maneBackLen = THREE.MathUtils.clamp(cfg.backLength ?? cfg.left.length, 0.2, 2.4);
+    const maneLenScale = maneBackLen / Math.max(0.2, cfg.left.length || 0.95);
+    const maneOffY = THREE.MathUtils.clamp(cfg.backOffsetY ?? 0, -0.18, 0.18);
+    const maneOffZ = THREE.MathUtils.clamp(cfg.backOffsetZ ?? 0, -0.18, 0.18);
+    const invS = 1 / Math.max(0.25, s);
+
+    // 1. Layered Storybook Forelock (sweeping up from crown between ears and arching over forehead)
+    const forelockSpecs: {
+      pts: [number, number, number][];
+      rBase: number;
+      rMid: number;
+      rTip: number;
+      flatten: number;
+      spike: number;
+    }[] = [
+      // Main sweeping hero forelock lock arching up & right
+      {
+        pts: [
+          [-0.006, -0.010, -0.012],
+          [-0.004, 0.044, 0.046],
+          [-0.026, 0.052, 0.104],
+          [-0.042, 0.022, 0.132],
+        ],
+        rBase: 0.028,
+        rMid: 0.036,
+        rTip: 0.008,
+        flatten: 0.56,
+        spike: 0.35,
+      },
+      // Secondary forward curl nested beside hero forelock
+      {
+        pts: [
+          [0.012, -0.012, -0.008],
+          [0.018, 0.034, 0.044],
+          [0.002, 0.042, 0.098],
+          [-0.018, 0.018, 0.122],
+        ],
+        rBase: 0.024,
+        rMid: 0.030,
+        rTip: 0.007,
+        flatten: 0.55,
+        spike: 0.38,
+      },
+      // Upper crest curl flaring slightly opposite for fullness in front silhouette
+      {
+        pts: [
+          [0.004, -0.008, -0.018],
+          [0.022, 0.048, 0.018],
+          [0.038, 0.068, 0.052],
+          [0.022, 0.058, 0.088],
+        ],
+        rBase: 0.022,
+        rMid: 0.028,
+        rTip: 0.006,
+        flatten: 0.54,
+        spike: 0.42,
+      },
+      // Soft lower brow fringe accent
+      {
+        pts: [
+          [-0.016, -0.014, 0.006],
+          [-0.034, 0.020, 0.056],
+          [-0.046, 0.004, 0.104],
+        ],
+        rBase: 0.018,
+        rMid: 0.022,
+        rTip: 0.005,
+        flatten: 0.52,
+        spike: 0.40,
+      },
+    ];
+    for (const spec of forelockSpecs) {
+      addLockMesh(
+        scaleGroup,
+        spec.pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+        spec.rBase,
+        spec.rMid,
+        spec.rTip,
+        spec.flatten,
+        spec.spike
+      );
+    }
+
+    // 2. Crown-to-Neck Back Mane Spine + Paired V-Chevron Tiers
+    const spinePts: THREE.Vector3[] = [];
+    if (spatial) {
+      const topWorldY = Math.max(spatial.headBonePos.y + 0.04, spatial.crownEndY);
+      const neckBaseY =
+        spatial.neckBaseY !== undefined
+          ? spatial.neckBaseY + 0.008
+          : spatial.headBotY - Math.max(0.12, doc.neck.length * 0.75);
+      const evaluator = spatial.bodyEvaluator || spatial.headSdf;
+      const count = 9;
+      for (let i = 0; i < count; i++) {
+        const t = i / (count - 1);
+        const wY = THREE.MathUtils.lerp(topWorldY, neckBaseY, t);
+        const interiorZ = THREE.MathUtils.lerp(spatial.headBonePos.z, 0.0, t);
+        const interiorOrigin = new THREE.Vector3(0, wY, interiorZ);
+        // Shoot ray backward to find back surface of head and neck
+        const hit =
+          evaluator.projectOutwardFromInterior(interiorOrigin, new THREE.Vector3(0, 0, -1), 0.75) ??
+          evaluator.projectPointToSurface(
+            interiorOrigin.clone().add(new THREE.Vector3(0, 0, -0.4)),
+            new THREE.Vector3(0, 0, 1),
+            25
+          );
+        const worldPt = hit.point.clone();
+        // Embed root by 16mm into the flesh so there is never a gap at any camera angle
+        worldPt.addScaledVector(hit.normal, -0.016);
+        // Convert to scaleGroup space
+        const localPt = worldPt
+          .clone()
+          .sub(spatial.headBonePos)
+          .sub(crownTopLocal)
+          .multiplyScalar(invS);
+        localPt.y += maneOffY * 0.35 * invS;
+        localPt.z += maneOffZ * 0.35 * invS;
+        spinePts.push(localPt);
+      }
+    } else {
+      const headBackBase = sampleHeadSurface(1, 0.36, Math.PI, -0.012, 1.0).point.multiplyScalar(invS);
+      const headOcciputMid = sampleHeadSurface(1, 1.02, Math.PI, -0.012, 1.0).point.multiplyScalar(invS);
+      const headOcciputLow = sampleHeadSurface(1, 1.54, Math.PI, -0.012, 1.0).point.multiplyScalar(invS);
+      const neckDropLocal = Math.min(0.28, Math.max(0.14, doc.neck.length * 0.88)) * invS;
+      const neckBackTiltZ = -(doc.headForwardTilt * 0.55) * invS;
+      const neckBackEnd = new THREE.Vector3(
+        0,
+        headOcciputLow.y - neckDropLocal,
+        headOcciputLow.z + neckBackTiltZ + 0.015 * invS
+      );
+      spinePts.push(headBackBase, headOcciputMid, headOcciputLow, neckBackEnd);
+    }
+    const maneSpineCurve = new THREE.CatmullRomCurve3(spinePts);
+
+    // A) Central spiky swept-back dorsal plume locks (defines side silhouette)
+    const spineCount = 8;
+    for (let i = 0; i < spineCount; i++) {
+      const f = i / (spineCount - 1);
+      const rootPt = maneSpineCurve.getPoint(f);
+
+      const archBack = THREE.MathUtils.lerp(0.068, 0.048, f) * maneLenScale * invS;
+      const archUp = THREE.MathUtils.lerp(0.046, 0.006, f) * maneLenScale * invS;
+      const dropTail = THREE.MathUtils.lerp(0.010, -0.062, Math.pow(f, 1.1)) * maneLenScale * invS;
+      const tipBack = THREE.MathUtils.lerp(0.125, 0.072, f) * maneLenScale * invS;
+      const taperW = THREE.MathUtils.lerp(1.06, 0.72, Math.pow(f, 1.25));
+
+      addLockMesh(
+        scaleGroup,
+        [
+          rootPt.clone(),
+          rootPt
+            .clone()
+            .add(
+              new THREE.Vector3(
+                0,
+                archUp + maneOffY * 0.25 * invS,
+                -archBack + maneOffZ * 0.25 * invS
+              )
+            ),
+          rootPt
+            .clone()
+            .add(
+              new THREE.Vector3(
+                0,
+                dropTail + maneOffY * 0.45 * invS,
+                -tipBack + maneOffZ * 0.45 * invS
+              )
+            ),
+        ],
+        0.038 * taperW,
+        0.032 * taperW,
+        0.006,
+        0.62,
+        0.68
+      );
+    }
+
+    // B) Paired V-chevron overlapping locks hugging the back of head & neck (defines back silhouette)
+    const tierCount = 8;
+    for (let i = 0; i < tierCount; i++) {
+      const f = i / (tierCount - 1);
+      const rootPt = maneSpineCurve.getPoint(f * 0.94);
+
+      const widthFlare =
+        THREE.MathUtils.lerp(0.030, 0.046, Math.sin(f * Math.PI * 0.85)) *
+        THREE.MathUtils.lerp(1.0, 0.62, Math.pow(f, 1.45)) *
+        invS;
+      const tierDrop = THREE.MathUtils.lerp(0.072, 0.092, f) * maneLenScale * invS;
+      const backOut = THREE.MathUtils.lerp(0.042, 0.026, f) * maneLenScale * invS;
+      const lockThickness = THREE.MathUtils.lerp(0.024, 0.017, Math.pow(f, 1.3));
+
+      ([-1, 1] as const).forEach((side) => {
+        const p0 = rootPt.clone().add(new THREE.Vector3(side * 0.006 * invS, 0, 0));
+        const p1 = rootPt.clone().add(
+          new THREE.Vector3(
+            side * widthFlare,
+            -tierDrop * 0.28 + maneOffY * 0.2 * invS,
+            -backOut + maneOffZ * 0.2 * invS
+          )
+        );
+        const p2 = rootPt.clone().add(
+          new THREE.Vector3(
+            side * widthFlare * 0.56,
+            -tierDrop * 0.72 + maneOffY * 0.35 * invS,
+            -backOut * 0.92 + maneOffZ * 0.35 * invS
+          )
+        );
+        const p3 = rootPt.clone().add(
+          new THREE.Vector3(
+            side * 0.005 * invS,
+            -tierDrop + maneOffY * 0.45 * invS,
+            -backOut * 0.58 + maneOffZ * 0.45 * invS
+          )
+        );
+        addLockMesh(
+          scaleGroup,
+          [p0, p1, p2, p3],
+          lockThickness * 0.92,
+          lockThickness * 1.12,
+          0.0045,
+          0.58,
+          0.42
+        );
+      });
+    }
+  } else if (cfg.layout === 'crest') {
     if (doc.hairStyle === 'curlSwirl') {
       addLockMesh(
         scaleGroup,
@@ -1039,44 +1265,6 @@ export function buildLayeredHairGroup(
           spec.rTip,
           0.46,
           0.35
-        );
-      }
-    } else if (doc.hairStyle === 'horseMane') {
-      const maneBackLen = THREE.MathUtils.clamp(cfg.backLength ?? cfg.left.length, 0.2, 2.4);
-      const maneLenScale = maneBackLen / Math.max(0.2, cfg.left.length || 0.95);
-      const maneOffY = THREE.MathUtils.clamp(cfg.backOffsetY ?? 0, -0.18, 0.18);
-      const maneOffZ = THREE.MathUtils.clamp(cfg.backOffsetZ ?? 0, -0.18, 0.18);
-      addLockMesh(
-        scaleGroup,
-        [
-          new THREE.Vector3(0, 0.01, 0.02),
-          new THREE.Vector3(0, 0.06, 0.09),
-          new THREE.Vector3(0, 0.03, 0.14),
-        ],
-        0.038,
-        0.032,
-        0.01,
-        0.65,
-        0.4
-      );
-      for (let i = 0; i < 6; i++) {
-        const f = i / 5;
-        const backHit = sampleHeadSurface(1, 0.7 + f * 0.95, Math.PI, 0.015, 1.0);
-        const rootPt = backHit.point.clone().setX(0);
-        rootPt.y += maneOffY * 0.45;
-        rootPt.z += maneOffZ * 0.45;
-        addLockMesh(
-          scaleGroup,
-          [
-            rootPt,
-            rootPt.clone().add(new THREE.Vector3(0, 0.04 * maneLenScale + maneOffY * 0.3, -0.06 * maneLenScale + maneOffZ * 0.3)),
-            rootPt.clone().add(new THREE.Vector3(0, -0.02 * Math.max(0, maneLenScale - 1) + maneOffY * 0.55, -0.11 * maneLenScale + maneOffZ * 0.55)),
-          ],
-          0.042,
-          0.035,
-          0.012,
-          0.55,
-          0.45
         );
       }
     } else {

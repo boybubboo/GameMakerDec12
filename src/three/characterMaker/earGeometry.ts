@@ -140,9 +140,9 @@ export function computeEarSidePlacement(
   }
   if (style === 'horsePerked') {
     const rootPt = new THREE.Vector3(
-      side * (headSideX * 0.52 + offX),
-      headTopY + doc.head.endRadius * 0.65 + crownY + offY,
-      earBaseZ - 0.014 + crownZ + offZ
+      side * (headSideX * 0.45 + offX),
+      headTopY + doc.head.endRadius * 0.68 + crownY + offY,
+      earBaseZ - 0.010 + crownZ + offZ
     );
     return {
       rootPt,
@@ -153,8 +153,8 @@ export function computeEarSidePlacement(
       ),
       socketRadii: [0.024 * eScale, 0.022 * eScale, 0.018 * eScale],
       earCenterOffset: new THREE.Vector3(
-        side * 0.022 * eScale * lenScale,
-        0.072 * eScale * lenScale,
+        side * 0.014 * eScale * lenScale,
+        0.074 * eScale * lenScale,
         0.018 * eScale
       ),
       protectRadius: 0.062 * eScale,
@@ -453,27 +453,27 @@ export function buildSculptedBladeEarGeometry(
       break;
     }
     case 'horsePerked': {
-      const reachY = 0.125 * lScale * eScale;
-      const pointExt = 0.034 * pAmt * lScale * eScale;
+      const reachY = 0.132 * lScale * eScale;
+      const pointExt = 0.026 * pAmt * lScale * eScale;
       spinePts = [
         new THREE.Vector3(0, -0.012 * eScale, 0),
-        new THREE.Vector3(side * 0.026 * lScale * eScale, reachY * 0.54, 0.012 * eScale),
+        new THREE.Vector3(side * 0.024 * lScale * eScale, reachY * 0.52, 0.012 * eScale),
         new THREE.Vector3(
-          side * (0.034 + earTilt * 0.028) * lScale * eScale,
+          side * (0.016 + earTilt * 0.024) * lScale * eScale,
           reachY + pointExt,
-          0.024 * lScale * eScale
+          0.022 * lScale * eScale
         ),
       ];
-      refFront = new THREE.Vector3(-side * 0.12, 0.05, 0.99).normalize();
-      baseHalfW = 0.028;
-      outerHalfW = 0.038;
+      refFront = new THREE.Vector3(-side * 0.10, 0.06, 0.99).normalize();
+      baseHalfW = 0.027;
+      outerHalfW = 0.039;
       frontThickBase = 0.019;
       frontThickTip = 0.010;
       backThickBase = 0.024;
       backThickTip = 0.012;
-      uDishCenter = 0.47;
-      uDishSpan = 0.35;
-      dishWidthFrac = 0.68;
+      uDishCenter = 0.46;
+      uDishSpan = 0.36;
+      dishWidthFrac = 0.70;
       break;
     }
     case 'dogFloppy':

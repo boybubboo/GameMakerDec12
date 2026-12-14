@@ -387,6 +387,18 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
     flashToast(`Saved as "${activeSpeciesInfo.name}" species default in dropdown!`);
   };
 
+  const handleOverwritePreset = (targetPresetId: CharacterPresetId) => {
+    const targetInfo = CHARACTER_PRESETS.find((p) => p.id === targetPresetId);
+    const strokesToSave = paintStrokes.length > 0 ? paintStrokes : undefined;
+    const docToSave: CharacterMakerDoc = {
+      ...doc,
+      presetId: targetPresetId,
+      vertexPaintStrokes: strokesToSave,
+    };
+    saveCharacterSpeciesDefault(targetPresetId, docToSave, charName);
+    flashToast(`Overwrote "${targetInfo?.name ?? targetPresetId}" preset default in dropdown!`);
+  };
+
   const handleResetSpeciesDefault = () => {
     resetCharacterSpeciesDefault(activeSpeciesId);
     const factory = activeSpeciesInfo.build();
@@ -1098,12 +1110,12 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
     }
 
     const targetRes = isSliderActive
-      ? 32
+      ? 36
       : doc.sculptData?.enabled
-      ? Math.max(crispResMode ? 56 : 36, Math.min(72, doc.sculptData.resolution))
+      ? Math.max(crispResMode ? 64 : 44, Math.min(78, doc.sculptData.resolution))
       : crispResMode
-      ? 56
-      : 36;
+      ? 64
+      : 44;
     const delayMs = isSliderActive ? 12 : 45;
 
     const timer = window.setTimeout(() => {
@@ -1651,6 +1663,9 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
       nostrilDepth: doc.nostrilDepth,
       nostrilEdgeSoftness: doc.nostrilEdgeSoftness,
       nostrilRimPuff: doc.nostrilRimPuff,
+      nostrilRimWidth: doc.nostrilRimWidth,
+      nostrilRimThickness: doc.nostrilRimThickness,
+      nostrilSurfaceOffset: doc.nostrilSurfaceOffset,
       nostrilScaleX: doc.nostrilScaleX,
       nostrilScaleY: doc.nostrilScaleY,
       hairStyle: doc.hairStyle,
@@ -2342,19 +2357,16 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
               </div>
 
               {/* Unified Species Preset Selector (Humans / Animals / Creatures) */}
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between px-0.5">
                   <span className="text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5]">
                     Species Preset
                   </span>
-                  <button
-                    type="button"
-                    onClick={handleSaveAsSpeciesDefault}
-                    title={`Save current edits as the default for "${activeSpeciesInfo.name}"`}
-                    className="text-[10px] font-extrabold text-[#1D8A52] dark:text-[#F3C454] hover:underline"
-                  >
-                    Set Default
-                  </button>
+                  {hasCustomSpeciesDefault && (
+                    <span className="text-[10px] font-extrabold text-[#F3C454]">
+                      ★ Custom Saved
+                    </span>
+                  )}
                 </div>
                 <select
                   aria-label="Species preset"
@@ -2383,15 +2395,51 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
                     </optgroup>
                   ))}
                 </select>
-                {hasCustomSpeciesDefault && (
+
+                {/* Overwrite Preset Actions */}
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={handleResetSpeciesDefault}
-                    className="w-full py-1 px-2 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43] text-[#3C5C47] dark:text-[#9CB8A5] hover:text-rose-500 text-[10px] font-bold transition-colors"
+                    onClick={handleSaveAsSpeciesDefault}
+                    title={`Overwrite and save as default for "${activeSpeciesInfo.name}"`}
+                    className="flex-1 py-1 px-2 rounded-xl bg-[#F3C454] border border-[#2F503B] text-[#171C18] text-[10px] font-extrabold hover:bg-[#F7D174] transition-colors shadow-sm truncate"
                   >
-                    Reset {activeSpeciesInfo.name} to Factory
+                    ★ Overwrite &quot;{activeSpeciesInfo.name}&quot;
                   </button>
-                )}
+                  {hasCustomSpeciesDefault && (
+                    <button
+                      type="button"
+                      onClick={handleResetSpeciesDefault}
+                      title={`Reset "${activeSpeciesInfo.name}" back to factory preset`}
+                      className="py-1 px-2 rounded-xl bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43] text-rose-600 dark:text-rose-400 text-[10px] font-extrabold hover:bg-rose-500/10 transition-colors shrink-0"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5 pt-0.5">
+                  <span className="text-[10px] font-bold text-[#3C5C47] dark:text-[#9CB8A5] shrink-0">
+                    Overwrite any:
+                  </span>
+                  <select
+                    defaultValue=""
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        handleOverwritePreset(e.target.value as CharacterPresetId);
+                        e.target.value = '';
+                      }
+                    }}
+                    className="flex-1 h-6 px-1.5 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43] text-[10px] font-bold text-slate-800 dark:text-[#CBE0D2]"
+                  >
+                    <option value="" disabled>Choose preset to overwrite...</option>
+                    {CHARACTER_PRESETS.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
           </div>

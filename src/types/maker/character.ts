@@ -565,6 +565,8 @@ export interface CharacterMakerDoc {
   shoulderDrape?: number;
   /** 0 = neutral torso axis, 1 = gentle curvy cartoon forward belly flow without widening sides */
   bellyForwardCurve?: number;
+  /** Surface smoothness filter for clay/organic mesh (0 = raw / crisp segments, 1 = ultra silky smooth, default 0.62) */
+  meshSmoothness?: number;
   hipWidth: number;
   armSpreadDeg: number; // T-pose / A-pose bind spread angle downward (5..55 deg)
   legStanceWidth: number;
@@ -818,6 +820,8 @@ export interface CharacterMakerDoc {
   nostrilSideAngleDeg?: number;
   nostrilHeightOffset?: number;
   nostrilForwardOffset?: number;
+  /** Inward/outward offset along muzzle surface normal (-0.014 = recessed in .. +0.014 = raised out) */
+  nostrilSurfaceOffset?: number;
   nostrilSize?: number;
   /** Recess depth into muzzle/snout cavity (0 = flush surface, 1.0 = deep recessed cavity) */
   nostrilDepth?: number;
@@ -825,6 +829,10 @@ export interface CharacterMakerDoc {
   nostrilEdgeSoftness?: number;
   /** Fleshy rim around nostril (0 = no rim/flush, 1.0+ = puffy fleshy bovine/equine rim) */
   nostrilRimPuff?: number;
+  /** Radial width multiplier of the donut border (0.3 = thin border .. 2.2 = wide border) */
+  nostrilRimWidth?: number;
+  /** Vertical/plump thickness multiplier of the donut border (0.2 = flat .. 2.2 = thick plump donut) */
+  nostrilRimThickness?: number;
   /** Width scaling multiplier (0.4 .. 2.5) */
   nostrilScaleX?: number;
   /** Height scaling multiplier (0.4 .. 2.5) */
@@ -843,9 +851,9 @@ export interface CharacterMakerDoc {
   eyeDepthOffset?: number;
   pupilStyle: CharacterEyePupilStyle;
   pupilSize: number;
-  /** Horizontal pupil offset (-0.45 inward/cross .. 0 centered .. +0.45 outward) */
+  /** Horizontal pupil offset (-1.0 full inward .. 0 centered .. +1.0 full outward) */
   pupilOffsetX?: number;
-  /** Vertical pupil offset (-0.45 down .. 0 centered .. +0.45 up) */
+  /** Vertical pupil offset (-1.0 full down .. 0 centered .. +1.0 full up) */
   pupilOffsetY?: number;
   scleraColor: string;
   irisColor: string;
@@ -954,6 +962,37 @@ export type CharacterMouthTeethMode =
 
 export type CharacterMouthTeethArchMode = 'both' | 'upperOnly' | 'lowerOnly';
 
+export interface CharacterMouthTeethRowConfig {
+  enabled?: boolean;
+  style?: CharacterMouthTeethMode;
+  /** Number of teeth per arch row (2..10) */
+  toothCount?: number;
+  /** Horizontal arch span scale (0.4..1.45) */
+  widthScale?: number;
+  /** Vertical crown length scale (0.35..1.85) */
+  heightScale?: number;
+  /** Front-to-back 3D tooth thickness scale (0.4..1.8) */
+  thicknessScale?: number;
+  /** Crown tip pointiness (0 = flat/rounded, 1 = sharp cone) */
+  pointiness?: number;
+  /** Spacing gap ratio between individual teeth (0..0.65) */
+  gapSpacing?: number;
+  /** Curved horseshoe dental arch wrap depth (0..1.3) */
+  curveMatch?: number;
+  /** Left/right placement offset (m) */
+  offsetX?: number;
+  /** Up/down placement offset (m) */
+  offsetY?: number;
+  /** Forward/back depth placement inside cavity (m) */
+  offsetZ?: number;
+  /** Tilt pitch in degrees (-35..35) */
+  pitchDeg?: number;
+  /** Enamel tooth crown color */
+  color?: string;
+  /** Warm root/gum base tint color */
+  gumTintColor?: string;
+}
+
 export interface CharacterMouthTeethConfig {
   enabled: boolean;
   style: CharacterMouthTeethMode;
@@ -986,6 +1025,10 @@ export interface CharacterMouthTeethConfig {
   color: string;
   /** Warm root/gum base tint color */
   gumTintColor: string;
+  /** Optional independent top teeth overrides (e.g. buck teeth on top row only) */
+  upper?: CharacterMouthTeethRowConfig;
+  /** Optional independent bottom teeth overrides */
+  lower?: CharacterMouthTeethRowConfig;
 }
 
 export interface CharacterMouthRecessConfig {

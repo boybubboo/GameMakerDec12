@@ -2827,3 +2827,423 @@ export function applySculptedHandGripPose(
   applySideHandGrip(targets.right, rightGripOrPose, rightObjectRadius);
   applySideHandGrip(targets.left, leftGripOrPose, leftObjectRadius);
 }
+
+export interface HoofMittenHandBuildOptions {
+  sideSign: 1 | -1;
+  handDir: THREE.Vector3;
+  wristRadius: number;
+  handScale: number;
+  hoofColorHex: string;
+  material: THREE.Material;
+  qualityResolution?: number;
+}
+
+/**
+ * Builds a watertight, Taubin-smoothed sculpted storybook horse hoof-mitten hand mesh
+ * with a rounded palm dome, curled mitten-finger lobe, and distinct curved opposable thumb,
+ * oriented in the exact wrist-anchored `computeSculptedHandBasis` frame.
+ */
+export function buildHoofMittenHandGroup(opts: HoofMittenHandBuildOptions): THREE.Group {
+  const {
+    sideSign,
+    handDir,
+    wristRadius,
+    handScale,
+    hoofColorHex,
+    material,
+    qualityResolution = 36,
+  } = opts;
+
+  const isLeft = sideSign === 1;
+  const prefix = isLeft ? 'Left' : 'Right';
+  const thumbSign: 1 | -1 = isLeft ? 1 : -1;
+  const hs = Math.max(0.5, handScale);
+  const basis = computeSculptedHandBasis(sideSign, handDir);
+
+  const handRoot = new THREE.Group();
+  handRoot.name = `${prefix}HoofMittenHand`;
+  handRoot.userData.sideSign = sideSign;
+  handRoot.quaternion.copy(basis.quaternion);
+
+  const wristR = Math.max(0.026, wristRadius) * hs;
+
+  const evalHoofMittenSdf = (px: number, py: number, pz: number): number => {
+    // 1. Wrist plug tucked smoothly inside the chestnut fur cuff + extended mitten palm dome
+    const dPalm = sdOvalCapsuleZ(
+      px,
+      py,
+      pz,
+      -0.014 * hs,
+      0,
+      -0.002 * hs,
+      0.064 * hs,
+      0,
+      0.003 * hs,
+      wristR * 0.94,
+      0.036 * hs,
+      wristR * 0.84,
+      0.028 * hs
+    );
+
+    // 2. Broad curled mitten-finger lobe arching distally then hooking medially (+Z inward toward thigh)
+    const dMittenUpper = sdOvalCapsuleZ(
+      px,
+      py,
+      pz,
+      0.054 * hs,
+      -thumbSign * 0.004 * hs,
+      0.002 * hs,
+      0.100 * hs,
+      -thumbSign * 0.008 * hs,
+      0.018 * hs,
+      0.032 * hs,
+      0.025 * hs,
+      0.025 * hs,
+      0.021 * hs
+    );
+    const dMittenTip = sdOvalCapsuleZ(
+      px,
+      py,
+      pz,
+      0.098 * hs,
+      -thumbSign * 0.008 * hs,
+      0.018 * hs,
+      0.086 * hs,
+      -thumbSign * 0.012 * hs,
+      0.044 * hs,
+      0.024 * hs,
+      0.019 * hs,
+      0.020 * hs,
+      0.017 * hs
+    );
+    const dMitten = smin(dMittenUpper, dMittenTip, 0.012 * hs);
+    let dHand = smin(dPalm, dMitten, 0.014 * hs);
+
+    // 3. Distinct curved opposable thumb on the front (+thumbSign * Y) curving inward (+Z)
+    const dThumbProx = sdTaperedCapsule(
+      px,
+      py,
+      pz,
+      0.036 * hs,
+      thumbSign * 0.016 * hs,
+      0.004 * hs,
+      0.068 * hs,
+      thumbSign * 0.038 * hs,
+      0.016 * hs,
+      0.016 * hs,
+      0.0145 * hs
+    );
+    const dThumbDist = sdTaperedCapsule(
+      px,
+      py,
+      pz,
+      0.068 * hs,
+      thumbSign * 0.038 * hs,
+      0.016 * hs,
+      0.082 * hs,
+      thumbSign * 0.025 * hs,
+      0.037 * hs,
+      0.0142 * hs,
+      0.0125 * hs
+    );
+    const dThumb = smin(dThumbProx, dThumbDist, 0.008 * hs);
+
+    // Smooth thumb base saddle into palm while preserving crisp open U-gap between thumb tip & mitten lobe
+    dHand = smin(dHand, dThumb, 0.0075 * hs);
+
+    // Subtle crisp C-channel notch between curled thumb and mitten palm to keep gap cleanly open
+    const dNotch = sdEllipsoid(
+      px,
+      py,
+      pz,
+      0.068 * hs,
+      thumbSign * 0.012 * hs,
+      0.030 * hs,
+      0.014 * hs,
+      0.011 * hs,
+      0.016 * hs
+    );
+    dHand = smax(dHand, -dNotch, 0.003 * hs);
+    return dHand;
+  };
+
+  const minX = -0.048 * hs;
+  const maxX = 0.134 * hs;
+  const minY = -0.062 * hs;
+  const maxY = 0.062 * hs;
+  const minZ = -0.046 * hs;
+  const maxZ = 0.072 * hs;
+
+  const voxelSize =
+    qualityResolution >= 32
+      ? Math.max(0.0024, 0.0027 * hs)
+      : Math.max(0.0032, 0.0036 * hs);
+
+  const nx = Math.min(72, Math.max(24, Math.ceil((maxX - minX) / voxelSize)));
+  const ny = Math.min(56, Math.max(20, Math.ceil((maxY - minY) / voxelSize)));
+  const nz = Math.min(56, Math.max(20, Math.ceil((maxZ - minZ) / voxelSize)));
+  const dx = (maxX - minX) / nx;
+  const dy = (maxY - minY) / ny;
+  const dz = (maxZ - minZ) / nz;
+
+  const sx = nx + 1;
+  const sy = ny + 1;
+  const sz = nz + 1;
+  const field = new Float32Array(sx * sy * sz);
+  field.fill(1e3);
+  const evaluated = new Uint8Array(sx * sy * sz);
+
+  const idxOf = (ix: number, iy: number, iz: number) => ix + sx * (iy + sy * iz);
+  const sampleAt = (ix: number, iy: number, iz: number): number => {
+    const id = idxOf(ix, iy, iz);
+    if (evaluated[id]) return field[id];
+    const val = evalHoofMittenSdf(minX + ix * dx, minY + iy * dy, minZ + iz * dz);
+    field[id] = val;
+    evaluated[id] = 1;
+    return val;
+  };
+
+  const macroDiag = Math.hypot(dx * 2, dy * 2, dz * 2);
+  const cullThreshold = macroDiag * 1.45;
+  const cVals = new Float32Array(8);
+  const edgeVertIds = new Int32Array(12);
+  const vertMap = new Map<number, number>();
+  const positions: number[] = [];
+  const indices: number[] = [];
+
+  const getEdgeVertex = (
+    x0: number,
+    y0: number,
+    z0: number,
+    x1: number,
+    y1: number,
+    z1: number,
+    v0: number,
+    v1: number
+  ): number => {
+    let a = idxOf(x0, y0, z0);
+    let b = idxOf(x1, y1, z1);
+    let ax = x0;
+    let ay = y0;
+    let az = z0;
+    let bx = x1;
+    let by = y1;
+    let bz = z1;
+    let va = v0;
+    let vb = v1;
+    if (a > b) {
+      const tmp = a;
+      a = b;
+      b = tmp;
+      ax = x1;
+      ay = y1;
+      az = z1;
+      bx = x0;
+      by = y0;
+      bz = z0;
+      va = v1;
+      vb = v0;
+    }
+    const axis = bx > ax ? 0 : by > ay ? 1 : 2;
+    const key = a * 3 + axis;
+    const existing = vertMap.get(key);
+    if (existing !== undefined) return existing;
+
+    const denom = vb - va;
+    const t = Math.abs(denom) > 1e-8 ? THREE.MathUtils.clamp(-va / denom, 0.02, 0.98) : 0.5;
+    const vx = minX + (ax + (bx - ax) * t) * dx;
+    const vy = minY + (ay + (by - ay) * t) * dy;
+    const vz = minZ + (az + (bz - az) * t) * dz;
+    const newId = positions.length / 3;
+    positions.push(vx, vy, vz);
+    vertMap.set(key, newId);
+    return newId;
+  };
+
+  for (let mz = 0; mz < nz; mz += 2) {
+    const zHi = Math.min(nz, mz + 2);
+    for (let my = 0; my < ny; my += 2) {
+      const yHi = Math.min(ny, my + 2);
+      for (let mx = 0; mx < nx; mx += 2) {
+        const xHi = Math.min(nx, mx + 2);
+        const v000 = sampleAt(mx, my, mz);
+        const v100 = sampleAt(xHi, my, mz);
+        const v010 = sampleAt(mx, yHi, mz);
+        const v110 = sampleAt(xHi, yHi, mz);
+        const v001 = sampleAt(mx, my, zHi);
+        const v101 = sampleAt(xHi, my, zHi);
+        const v011 = sampleAt(mx, yHi, zHi);
+        const v111 = sampleAt(xHi, yHi, zHi);
+
+        if (
+          v000 > cullThreshold &&
+          v100 > cullThreshold &&
+          v010 > cullThreshold &&
+          v110 > cullThreshold &&
+          v001 > cullThreshold &&
+          v101 > cullThreshold &&
+          v011 > cullThreshold &&
+          v111 > cullThreshold
+        ) {
+          continue;
+        }
+        if (
+          v000 < -cullThreshold &&
+          v100 < -cullThreshold &&
+          v010 < -cullThreshold &&
+          v110 < -cullThreshold &&
+          v001 < -cullThreshold &&
+          v101 < -cullThreshold &&
+          v011 < -cullThreshold &&
+          v111 < -cullThreshold
+        ) {
+          continue;
+        }
+
+        for (let iz = mz; iz < zHi; iz++) {
+          for (let iy = my; iy < yHi; iy++) {
+            for (let ix = mx; ix < xHi; ix++) {
+              cVals[0] = sampleAt(ix, iy, iz);
+              cVals[1] = sampleAt(ix + 1, iy, iz);
+              cVals[2] = sampleAt(ix + 1, iy + 1, iz);
+              cVals[3] = sampleAt(ix, iy + 1, iz);
+              cVals[4] = sampleAt(ix, iy, iz + 1);
+              cVals[5] = sampleAt(ix + 1, iy, iz + 1);
+              cVals[6] = sampleAt(ix + 1, iy + 1, iz + 1);
+              cVals[7] = sampleAt(ix, iy + 1, iz + 1);
+
+              let cubeIndex = 0;
+              if (cVals[0] < 0) cubeIndex |= 1;
+              if (cVals[1] < 0) cubeIndex |= 2;
+              if (cVals[2] < 0) cubeIndex |= 4;
+              if (cVals[3] < 0) cubeIndex |= 8;
+              if (cVals[4] < 0) cubeIndex |= 16;
+              if (cVals[5] < 0) cubeIndex |= 32;
+              if (cVals[6] < 0) cubeIndex |= 64;
+              if (cVals[7] < 0) cubeIndex |= 128;
+
+              const edges = edgeTable[cubeIndex];
+              if (edges === 0) continue;
+
+              for (let e = 0; e < 12; e++) {
+                if (edges & (1 << e)) {
+                  const [cA, cB] = MC_EDGE_CORNERS[e];
+                  const oA = MC_CORNER_OFFSETS[cA];
+                  const oB = MC_CORNER_OFFSETS[cB];
+                  edgeVertIds[e] = getEdgeVertex(
+                    ix + oA[0],
+                    iy + oA[1],
+                    iz + oA[2],
+                    ix + oB[0],
+                    iy + oB[1],
+                    iz + oB[2],
+                    cVals[cA],
+                    cVals[cB]
+                  );
+                }
+              }
+
+              const triOffset = cubeIndex * 16;
+              for (let t = 0; t < 16; t += 3) {
+                const e0 = triTable[triOffset + t];
+                if (e0 === -1) break;
+                const e1 = triTable[triOffset + t + 1];
+                const e2 = triTable[triOffset + t + 2];
+                const a = edgeVertIds[e0];
+                const b = edgeVertIds[e1];
+                const c = edgeVertIds[e2];
+                if (a !== b && b !== c && c !== a) {
+                  indices.push(a, c, b);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const vCount = positions.length / 3;
+  const posArr = new Float32Array(positions);
+
+  if (vCount > 0 && indices.length > 0) {
+    const accum = new Float32Array(vCount * 3);
+    const counts = new Uint16Array(vCount);
+    const runLaplacian = (weight: number) => {
+      accum.fill(0);
+      counts.fill(0);
+      for (let t = 0; t < indices.length; t += 3) {
+        const i0 = indices[t];
+        const i1 = indices[t + 1];
+        const i2 = indices[t + 2];
+        accum[i0 * 3] += posArr[i1 * 3] + posArr[i2 * 3];
+        accum[i0 * 3 + 1] += posArr[i1 * 3 + 1] + posArr[i2 * 3 + 1];
+        accum[i0 * 3 + 2] += posArr[i1 * 3 + 2] + posArr[i2 * 3 + 2];
+        counts[i0] += 2;
+        accum[i1 * 3] += posArr[i0 * 3] + posArr[i2 * 3];
+        accum[i1 * 3 + 1] += posArr[i0 * 3 + 1] + posArr[i2 * 3 + 1];
+        accum[i1 * 3 + 2] += posArr[i0 * 3 + 2] + posArr[i2 * 3 + 2];
+        counts[i1] += 2;
+        accum[i2 * 3] += posArr[i0 * 3] + posArr[i1 * 3];
+        accum[i2 * 3 + 1] += posArr[i0 * 3 + 1] + posArr[i1 * 3 + 1];
+        accum[i2 * 3 + 2] += posArr[i0 * 3 + 2] + posArr[i1 * 3 + 2];
+        counts[i2] += 2;
+      }
+      for (let i = 0; i < vCount; i++) {
+        const c = counts[i];
+        if (c === 0) continue;
+        const inv = 1 / c;
+        const i3 = i * 3;
+        posArr[i3] += (accum[i3] * inv - posArr[i3]) * weight;
+        posArr[i3 + 1] += (accum[i3 + 1] * inv - posArr[i3 + 1]) * weight;
+        posArr[i3 + 2] += (accum[i3 + 2] * inv - posArr[i3 + 2]) * weight;
+      }
+    };
+    for (let iter = 0; iter < 3; iter++) {
+      runLaplacian(0.48);
+      runLaplacian(-0.5);
+    }
+  }
+
+  const baseCol = new THREE.Color(hoofColorHex);
+  const darkCrease = baseCol.clone().multiplyScalar(0.84);
+  const highlightCol = baseCol.clone().multiplyScalar(1.08);
+  const tmpC = new THREE.Color();
+
+  const uvs = new Float32Array(vCount * 2);
+  const colors = new Float32Array(vCount * 3);
+  const furCover = new Float32Array(vCount);
+  for (let i = 0; i < vCount; i++) {
+    const vx = posArr[i * 3];
+    const vy = posArr[i * 3 + 1];
+    const vz = posArr[i * 3 + 2];
+    const phi = Math.atan2(vz, vy);
+    uvs[i * 2] = (phi + Math.PI) / (Math.PI * 2);
+    uvs[i * 2 + 1] = THREE.MathUtils.clamp((vx - minX) / (maxX - minX), 0, 1);
+
+    const creaseT = smoothStep01((vz - 0.014 * hs) / (0.028 * hs));
+    const dorsalT = smoothStep01((-vz - 0.006 * hs) / (0.022 * hs));
+    tmpC.copy(baseCol).lerp(darkCrease, creaseT * 0.6).lerp(highlightCol, dorsalT * 0.45);
+    colors[i * 3] = tmpC.r;
+    colors[i * 3 + 1] = tmpC.g;
+    colors[i * 3 + 2] = tmpC.b;
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.setAttribute('aFurCover', new THREE.BufferAttribute(furCover, 1));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.name = `${prefix}HoofMittenMesh`;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  handRoot.add(mesh);
+  return handRoot;
+}
+

@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowRight,
   Clapperboard,
-  Lightbulb,
   ListChecks,
+  Play,
   Plus,
   Search,
   Sparkles,
@@ -28,7 +29,8 @@ import { uid } from '../../utils/terrain';
 import { ClauseDetailControl } from '../logic/ClauseDetailControl';
 import { ContextualAiPanel } from '../ai/ContextualAiModal';
 import { LogicFlowWorkspace } from '../logic/LogicFlowModal';
-import { EmptyHint, IconBadge, MakerCard } from '../ui/MakerUI';
+import { AssetThumbnail } from '../ui/AssetThumbnail';
+import { EmptyHint, MakerCard } from '../ui/MakerUI';
 import {
   DrawnLogicIcon,
   EMBOSSED_PANEL_CLASS,
@@ -384,23 +386,79 @@ export const LogicStage: React.FC<{ store: MakerStore }> = ({ store }) => {
     });
   };
 
+  const addQuickRecipeCard = (recipe: 'greet' | 'patrol' | 'chase' | 'treasure' | 'keyDoor') => {
+    if (!currentEntity) return;
+    let newCard: BehaviorCard;
+    if (recipe === 'greet') {
+      newCard = {
+        id: uid(),
+        when: { id: uid(), key: 'playerNear', detail: '12m' },
+        conditions: [],
+        actions: [
+          { id: uid(), key: 'playAnimation', detail: 'wave' },
+          { id: uid(), key: 'say', detail: 'Hello traveller! Welcome!' },
+        ],
+      };
+    } else if (recipe === 'patrol') {
+      newCard = {
+        id: uid(),
+        when: { id: uid(), key: 'levelStarts', detail: '' },
+        conditions: [],
+        actions: [{ id: uid(), key: 'patrol', detail: '' }],
+      };
+    } else if (recipe === 'chase') {
+      newCard = {
+        id: uid(),
+        when: { id: uid(), key: 'seesPlayer', detail: '22m' },
+        conditions: [],
+        actions: [
+          { id: uid(), key: 'chase', detail: '' },
+          { id: uid(), key: 'attack', detail: '' },
+        ],
+      };
+    } else if (recipe === 'treasure') {
+      newCard = {
+        id: uid(),
+        when: { id: uid(), key: 'playerTouches', detail: '' },
+        conditions: [],
+        actions: [
+          { id: uid(), key: 'giveTreasure', detail: '3 coins' },
+          { id: uid(), key: 'playSound', detail: 'coin chime' },
+        ],
+      };
+    } else {
+      newCard = {
+        id: uid(),
+        when: { id: uid(), key: 'playerTouches', detail: '' },
+        conditions: [{ id: uid(), key: 'hasKey', detail: '' }],
+        actions: [{ id: uid(), key: 'openDoor', detail: '' }],
+      };
+    }
+
+    store.updateEntity(currentEntity.id, 'add starter rule', (ent) => ({
+      ...ent,
+      cards: [...(ent.cards ?? []), newCard],
+    }));
+    handleTestRuleMotion(newCard);
+  };
+
   return (
     <div className="h-full min-h-0 flex flex-col overflow-hidden">
-      {/* Unified Logic Stage Header */}
+      {/* TOP RULES STUDIO HEADER BAR */}
       <div
-        className={`shrink-0 mx-2.5 mt-2.5 sm:mx-3 sm:mt-3 rounded-2xl ${EMBOSSED_PANEL_CLASS} flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5`}
+        className={`shrink-0 mx-2.5 mt-2.5 sm:mx-3 rounded-2xl ${EMBOSSED_PANEL_CLASS} flex flex-wrap items-center justify-between gap-2.5 px-4 py-2`}
       >
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-          <div className="flex items-center gap-2 pr-3 border-r-2 border-[#365B43]">
-            <DrawnLogicIcon size={18} className="text-[#D99B26] dark:text-[#F3C454] shrink-0" />
-            <span className="text-sm font-black tracking-tight whitespace-nowrap">
-              Logic Studio &amp; 3D Viewport
+          <div className="flex items-center gap-2 pr-2.5 border-r-2 border-[#365B43]/60">
+            <DrawnLogicIcon size={19} className="text-[#D99B26] dark:text-[#F3C454] shrink-0" />
+            <span className="text-sm font-black uppercase tracking-wider whitespace-nowrap text-slate-900 dark:text-white">
+              Rules Studio
             </span>
           </div>
 
           <div
             role="tablist"
-            aria-label="Logic workspace mode"
+            aria-label="Rules workspace mode"
             className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]"
           >
             <button
@@ -408,50 +466,51 @@ export const LogicStage: React.FC<{ store: MakerStore }> = ({ store }) => {
               role="tab"
               aria-selected={logicMode === 'rules'}
               onClick={() => store.setLogicMode('rules')}
-              className={`px-3 py-1 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap ${EMBOSSED_TAB_BASE} ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 whitespace-nowrap ${EMBOSSED_TAB_BASE} ${
                 logicMode === 'rules' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
               }`}
             >
               <ListChecks size={13} />
-              <span>Logic Flow Rows</span>
+              <span>Sentence Blocks</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={logicMode === 'flow'}
               onClick={() => store.setLogicMode('flow')}
-              className={`px-3 py-1 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap ${EMBOSSED_TAB_BASE} ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 whitespace-nowrap ${EMBOSSED_TAB_BASE} ${
                 logicMode === 'flow' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
               }`}
             >
               <Workflow size={13} />
-              <span>Flow Graph</span>
+              <span>Node Graph (Pro)</span>
             </button>
           </div>
 
-          <span className="hidden sm:inline text-xs font-bold text-slate-600 dark:text-[#AFC3B4] tabular-nums">
-            {currentLevel.name} · {totalRules} rule{totalRules === 1 ? '' : 's'}
+          <span className="hidden md:inline text-xs font-extrabold text-[#41644D] dark:text-[#9CB8A5] tabular-nums">
+            {totalRules} active rule{totalRules === 1 ? '' : 's'}
           </span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => requestOpenContextualAiModal('logic')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs whitespace-nowrap ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARK}`}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wide whitespace-nowrap ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
           >
-            <Wand2 size={13} className="text-[#D99B26] dark:text-[#F3C454]" />
-            <Sparkles size={11} className="text-[#F59E0B]" />
-            <span>AI Game Planner</span>
+            <Wand2 size={13} />
+            <span>AI Make Rules</span>
           </button>
+
           <button
             type="button"
             onClick={() => store.setShowingDirector(true)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs whitespace-nowrap ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARK}`}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wide whitespace-nowrap ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARK}`}
           >
-            <Clapperboard size={13} className="text-[#F59E0B]" />
+            <Clapperboard size={13} className="text-[#F3C454]" />
             <span>Story Director</span>
           </button>
+
           {currentEntity && (
             <button
               type="button"
@@ -459,10 +518,10 @@ export const LogicStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                 store.addEmptyCard(currentEntity.id);
                 if (logicMode !== 'rules') store.setLogicMode('rules');
               }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs whitespace-nowrap ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wide whitespace-nowrap ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
             >
-              <Plus size={13} />
-              <span>+ Add new rule row</span>
+              <Plus size={13} strokeWidth={3} />
+              <span>Add Rule</span>
             </button>
           )}
         </div>
@@ -496,163 +555,160 @@ export const LogicStage: React.FC<{ store: MakerStore }> = ({ store }) => {
         </div>
       ) : (
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden maker-scroll">
-          {/* Left Sidebar: Rule Followers List */}
-          <aside
-            className={`w-full lg:w-80 shrink-0 lg:my-3 lg:ml-3 lg:h-[calc(100%-1.5rem)] lg:min-h-0 rounded-2xl ${EMBOSSED_PANEL_CLASS} lg:overflow-y-auto maker-scroll p-3.5 space-y-3`}
-          >
-            <div className="flex items-center justify-between">
+          {/* LEFT SIDEBAR: WHO FOLLOWS RULES */}
+          {aiPanelState.isOpen ? (
+            <aside
+              className={`w-full lg:w-80 shrink-0 lg:my-3 lg:ml-3 lg:h-[calc(100%-1.5rem)] lg:min-h-0 rounded-2xl ${EMBOSSED_PANEL_CLASS} overflow-hidden flex flex-col`}
+            >
+              <ContextualAiPanel
+                store={store}
+                initialContext={aiPanelState.preferredContext ?? 'logic'}
+                embedded
+                onClose={() => setContextualAiPanelOpen(false)}
+              />
+            </aside>
+          ) : (
+            <aside
+              className={`w-full lg:w-80 shrink-0 lg:my-3 lg:ml-3 lg:h-[calc(100%-1.5rem)] lg:min-h-0 rounded-2xl ${EMBOSSED_PANEL_CLASS} lg:overflow-y-auto maker-scroll p-3 space-y-3`}
+            >
               <div>
-                <h2 className="text-sm font-black tracking-tight">Rule Followers</h2>
-                <p className="text-[11px] text-slate-500 dark:text-[#AFC3B4]">
-                  Characters, creatures &amp; objects
-                </p>
-              </div>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-[#F3C454]/20 text-amber-800 dark:text-[#F3C454] shrink-0">
-                {allEntities.length} total
-              </span>
-            </div>
+                <div className="flex items-center justify-between">
+                  <span className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+                    WHO FOLLOWS RULES
+                  </span>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#41644D] dark:text-[#9CB8A5] pr-1">
+                    {allEntities.length} in world
+                  </span>
+                </div>
 
-            {/* Quick Category Filter Tabs */}
-            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] text-[11px] font-bold">
-              <button
-                type="button"
-                onClick={() => setCategoryFilter('all')}
-                className={`py-1 rounded-lg text-center transition-all ${
-                  categoryFilter === 'all'
-                    ? 'bg-[#F3C454] text-[#171C18] font-black shadow-sm'
-                    : 'text-slate-600 dark:text-[#AFC3B4] hover:text-[#E5E0D3]'
-                }`}
-              >
-                All ({allEntities.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setCategoryFilter('characters')}
-                className={`py-1 rounded-lg text-center transition-all ${
-                  categoryFilter === 'characters'
-                    ? 'bg-[#F3C454] text-[#171C18] font-black shadow-sm'
-                    : 'text-slate-600 dark:text-[#AFC3B4] hover:text-[#E5E0D3]'
-                }`}
-              >
-                Cast ({castEntities.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setCategoryFilter('objects')}
-                className={`py-1 rounded-lg text-center transition-all ${
-                  categoryFilter === 'objects'
-                    ? 'bg-[#F3C454] text-[#171C18] font-black shadow-sm'
-                    : 'text-slate-600 dark:text-[#AFC3B4] hover:text-[#E5E0D3]'
-                }`}
-              >
-                Objects ({objectEntities.length})
-              </button>
-            </div>
-
-            {/* Search Input for fast finding */}
-            {allEntities.length > 4 && (
-              <div className="relative">
-                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-[#AFC3B4]" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Find creature or object..."
-                  className="w-full pl-8 pr-7 py-1.5 rounded-xl text-xs bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-[#AFC3B4]/60 focus:outline-none focus:border-[#F3C454]"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
-                  >
-                    <X size={12} />
-                  </button>
-                )}
-              </div>
-            )}
-
-            {filteredEntities.length === 0 ? (
-              <p className="text-xs text-slate-600 dark:text-[#AFC3B4] py-3 text-center">
-                {allEntities.length === 0
-                  ? 'No entities on this level. Place characters, creatures, or objects in the World tab to give them logic!'
-                  : 'No matching creatures or objects found.'}
-              </p>
-            ) : (
-              <div className="space-y-1.5">
-                {filteredEntities.map((ent) => {
-                  const meta = EntityKindMeta[ent.kind] ?? EntityKindMeta.prop;
-                  const cardCount = ent.cards?.length ?? 0;
-                  const selected = ent.id === store.selectedEntityID;
-                  const badge = getEntityBadgeInfo(ent);
-                  return (
-                    <button
-                      key={ent.id}
-                      type="button"
-                      onClick={() => {
-                        store.setSelectedEntityID(ent.id);
-                        setActiveAction('idle');
-                      }}
-                      className={`w-full flex items-center gap-2.5 p-2 rounded-xl border-2 text-left transition-all ${
-                        selected
-                          ? 'bg-[#F3C454]/20 border-[#F3C454] shadow-[0_2px_0_rgba(240,196,84,0.4)]'
-                          : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] hover:border-[#F3C454]/60'
-                      }`}
-                    >
-                      <IconBadge symbol={meta.symbol} tint={meta.tint} size={30} />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1">
-                          <div className="text-xs font-bold truncate">{ent.name}</div>
-                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${badge.color} shrink-0`}>
-                            {badge.label}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-600 dark:text-[#AFC3B4]">
-                          {cardCount} rule row{cardCount === 1 ? '' : 's'}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="pt-3 border-t-2 border-[#365B43] space-y-2">
-              <div className="flex items-center gap-2 text-[11px] text-slate-600 dark:text-[#AFC3B4]">
-                <Lightbulb size={14} className="text-[#F3C454] shrink-0" />
-                <span>Select any creature or object to inspect and test rules in 3D.</span>
-              </div>
-            </div>
-          </aside>
-
-          {/* Main Content: Flat-Ground 3D Character/Creature/Object Viewport + Compact Rule Flow Rows */}
-          <main className="shrink-0 lg:shrink lg:flex-1 lg:h-full lg:min-h-0 lg:min-w-0 lg:overflow-y-auto maker-scroll p-4 sm:p-6 space-y-5">
-            {currentEntity ? (
-              <>
-                {/* 3D Viewport for Characters, Creatures, and Objects */}
-                <MakerCard className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h2 className="text-sm font-extrabold flex items-center gap-2">
-                        <span>
-                          {isCharacterOrCreature(currentEntity)
-                            ? (currentEntity.kind === 'baddie' || currentEntity.monsterConfig || currentEntity.creatureType
-                              ? '3D Creature Viewport'
-                              : '3D Character Viewport')
-                            : '3D Object & Prop Viewport'
-                          } — {currentEntity.name}
-                        </span>
-                      </h2>
-                      <p className="text-[11px] text-slate-500 dark:text-[#AFC3B4]">
-                        {isCharacterOrCreature(currentEntity)
-                          ? 'Touch any rule row below to play its logic flow in 3D with the mannequin partner.'
-                          : 'Touch any rule row below to test this object’s reactions, triggers, and hero interactions in 3D.'
-                        }
-                      </p>
-                    </div>
+                <div className="p-2.5 rounded-b-2xl rounded-tr-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2.5">
+                  <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43]">
+                    {(
+                      [
+                        ['all', `All (${allEntities.length})`],
+                        ['characters', `Cast (${castEntities.length})`],
+                        ['objects', `Props (${objectEntities.length})`],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setCategoryFilter(id)}
+                        className={`py-1 px-1.5 rounded-lg text-[10px] font-black uppercase tracking-wide text-center transition-colors ${
+                          categoryFilter === id
+                            ? 'bg-[#F3C454] text-[#171C18] border border-[#2F503B]'
+                            : 'text-[#41644D] dark:text-[#9CB8A5] hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
 
-                  <div className="rounded-2xl overflow-hidden border-[3px] border-[#E0A82C] dark:border-[#F3C454] shadow-[0_5px_0_rgba(10,20,14,0.45)] h-[280px]">
+                  {allEntities.length > 4 && (
+                    <div className="relative">
+                      <Search
+                        size={13}
+                        className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#41644D] dark:text-[#9CB8A5]"
+                      />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Find character or prop…"
+                        className="w-full pl-8 pr-7 py-1.5 rounded-xl text-xs font-bold bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43] text-slate-900 dark:text-white focus:outline-none focus:border-[#F3C454]"
+                      />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery('')}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                        >
+                          <X size={12} />
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {filteredEntities.length === 0 ? (
+                    <div className="p-4 rounded-xl border-2 border-dashed border-[#365B43] text-center text-xs font-bold text-[#41644D] dark:text-[#9CB8A5]">
+                      {allEntities.length === 0
+                        ? 'Place characters, creatures, or props in World or Cast first to give them rules!'
+                        : 'No matching characters or props.'}
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {filteredEntities.map((ent) => {
+                        const cardCount = ent.cards?.length ?? 0;
+                        const selected = ent.id === store.selectedEntityID;
+                        const badge = getEntityBadgeInfo(ent);
+                        const customAsset = ent.customAssetId
+                          ? store.customAssets.find((a) => a.id === ent.customAssetId) ?? null
+                          : null;
+                        return (
+                          <button
+                            key={ent.id}
+                            type="button"
+                            onClick={() => {
+                              store.setSelectedEntityID(ent.id);
+                              setActiveAction('idle');
+                            }}
+                            className={`w-full flex items-center gap-2.5 p-2 rounded-xl border-2 text-left transition-all ${
+                              selected
+                                ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18] shadow-[0_3px_0_rgba(10,20,14,0.4)]'
+                                : 'bg-[#E6F0E4] dark:bg-[#15251B] border-[#365B43] text-slate-900 dark:text-white hover:border-[#F3C454]/70'
+                            }`}
+                          >
+                            <AssetThumbnail
+                              entity={ent}
+                              customAsset={customAsset}
+                              size={36}
+                              rounded="rounded-xl"
+                              alt={ent.name}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-1">
+                                <div className="text-xs font-black truncate">{ent.name}</div>
+                                <span
+                                  className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded shrink-0 ${
+                                    selected ? 'bg-[#171C18] text-[#F3C454]' : badge.color
+                                  }`}
+                                >
+                                  {badge.label}
+                                </span>
+                              </div>
+                              <div className="text-[10px] font-bold opacity-75">
+                                {cardCount > 0
+                                  ? `${cardCount} rule${cardCount === 1 ? '' : 's'}`
+                                  : 'No rules yet'}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </aside>
+          )}
+
+          {/* MAIN WORKSPACE: LIVE 3D REHEARSAL STAGE + SNAP-TOGETHER WHEN -> DO BLOCKS */}
+          <main className="shrink-0 lg:shrink lg:flex-1 lg:h-full lg:min-h-0 lg:min-w-0 lg:overflow-y-auto maker-scroll p-3 sm:p-4 space-y-4">
+            {currentEntity ? (
+              <>
+                {/* BOX 1: LIVE 3D REHEARSAL STAGE */}
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+                      3D REHEARSAL STAGE · {currentEntity.name}
+                    </span>
+                    <span className="hidden sm:inline text-[11px] font-extrabold text-[#41644D] dark:text-[#9CB8A5] pr-1">
+                      Tap ▶ Test on any rule to watch it act out!
+                    </span>
+                  </div>
+
+                  <div className="relative rounded-b-2xl rounded-tr-2xl overflow-hidden border-[3px] border-[#E0A82C] dark:border-[#F3C454] shadow-[0_5px_0_rgba(10,20,14,0.45)] h-[245px] bg-[#0B1710]">
                     <LogicPanelErrorBoundary fallbackTitle="3D Viewport failed to load">
                       <LogicCharacterViewport3D
                         project={currentProject}
@@ -666,56 +722,114 @@ export const LogicStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                       />
                     </LogicPanelErrorBoundary>
                   </div>
-                </MakerCard>
+                </div>
 
-                {/* Compact Active Rule Rows */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-black tracking-tight">
-                      Logic Flow Rows ({currentEntity.cards?.length ?? 0})
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => store.addEmptyCard(currentEntity.id)}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
-                    >
-                      <Plus size={13} />
-                      <span>+ Add new rule row</span>
-                    </button>
+                {/* BOX 2: SNAP-TOGETHER GAME RULES */}
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+                      GAME RULES ({currentEntity.cards?.length ?? 0})
+                    </span>
+
+                    {/* 1-Tap Kid-Friendly Starter Rule Stamps */}
+                    <div className="flex flex-wrap items-center gap-1.5 pb-1">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-[#41644D] dark:text-[#9CB8A5] hidden xl:inline">
+                        Quick Stamp:
+                      </span>
+                      {isCharacterOrCreature(currentEntity) ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => addQuickRecipeCard('greet')}
+                            className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARK}`}
+                          >
+                            👋 Wave &amp; Say Hi
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => addQuickRecipeCard('patrol')}
+                            className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARK}`}
+                          >
+                            🚶 Patrol
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => addQuickRecipeCard('chase')}
+                            className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARK}`}
+                          >
+                            ⚔️ Chase &amp; Attack
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => addQuickRecipeCard('treasure')}
+                            className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARK}`}
+                          >
+                            🎁 Give Coins
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => addQuickRecipeCard('keyDoor')}
+                            className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARK}`}
+                          >
+                            🔑 Open w/ Key
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => store.addEmptyCard(currentEntity.id)}
+                        className={`inline-flex items-center gap-1 px-3 py-1 rounded-xl text-[11px] font-black uppercase ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
+                      >
+                        <Plus size={12} strokeWidth={3} />
+                        <span>Blank Rule</span>
+                      </button>
+                    </div>
                   </div>
 
-                  {(currentEntity.cards?.length ?? 0) === 0 ? (
-                    <MakerCard>
-                      <EmptyHint
-                        symbol="arrow.triangle.branch"
-                        title={`${currentEntity.name} has no rule rows yet`}
-                        message="Click '+ Add new rule row' above to start creating compact dropdown logic flows."
-                        actionTitle="Add first rule row"
-                        onAction={() => store.addEmptyCard(currentEntity.id)}
-                      />
-                    </MakerCard>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {(currentEntity.cards ?? []).map((card, idx) => (
-                        <RuleCardRow
-                          key={card.id}
-                          entity={currentEntity}
-                          card={card}
-                          number={idx + 1}
-                          store={store}
-                          onTriggerMotion={() => handleTestRuleMotion(card)}
-                        />
-                      ))}
-                    </div>
-                  )}
+                  <div className="p-3 rounded-b-2xl rounded-tr-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-3">
+                    {(currentEntity.cards?.length ?? 0) === 0 ? (
+                      <div className="p-6 rounded-2xl bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-dashed border-[#365B43] text-center space-y-3">
+                        <div className="text-sm font-black text-slate-900 dark:text-white">
+                          {currentEntity.name} doesn&apos;t have any rules yet!
+                        </div>
+                        <p className="text-xs font-bold text-[#41644D] dark:text-[#9CB8A5] max-w-md mx-auto">
+                          Tap one of the quick stamps above (like <strong>👋 Wave &amp; Say Hi</strong>) or start a blank <strong>WHEN ➔ DO</strong> rule block below.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => store.addEmptyCard(currentEntity.id)}
+                          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
+                        >
+                          <Plus size={14} strokeWidth={3} />
+                          <span>Create First Rule</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {(currentEntity.cards ?? []).map((card, idx) => (
+                          <RuleCardRow
+                            key={card.id}
+                            entity={currentEntity}
+                            card={card}
+                            number={idx + 1}
+                            store={store}
+                            onTriggerMotion={() => handleTestRuleMotion(card)}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </>
             ) : (
               <MakerCard>
                 <EmptyHint
                   symbol="arrow.triangle.branch"
-                  title="Pick a rule follower"
-                  message="Choose any character, creature, or object from the left sidebar to inspect and build their logic flows."
+                  title="Pick someone on the left"
+                  message="Choose any character, creature, or prop from WHO FOLLOWS RULES to build their game rules."
                 />
               </MakerCard>
             )}
@@ -820,8 +934,8 @@ const RuleCardRow: React.FC<{
                 nextKey === x.key
                   ? x.detail
                   : nextKey === 'say'
-                    ? 'Hello neighbor!'
-                    : '',
+                  ? 'Hello neighbor!'
+                  : '',
             }
           : x
       ),
@@ -851,31 +965,60 @@ const RuleCardRow: React.FC<{
     }));
   };
 
-  const rowThemes = [
-    'bg-[#EFE7D2] dark:bg-[#1E3023] border-[#C8B185]',
-    'bg-[#E2EBE5] dark:bg-[#192E22] border-[#365B43]',
-    'bg-[#F4E6D8] dark:bg-[#33231A] border-[#C28552]',
-    'bg-[#E4E4F4] dark:bg-[#202033] border-[#5252C2]',
-  ];
-  const theme = rowThemes[(number - 1) % rowThemes.length];
-
   return (
     <div
       onClick={onTriggerMotion}
-      className={`rounded-2xl p-3 sm:px-4 sm:py-3 ${theme} border-[3px] shadow-[0_3px_0_rgba(10,20,14,0.3)] flex flex-wrap items-start gap-3 cursor-pointer hover:border-[#F3C454] transition-all`}
-      title="Touch to play this logic flow in the 3D viewport"
+      className="rounded-2xl p-3 bg-[#E6F0E4] dark:bg-[#15251B] border-[3px] border-[#365B43] hover:border-[#F3C454] shadow-[0_4px_0_rgba(10,20,14,0.35)] flex flex-col xl:flex-row xl:items-start gap-2.5 cursor-pointer transition-all"
+      title="Tap to test this rule in the 3D Rehearsal Stage"
     >
-      <div className="flex items-center gap-2 shrink-0 pt-4">
-        <span className="w-6 h-6 rounded-full bg-[#F3C454] text-[#171C18] text-xs font-black flex items-center justify-center shadow">
+      {/* Rule Number Badge */}
+      <div className="flex items-center justify-between xl:justify-start gap-2 shrink-0 xl:pt-1">
+        <span className="w-7 h-7 rounded-xl bg-[#171C18] border-2 border-[#F3C454] text-[#F3C454] text-xs font-black flex items-center justify-center shadow">
           {number}
         </span>
+
+        {/* Mobile Test & Delete Buttons */}
+        <div className="flex xl:hidden items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            onClick={onTriggerMotion}
+            className={`px-3 py-1 rounded-xl text-xs font-black uppercase inline-flex items-center gap-1 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
+          >
+            <Play size={11} fill="currentColor" />
+            <span>Test</span>
+          </button>
+          <button
+            type="button"
+            onClick={deleteCard}
+            className="p-1.5 rounded-xl text-slate-500 hover:text-[#F2545B]"
+            title="Delete rule"
+          >
+            <Trash2 size={15} />
+          </button>
+        </div>
       </div>
 
-      {/* When Dropdown */}
-      <div className="flex-1 min-w-[165px] space-y-1" onClick={(e) => e.stopPropagation()}>
-        <div className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-[#F3C454]">
-          When
+      {/* BLOCK 1: GOLD "WHEN" TRIGGER BLOCK */}
+      <div
+        className="flex-1 min-w-[200px] p-2.5 rounded-xl bg-[#F3C454]/18 border-2 border-[#E0A82C]/70 space-y-1.5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-1.5">
+          <span className="inline-block px-2 py-0.5 rounded-md bg-[#F3C454] text-[#171C18] text-[10px] font-black uppercase tracking-wider border border-[#2F503B]">
+            WHEN
+          </span>
+          {conditions.length === 0 && (
+            <button
+              type="button"
+              onClick={addCondition}
+              className="px-2 py-0.5 rounded-md bg-black/10 dark:bg-white/10 hover:bg-[#F3C454]/30 text-[10px] font-black uppercase tracking-wide text-slate-700 dark:text-[#F3C454]"
+              title="Add an optional condition (e.g. Only if player has a key)"
+            >
+              + Only If…
+            </button>
+          )}
         </div>
+
         <select
           value={whenClause.key}
           onChange={(e) =>
@@ -884,7 +1027,7 @@ const RuleCardRow: React.FC<{
               when: { ...(c.when ?? whenClause), key: e.target.value },
             }))
           }
-          className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#15251B] border-2 border-[#365B43] text-xs font-bold focus:outline-none"
+          className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#0F1C14] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-white focus:outline-none"
         >
           {BehaviorVocabulary.events.map((ev) => (
             <option key={ev.key} value={ev.key}>
@@ -892,6 +1035,7 @@ const RuleCardRow: React.FC<{
             </option>
           ))}
         </select>
+
         {whenDef?.needsDetail && (
           <ClauseDetailControl
             clauseKey={whenClause.key}
@@ -909,63 +1053,38 @@ const RuleCardRow: React.FC<{
             }
           />
         )}
-      </div>
 
-      {/* If Condition Dropdowns (supports multiple AND clauses) */}
-      <div className="flex-[1.15] min-w-[200px] space-y-1" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-[#F59E0B]">
-            If {conditions.length > 1 ? `(${conditions.length})` : ''}
-          </span>
-          <button
-            type="button"
-            onClick={addCondition}
-            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-600/35 text-[10px] font-black text-amber-800 dark:text-[#F59E0B] transition-colors"
-            title="Add another If condition to this When row"
-          >
-            <Plus size={10} />
-            <span>Add If</span>
-          </button>
-        </div>
+        {/* CONTEXTUAL "ONLY IF" BLOCK (HIDDEN UNLESS CONDITIONS ARE ADDED!) */}
+        {conditions.length > 0 && (
+          <div className="pt-2 mt-1.5 border-t border-[#E0A82C]/50 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="inline-block px-2 py-0.5 rounded-md bg-amber-500 text-[#171C18] text-[10px] font-black uppercase tracking-wider">
+                ONLY IF
+              </span>
+              <button
+                type="button"
+                onClick={addCondition}
+                className="text-[10px] font-black uppercase text-amber-800 dark:text-[#F3C454] hover:underline inline-flex items-center gap-0.5"
+              >
+                <Plus size={10} />
+                <span>And If</span>
+              </button>
+            </div>
 
-        {conditions.length === 0 ? (
-          <select
-            value=""
-            onChange={(e) => {
-              const val = e.target.value;
-              if (!val) return;
-              updateCard((c) => ({
-                ...c,
-                conditions: [{ id: uid(), key: val, detail: '' }],
-              }));
-            }}
-            className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#15251B] border-2 border-[#365B43] text-xs font-bold focus:outline-none"
-          >
-            <option value="">(No condition)</option>
-            {BehaviorVocabulary.conditions.map((cd) => (
-              <option key={cd.key} value={cd.key}>
-                {cd.label}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <div className="space-y-1.5">
             {conditions.map((cond, condIdx) => {
-              const condDef = BehaviorVocabulary.conditions.find(
-                (cd) => cd.key === cond.key
-              );
+              const condDef = BehaviorVocabulary.conditions.find((cd) => cd.key === cond.key);
               return (
                 <div key={cond.id} className="space-y-1">
                   <div className="flex items-center gap-1">
-                    {conditions.length > 1 && (
-                      <span className="text-[9px] font-black uppercase tracking-wider text-amber-700 dark:text-[#F59E0B] w-6 shrink-0">
-                        {condIdx === 0 ? 'If' : 'And'}
+                    {condIdx > 0 && (
+                      <span className="text-[9px] font-black uppercase text-amber-800 dark:text-[#F3C454] px-1">
+                        AND
                       </span>
                     )}
                     <select
                       value={cond.key}
                       onChange={(e) => updateConditionKey(cond.id, e.target.value)}
-                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#15251B] border-2 border-[#365B43] text-xs font-bold focus:outline-none"
+                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#0F1C14] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-white focus:outline-none"
                     >
                       {BehaviorVocabulary.conditions.map((cd) => (
                         <option key={cd.key} value={cd.key}>
@@ -976,9 +1095,8 @@ const RuleCardRow: React.FC<{
                     <button
                       type="button"
                       onClick={() => removeCondition(cond.id)}
-                      className="p-1.5 rounded-lg text-slate-500 hover:text-[#F2545B] hover:bg-black/5 dark:hover:bg-white/5 shrink-0"
-                      title="Remove this If condition"
-                      aria-label="Remove condition"
+                      className="p-1 rounded-lg text-slate-500 hover:text-[#F2545B]"
+                      title="Remove condition"
                     >
                       <X size={13} />
                     </button>
@@ -1001,20 +1119,27 @@ const RuleCardRow: React.FC<{
         )}
       </div>
 
-      {/* Then Action Dropdowns (supports multiple sequential Then clauses) */}
-      <div className="flex-[1.2] min-w-[210px] space-y-1" onClick={(e) => e.stopPropagation()}>
+      {/* Visual Connector Arrow */}
+      <div className="hidden xl:flex items-center justify-center pt-5 text-[#D99B26] dark:text-[#F3C454] shrink-0">
+        <ArrowRight size={18} strokeWidth={3} />
+      </div>
+
+      {/* BLOCK 2: EMERALD "DO" ACTION BLOCK */}
+      <div
+        className="flex-[1.25] min-w-[220px] p-2.5 rounded-xl bg-[#2BB673]/14 border-2 border-[#2BB673]/65 space-y-1.5"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 dark:text-[#2BB673]">
-            Then {actions.length > 1 ? `(${actions.length})` : ''}
+          <span className="inline-block px-2 py-0.5 rounded-md bg-[#2BB673] text-white text-[10px] font-black uppercase tracking-wider border border-[#1E4D33]">
+            DO {actions.length > 1 ? `(${actions.length} STEPS)` : ''}
           </span>
           <button
             type="button"
             onClick={addAction}
-            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-600/35 text-[10px] font-black text-emerald-800 dark:text-[#2BB673] transition-colors"
-            title="Add another Then action to this When row"
+            className="px-2 py-0.5 rounded-md bg-[#2BB673]/20 hover:bg-[#2BB673]/30 text-[10px] font-black uppercase tracking-wide text-emerald-900 dark:text-[#6EE7B7] inline-flex items-center gap-0.5"
           >
             <Plus size={10} />
-            <span>Add Then</span>
+            <span>Also Do</span>
           </button>
         </div>
 
@@ -1022,28 +1147,26 @@ const RuleCardRow: React.FC<{
           <button
             type="button"
             onClick={addAction}
-            className="w-full px-2.5 py-1.5 rounded-xl bg-white/70 dark:bg-[#15251B] border-2 border-dashed border-[#365B43] text-xs font-bold text-slate-600 dark:text-[#AFC3B4] hover:border-[#2BB673] text-left"
+            className="w-full px-2.5 py-2 rounded-xl bg-white/80 dark:bg-[#0F1C14] border-2 border-dashed border-[#2BB673] text-xs font-extrabold text-emerald-800 dark:text-[#6EE7B7] text-left"
           >
-            + Choose a Then action…
+            + Choose what happens…
           </button>
         ) : (
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {actions.map((act, actIdx) => {
-              const actDef = BehaviorVocabulary.actions.find(
-                (ad) => ad.key === act.key
-              );
+              const actDef = BehaviorVocabulary.actions.find((ad) => ad.key === act.key);
               return (
                 <div key={act.id} className="space-y-1">
                   <div className="flex items-center gap-1">
                     {actions.length > 1 && (
-                      <span className="text-[9px] font-black uppercase tracking-wider text-emerald-800 dark:text-[#2BB673] w-7 shrink-0">
-                        {actIdx === 0 ? 'Then' : 'And'}
+                      <span className="w-5 h-5 rounded-md bg-[#2BB673]/25 text-emerald-900 dark:text-[#6EE7B7] text-[10px] font-black inline-flex items-center justify-center shrink-0">
+                        {actIdx + 1}
                       </span>
                     )}
                     <select
                       value={act.key}
                       onChange={(e) => updateActionKey(act.id, e.target.value)}
-                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#15251B] border-2 border-[#365B43] text-xs font-bold focus:outline-none"
+                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#0F1C14] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-white focus:outline-none"
                     >
                       {BehaviorVocabulary.actions.map((ad) => (
                         <option key={ad.key} value={ad.key}>
@@ -1055,9 +1178,8 @@ const RuleCardRow: React.FC<{
                       <button
                         type="button"
                         onClick={() => removeAction(act.id)}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-[#F2545B] hover:bg-black/5 dark:hover:bg-white/5 shrink-0"
-                        title="Remove this Then action"
-                        aria-label="Remove action"
+                        className="p-1 rounded-lg text-slate-500 hover:text-[#F2545B] shrink-0"
+                        title="Remove step"
                       >
                         <X size={13} />
                       </button>
@@ -1081,20 +1203,25 @@ const RuleCardRow: React.FC<{
         )}
       </div>
 
-      <div className="flex items-center gap-1.5 shrink-0 pt-3.5" onClick={(e) => e.stopPropagation()}>
+      {/* Desktop Tactile Test & Delete Controls */}
+      <div
+        className="hidden xl:flex flex-col items-end justify-between gap-2 shrink-0 pt-1"
+        onClick={(e) => e.stopPropagation()}
+      >
         <button
           type="button"
           onClick={onTriggerMotion}
-          className="px-3 py-1.5 rounded-xl bg-[#F3C454] text-[#171C18] text-xs font-black shadow hover:bg-[#e0b045]"
-          title="Play in 3D viewport"
+          className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase inline-flex items-center gap-1.5 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
+          title="Watch this rule in the 3D Rehearsal Stage"
         >
-          ▶ Play
+          <Play size={12} fill="currentColor" />
+          <span>Test</span>
         </button>
         <button
           type="button"
           onClick={deleteCard}
           className="p-1.5 rounded-xl text-slate-500 hover:text-[#F2545B]"
-          title="Delete row"
+          title="Delete rule"
         >
           <Trash2 size={15} />
         </button>

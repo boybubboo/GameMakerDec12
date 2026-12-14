@@ -823,19 +823,19 @@ export const MultiFootedMotionStudio: React.FC<MultiFootedMotionStudioProps> = (
          ===================================================================== */}
       <div className={`w-72 shrink-0 flex flex-col rounded-2xl overflow-hidden ${EMBOSSED_PANEL_CLASS}`}>
         {/* TOP: Load Your Creature */}
-        <div className="p-3 border-b border-[#365B43]/50 space-y-2">
+        <div className="p-3 border-b-2 border-[#365B43] space-y-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
-              Load Your Creature
+            <span className="inline-block px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider border border-[#2F503B]">
+              CREATURE
             </span>
-            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-600/20 text-emerald-800 dark:text-emerald-200">
+            <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-lg bg-[#2BB673]/20 text-emerald-800 dark:text-[#6EE7B7]">
               {(workingBp.legPairs ?? 2) * 2} Legs
             </span>
           </div>
           <select
             value={selectedCreatureId}
             onChange={(e) => handleLoadCreature(e.target.value)}
-            className="w-full px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white/90 dark:bg-[#0F1C14] text-slate-900 dark:text-white border-2 border-[#365B43] focus:outline-none"
+            className="w-full px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-white/90 dark:bg-[#0F1C14] text-slate-900 dark:text-white border-2 border-[#365B43] focus:outline-none"
           >
             {creatureOptions.map((c) => (
               <option key={c.id} value={c.id}>
@@ -847,9 +847,10 @@ export const MultiFootedMotionStudio: React.FC<MultiFootedMotionStudioProps> = (
 
         {/* MIDDLE (Scrollable): Creature Body Parts */}
         <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-2">
-          <div className="text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-emerald-300/80 px-1 flex items-center gap-1.5">
-            <Bone size={12} />
-            <span>Body Parts to Animate</span>
+          <div>
+            <span className="inline-block px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider border border-[#2F503B]">
+              BODY PARTS
+            </span>
           </div>
           {(['Core', 'Head & Neck', 'Legs', 'Tail & Wings'] as const).map((grp) => {
             const items = bodyParts.filter((b) => b.group === grp);
@@ -892,16 +893,13 @@ export const MultiFootedMotionStudio: React.FC<MultiFootedMotionStudioProps> = (
         {/* BOTTOM THIRD: Specials Box */}
         <div className="h-[34%] min-h-[175px] border-t-2 border-[#365B43] bg-black/5 dark:bg-[#0B1610]/80 p-2.5 flex flex-col">
           <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-1.5">
-              <Sparkles size={13} className="text-amber-500" />
-              <span className="text-[11px] font-black uppercase tracking-wider text-slate-900 dark:text-amber-200">
-                Specials ({specials.length})
-              </span>
-            </div>
+            <span className="inline-block px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider border border-[#2F503B]">
+              SPECIALS ({specials.length})
+            </span>
             <button
               type="button"
               onClick={() => handleAddSpecial('fireBreath')}
-              className={`px-2 py-1 rounded-lg text-[11px] inline-flex items-center gap-1 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-black uppercase inline-flex items-center gap-1 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
               title="Add a new creature special effect & animation"
             >
               <Plus size={12} />
@@ -1131,14 +1129,14 @@ export const MultiFootedMotionStudio: React.FC<MultiFootedMotionStudioProps> = (
       {/* =====================================================================
           RIGHT PANEL: Contextual Inspector (Body Part OR Special VFX/Transform/Logic)
          ===================================================================== */}
-      <div className={`w-80 shrink-0 rounded-2xl overflow-y-auto p-3 space-y-3 ${EMBOSSED_PANEL_CLASS}`}>
+      <div className={`w-80 shrink-0 rounded-2xl overflow-y-auto p-3 space-y-3.5 ${EMBOSSED_PANEL_CLASS}`}>
         {rightMode === 'bodyPart' ? (
           <>
             {/* Selected Bone Rotation Controls */}
-            <div className="p-2.5 rounded-xl bg-black/5 dark:bg-white/5 border border-[#365B43]/50 space-y-2.5">
+            <div>
               <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-slate-900 dark:text-white truncate">
-                  {bodyParts.find((b) => b.boneName === selectedBoneName)?.label ?? selectedBoneName}
+                <span className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+                  PART SHAPER
                 </span>
                 <button
                   type="button"
@@ -1147,92 +1145,99 @@ export const MultiFootedMotionStudio: React.FC<MultiFootedMotionStudioProps> = (
                     setBoneAxis(1, 0);
                     setBoneAxis(2, 0);
                   }}
-                  className="text-[10px] font-bold px-2 py-0.5 rounded bg-black/10 dark:bg-white/10 inline-flex items-center gap-1"
+                  className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold inline-flex items-center gap-1 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARKER}`}
                 >
                   <RotateCcw size={10} />
                   <span>Reset</span>
                 </button>
               </div>
-              {(['Pitch (X)', 'Yaw (Y)', 'Roll (Z)'] as const).map((axisLabel, idx) => (
-                <label key={axisLabel} className="block space-y-1">
-                  <div className="flex justify-between text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                    <span>{axisLabel}</span>
-                    <span>{Math.round(currentBoneAngles[idx as 0 | 1 | 2])}°</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-135}
-                    max={135}
-                    step={1}
-                    value={currentBoneAngles[idx as 0 | 1 | 2]}
-                    onChange={(e) => setBoneAxis(idx as 0 | 1 | 2, Number(e.target.value))}
-                    className="w-full accent-amber-400"
-                  />
-                </label>
-              ))}
+              <div className="p-2.5 rounded-b-2xl rounded-tr-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2.5">
+                <div className="text-xs font-black text-slate-900 dark:text-[#F3C454] truncate pb-1 border-b border-[#365B43]/50">
+                  {bodyParts.find((b) => b.boneName === selectedBoneName)?.label ?? selectedBoneName}
+                </div>
+                {(['Pitch (X)', 'Yaw (Y)', 'Roll (Z)'] as const).map((axisLabel, idx) => (
+                  <label key={axisLabel} className="block space-y-1">
+                    <div className="flex justify-between text-[11px] font-extrabold text-slate-800 dark:text-slate-200">
+                      <span>{axisLabel}</span>
+                      <span>{Math.round(currentBoneAngles[idx as 0 | 1 | 2])}°</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-135}
+                      max={135}
+                      step={1}
+                      value={currentBoneAngles[idx as 0 | 1 | 2]}
+                      onChange={(e) => setBoneAxis(idx as 0 | 1 | 2, Number(e.target.value))}
+                      className="w-full accent-[#F3C454]"
+                    />
+                  </label>
+                ))}
+              </div>
             </div>
 
             {/* Locomotion Gait DNA */}
-            <div className="p-2.5 rounded-xl bg-black/5 dark:bg-white/5 border border-[#365B43]/50 space-y-2.5">
-              <div className="text-[11px] font-black uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
-                Open-World Gait DNA
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {GAIT_PATTERN_PRESETS.map((gp) => (
-                  <button
-                    key={gp.pattern}
-                    type="button"
-                    onClick={() => {
-                      updateGait({ pattern: gp.pattern, ...gp.defaults });
-                      setPreviewState('walk');
-                    }}
-                    className={`px-2 py-1.5 rounded-lg text-[11px] font-extrabold text-left flex items-center gap-1.5 border transition ${
-                      gait.pattern === gp.pattern
-                        ? 'bg-amber-400 text-slate-950 border-amber-600'
-                        : 'bg-white/60 dark:bg-white/5 text-slate-800 dark:text-slate-200 border-[#365B43]/40'
-                    }`}
-                    title={gp.blurb}
-                  >
-                    <span>{gp.emoji}</span>
-                    <span className="truncate">{gp.label}</span>
-                  </button>
+            <div>
+              <span className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+                GAIT DNA
+              </span>
+              <div className="p-2.5 rounded-b-2xl rounded-tr-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2.5">
+                <div className="grid grid-cols-2 gap-1.5">
+                  {GAIT_PATTERN_PRESETS.map((gp) => (
+                    <button
+                      key={gp.pattern}
+                      type="button"
+                      onClick={() => {
+                        updateGait({ pattern: gp.pattern, ...gp.defaults });
+                        setPreviewState('walk');
+                      }}
+                      className={`px-2 py-1.5 rounded-lg text-[11px] font-extrabold text-left flex items-center gap-1.5 border-2 transition ${
+                        gait.pattern === gp.pattern
+                          ? 'bg-[#F3C454] text-[#171C18] border-[#2F503B]'
+                          : 'bg-[#E6F0E4] dark:bg-[#15251B] text-slate-800 dark:text-slate-200 border-[#365B43]'
+                      }`}
+                      title={gp.blurb}
+                    >
+                      <span>{gp.emoji}</span>
+                      <span className="truncate">{gp.label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {(
+                  [
+                    ['strideLength', 'Stride Length', 0.5, 1.8],
+                    ['bodySwayRoll', 'Body Sway / Roll', 0, 1.9],
+                    ['hipBounce', 'Hip Bounce', 0, 1.9],
+                    ['kneeLift', 'Knee Lift', 0.5, 1.9],
+                    ['speedScale', 'Walk Cadence', 0.5, 1.8],
+                  ] as const
+                ).map(([key, label, min, max]) => (
+                  <label key={key} className="block space-y-0.5">
+                    <div className="flex justify-between text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                      <span>{label}</span>
+                      <span>{gait[key].toFixed(2)}×</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={min}
+                      max={max}
+                      step={0.05}
+                      value={gait[key]}
+                      onChange={(e) => updateGait({ [key]: Number(e.target.value) })}
+                      className="w-full accent-[#2BB673]"
+                    />
+                  </label>
                 ))}
               </div>
-
-              {(
-                [
-                  ['strideLength', 'Stride Length', 0.5, 1.8],
-                  ['bodySwayRoll', 'Body Sway / Roll', 0, 1.9],
-                  ['hipBounce', 'Hip Bounce', 0, 1.9],
-                  ['kneeLift', 'Knee Lift', 0.5, 1.9],
-                  ['speedScale', 'Walk Cadence', 0.5, 1.8],
-                ] as const
-              ).map(([key, label, min, max]) => (
-                <label key={key} className="block space-y-0.5">
-                  <div className="flex justify-between text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                    <span>{label}</span>
-                    <span>{gait[key].toFixed(2)}×</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={min}
-                    max={max}
-                    step={0.05}
-                    value={gait[key]}
-                    onChange={(e) => updateGait({ [key]: Number(e.target.value) })}
-                    className="w-full accent-emerald-500"
-                  />
-                </label>
-              ))}
             </div>
           </>
         ) : activeSpecial ? (
           <>
             {/* Special Name */}
             <div className="space-y-1">
-              <label className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                Special Name
-              </label>
+              <span className="inline-block px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[10px] font-black uppercase tracking-wider border border-[#2F503B]">
+                SPECIAL NAME
+              </span>
               <input
                 type="text"
                 value={activeSpecial.name}
@@ -1242,10 +1247,11 @@ export const MultiFootedMotionStudio: React.FC<MultiFootedMotionStudioProps> = (
             </div>
 
             {/* 1. Curated Creature VFX Asset Picker */}
-            <div className="p-2.5 rounded-xl bg-black/5 dark:bg-white/5 border border-[#365B43]/50 space-y-2">
-              <div className="text-[11px] font-black uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
-                1. Creature FX Assets
-              </div>
+            <div>
+              <span className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+                1. SPECIAL FX
+              </span>
+              <div className="p-2.5 rounded-b-2xl rounded-tr-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2">
               <div className="flex flex-wrap gap-1">
                 {(['all', 'streams', 'clouds', 'auras', 'trails'] as const).map((cat) => (
                   <button
@@ -1341,13 +1347,15 @@ export const MultiFootedMotionStudio: React.FC<MultiFootedMotionStudioProps> = (
                   />
                 </label>
               </div>
+              </div>
             </div>
 
             {/* 2. Bone Anchor & Transform (Move / Rotate / Scale) */}
-            <div className="p-2.5 rounded-xl bg-black/5 dark:bg-white/5 border border-[#365B43]/50 space-y-2">
-              <div className="text-[11px] font-black uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
-                2. Bone Anchor &amp; Transform
-              </div>
+            <div>
+              <span className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+                2. ANCHOR &amp; SIZE
+              </span>
+              <div className="p-2.5 rounded-b-2xl rounded-tr-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2">
               <select
                 value={activeSpecial.anchor}
                 onChange={(e) =>
@@ -1481,13 +1489,15 @@ export const MultiFootedMotionStudio: React.FC<MultiFootedMotionStudioProps> = (
                   <Volume2 size={13} />
                 </button>
               </div>
+              </div>
             </div>
 
             {/* 3. Open-World Trigger Logic */}
-            <div className="p-2.5 rounded-xl bg-black/5 dark:bg-white/5 border border-[#365B43]/50 space-y-2">
-              <div className="text-[11px] font-black uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
-                3. Open-World Logic
-              </div>
+            <div>
+              <span className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+                3. WORLD TRIGGER
+              </span>
+              <div className="p-2.5 rounded-b-2xl rounded-tr-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2">
               <select
                 value={activeSpecial.trigger}
                 onChange={(e) =>
@@ -1544,6 +1554,7 @@ export const MultiFootedMotionStudio: React.FC<MultiFootedMotionStudioProps> = (
                 <option value="healBuff">Impact: Heal / Speed Buff (Buddy)</option>
                 <option value="stinkSlow">Impact: Stink Cloud Slow</option>
               </select>
+              </div>
             </div>
 
             <button

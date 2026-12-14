@@ -86,21 +86,31 @@ import {
   type DrawnIconProps,
 } from '../world/DrawnWorldIcons';
 
-const STAGE_TABS: {
+const PRIMARY_STAGE_TABS: {
   id: StageTab;
+  step: number;
   title: string;
   subtitle: string;
   symbol: string;
   accent: string;
   DrawnIcon: React.FC<DrawnIconProps>;
 }[] = [
-  { id: 'world', title: 'World', subtitle: 'Paint the land', symbol: 'map.fill', accent: '#F3C454', DrawnIcon: DrawnWorldIcon },
-  { id: 'cast', title: 'Cast', subtitle: 'Meet your cast', symbol: 'person.2.fill', accent: '#F3C454', DrawnIcon: DrawnCastIcon },
-  { id: 'motion', title: 'Motion', subtitle: 'Move & dance', symbol: 'motion.studio', accent: '#F3C454', DrawnIcon: DrawnMotionIcon },
-  { id: 'logic', title: 'Logic', subtitle: 'Game rules', symbol: 'arrow.triangle.branch', accent: '#F3C454', DrawnIcon: DrawnLogicIcon },
-  { id: 'audio', title: 'Audio', subtitle: 'Sounds & music', symbol: 'speaker.wave.2.fill', accent: '#F3C454', DrawnIcon: DrawnAudioIcon },
-  { id: 'interface', title: 'HUD', subtitle: 'Hearts & score', symbol: 'slider.horizontal.3', accent: '#F3C454', DrawnIcon: DrawnInterfaceIcon },
-  { id: 'vfx', title: 'VFX', subtitle: 'Magic & particles', symbol: 'sparkles', accent: '#38BDF8', DrawnIcon: DrawnMotionIcon },
+  { id: 'world', step: 1, title: 'World', subtitle: 'Paint the land', symbol: 'map.fill', accent: '#F3C454', DrawnIcon: DrawnWorldIcon },
+  { id: 'cast', step: 2, title: 'Cast', subtitle: 'Meet your cast', symbol: 'person.2.fill', accent: '#F3C454', DrawnIcon: DrawnCastIcon },
+  { id: 'motion', step: 3, title: 'Motion', subtitle: 'Move & dance', symbol: 'motion.studio', accent: '#F3C454', DrawnIcon: DrawnMotionIcon },
+  { id: 'logic', step: 4, title: 'Rules', subtitle: 'Game rules', symbol: 'arrow.triangle.branch', accent: '#F3C454', DrawnIcon: DrawnLogicIcon },
+];
+
+const POLISH_STAGE_TABS: {
+  id: StageTab;
+  title: string;
+  subtitle: string;
+  accent: string;
+  Icon: React.FC<{ size?: number; className?: string }>;
+}[] = [
+  { id: 'audio', title: 'Sound', subtitle: 'SFX & music', accent: '#F3C454', Icon: DrawnAudioIcon },
+  { id: 'interface', title: 'Screen', subtitle: 'Hearts & HUD', accent: '#F3C454', Icon: DrawnInterfaceIcon },
+  { id: 'vfx', title: 'Magic', subtitle: 'VFX & particles', accent: '#38BDF8', Icon: Sparkles },
 ];
 
 const AUTO_SAVE_META_DEBOUNCE_MS = 2500;
@@ -254,37 +264,84 @@ export const EditorShell: React.FC<{ store: MakerStore }> = ({ store }) => {
           <div className="flex-1 min-w-0 flex items-center lg:justify-between gap-2 overflow-x-auto overflow-y-hidden py-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
             <nav
               aria-label="Editor Stages"
-              className="flex items-center justify-start lg:justify-center lg:mx-auto gap-1.5 sm:gap-2.5 shrink-0"
+              className="flex items-center justify-start lg:justify-center lg:mx-auto gap-2 sm:gap-3 shrink-0"
             >
-              {STAGE_TABS.map((tab) => {
-                const active = store.selectedTab === tab.id;
-                const DrawnIcon = tab.DrawnIcon;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => store.setSelectedTab(tab.id)}
-                    className={`h-[52px] sm:h-[68px] lg:h-[76px] min-w-[60px] sm:min-w-[74px] lg:min-w-[88px] px-2.5 sm:px-3.5 lg:px-4 rounded-2xl flex flex-col items-center justify-center gap-0.5 sm:gap-1 text-center shrink-0 whitespace-nowrap ${EMBOSSED_TAB_BASE} ${
-                      active ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARK
-                    }`}
-                  >
-                    <DrawnIcon
-                      size={22}
-                      className={active ? 'text-[#171C18] shrink-0' : 'text-[#D99B26] dark:text-[#F3C454] shrink-0'}
-                    />
-                    <span
-                      className={`text-[11px] sm:text-xs lg:text-[13px] leading-none ${
-                        active ? 'uppercase font-black tracking-wider' : 'font-extrabold tracking-tight'
+              {/* Primary 1-2-3-4 Story Build Steps */}
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                {PRIMARY_STAGE_TABS.map((tab) => {
+                  const active = store.selectedTab === tab.id;
+                  const DrawnIcon = tab.DrawnIcon;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => store.setSelectedTab(tab.id)}
+                      title={`${tab.step}. ${tab.title} — ${tab.subtitle}`}
+                      className={`relative h-[52px] sm:h-[68px] lg:h-[74px] min-w-[62px] sm:min-w-[78px] lg:min-w-[92px] px-2.5 sm:px-3.5 lg:px-4 rounded-2xl flex flex-col items-center justify-center gap-0.5 sm:gap-1 text-center shrink-0 whitespace-nowrap ${EMBOSSED_TAB_BASE} ${
+                        active ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARK
                       }`}
                     >
-                      {tab.title}
-                    </span>
-                  </button>
-                );
-              })}
+                      <span
+                        className={`hidden sm:inline-flex absolute top-1.5 left-1.5 w-4 h-4 rounded-md text-[9px] font-black items-center justify-center leading-none ${
+                          active
+                            ? 'bg-[#171C18] text-[#F3C454]'
+                            : 'bg-[#0B1710]/60 text-[#F3C454]/90 border border-[#365B43]'
+                        }`}
+                      >
+                        {tab.step}
+                      </span>
+                      <DrawnIcon
+                        size={22}
+                        className={active ? 'text-[#171C18] shrink-0' : 'text-[#D99B26] dark:text-[#F3C454] shrink-0'}
+                      />
+                      <span
+                        className={`text-[11px] sm:text-xs lg:text-[13px] leading-none uppercase tracking-wider ${
+                          active ? 'font-black' : 'font-extrabold'
+                        }`}
+                      >
+                        {tab.title}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
 
-              {/* Create Studio Dropdown (Prominent Major Tab) */}
-              <div className="relative">
+              {/* Recessed Hardware "Studio FX Bay": Sound, Screen & Magic */}
+              <div
+                aria-label="Polish Studios"
+                className="flex items-center gap-1 sm:gap-1.5 p-1 sm:p-1.5 rounded-2xl bg-[#9AB695] dark:bg-[#060E09] border-2 border-[#365B43] shadow-[inset_0_2px_4px_rgba(0,0,0,0.28)] shrink-0"
+              >
+                {POLISH_STAGE_TABS.map((tab) => {
+                  const active = store.selectedTab === tab.id;
+                  const TabIcon = tab.Icon;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => store.setSelectedTab(tab.id)}
+                      title={`${tab.title} — ${tab.subtitle}`}
+                      className={`h-[44px] sm:h-[56px] lg:h-[60px] min-w-[54px] sm:min-w-[66px] lg:min-w-[74px] px-2 sm:px-3 rounded-xl flex flex-col items-center justify-center gap-0.5 text-center shrink-0 whitespace-nowrap ${EMBOSSED_TAB_BASE} ${
+                        active ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARK
+                      }`}
+                    >
+                      <TabIcon
+                        size={18}
+                        className={active ? 'text-[#171C18] shrink-0' : 'text-[#D99B26] dark:text-[#F3C454] shrink-0'}
+                      />
+                      <span
+                        className={`text-[10px] sm:text-[11px] leading-none uppercase tracking-wide ${
+                          active ? 'font-black' : 'font-extrabold'
+                        }`}
+                      >
+                        {tab.title}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Create Workshop Dropdown (Makers & Tools) */}
+              <div className="relative shrink-0">
                 <button
                   ref={createButtonRef}
                   type="button"
@@ -298,14 +355,14 @@ export const EditorShell: React.FC<{ store: MakerStore }> = ({ store }) => {
                     setCreateMenuOpen(next);
                     setSettingsMenuOpen(false);
                   }}
-                  title="Open Maker Studios"
-                  className={`h-[52px] sm:h-[68px] lg:h-[76px] min-w-[64px] sm:min-w-[74px] lg:min-w-[88px] px-2.5 sm:px-3.5 lg:px-4 rounded-2xl flex flex-col items-center justify-center gap-0.5 sm:gap-1 text-center whitespace-nowrap ${EMBOSSED_TAB_BASE} ${
-                    createMenuOpen ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARK
+                  title="Open Maker Studios (Buildings, Characters, Creatures, Trees, Objects)"
+                  className={`h-[52px] sm:h-[68px] lg:h-[74px] min-w-[64px] sm:min-w-[76px] lg:min-w-[88px] px-2.5 sm:px-3.5 lg:px-4 rounded-2xl flex flex-col items-center justify-center gap-0.5 sm:gap-1 text-center whitespace-nowrap ${EMBOSSED_TAB_BASE} ${
+                    createMenuOpen ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_GREEN
                   }`}
                 >
-                  <Wand2 size={21} className={createMenuOpen ? 'text-[#171C18]' : 'text-[#D99B26] dark:text-[#F3C454]'} />
-                  <span className="inline-flex items-center gap-0.5 sm:gap-1 text-[11px] sm:text-xs lg:text-[13px] leading-none">
-                    <span>Create</span>
+                  <Wand2 size={21} className={createMenuOpen ? 'text-[#171C18]' : 'text-white'} />
+                  <span className="inline-flex items-center gap-0.5 sm:gap-1 text-[11px] sm:text-xs lg:text-[13px] font-black uppercase tracking-wider leading-none">
+                    <span>Makers</span>
                     <ChevronDown size={11} />
                   </span>
                 </button>

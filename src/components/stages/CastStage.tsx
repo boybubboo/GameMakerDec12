@@ -1,25 +1,26 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Backpack,
-  Box,
+  ChevronDown,
   Clapperboard,
   Heart,
+  Pencil,
   Play,
   Plus,
   Sparkles,
   User,
+  Wand2,
   Workflow,
-  X,
 } from 'lucide-react';
 import {
   buildRehearsalCuesForCard,
   DEFAULT_GRIP_TRANSFORM,
   isCharacterEntityKind,
   resolveProjectStartingEquipment,
-  type CastSectionId,
 } from '../../data/castHelpers';
 import { EntityKindMeta } from '../../data/registries';
 import {
+  requestOpenContextualAiModal,
   setContextualAiPanelOpen,
   useContextualAiPanelState,
 } from '../../ai/studioBridge';
@@ -31,9 +32,19 @@ import type {
   PropGripTransform,
 } from '../../types/maker';
 import { ContextualAiPanel } from '../ai/ContextualAiModal';
+import { CharacterOrCreaturePortalModal } from '../character/CharacterOrCreaturePortalModal';
 import { ChatBubbleStudioModal, type ChatStudioTarget } from '../character/ChatBubbleStudioModal';
 import { AssetThumbnail } from '../ui/AssetThumbnail';
 import { AddEntityModal } from '../world/AddEntityModal';
+import {
+  DrawnCastIcon,
+  EMBOSSED_PANEL_CLASS,
+  EMBOSSED_TAB_BASE,
+  EMBOSSED_TAB_DARK,
+  EMBOSSED_TAB_DARKER,
+  EMBOSSED_TAB_GREEN,
+  EMBOSSED_TAB_YELLOW,
+} from '../world/DrawnWorldIcons';
 import { VertexPaintModal } from '../world/VertexPaintModal';
 import { CastReadyViewport3D } from './CastReadyViewport3D';
 import { CastBehaviorPanel } from './cast/CastBehaviorPanel';
@@ -43,21 +54,19 @@ import { CastMotionsPanel } from './cast/CastMotionsPanel';
 import { CastSkillsPanel } from './cast/CastSkillsPanel';
 import { CastStatsPanel } from './cast/CastStatsPanel';
 
-interface RailSectionDef {
-  id: CastSectionId;
-  label: string;
-  objectLabel?: string;
-  icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
-  accent: string;
-}
+type CastCardTabId = 'look' | 'gear' | 'behavior';
+type CastShelfFilterId = 'all' | 'friends' | 'foes' | 'props';
 
-const RAIL_SECTIONS: RailSectionDef[] = [
-  { id: 'identity', label: 'Look', objectLabel: 'Object', icon: User, accent: '#34D399' },
-  { id: 'motions', label: 'Motions', objectLabel: 'States', icon: Clapperboard, accent: '#F3C454' },
-  { id: 'stats', label: 'Stats', objectLabel: 'Tuning', icon: Heart, accent: '#FB7185' },
-  { id: 'skills', label: 'Skills', icon: Sparkles, accent: '#38BDF8' },
-  { id: 'inventory', label: 'Gear & Bag', objectLabel: 'Rewards', icon: Backpack, accent: '#FBBF24' },
-  { id: 'behavior', label: 'Behavior', icon: Workflow, accent: '#A78BFA' },
+const QUICK_AUDITION_MOVES: Array<{
+  slot: CustomClipSlot;
+  label: string;
+  emoji: string;
+}> = [
+  { slot: 'idle', label: 'Stand', emoji: '🧍' },
+  { slot: 'wave', label: 'Wave', emoji: '👋' },
+  { slot: 'walk', label: 'Walk', emoji: '🚶' },
+  { slot: 'attack', label: 'Attack', emoji: '⚔️' },
+  { slot: 'celebrate', label: 'Cheer', emoji: '🎉' },
 ];
 
 export const CastStage: React.FC<{ store: MakerStore }> = ({ store }) => {
@@ -65,12 +74,18 @@ export const CastStage: React.FC<{ store: MakerStore }> = ({ store }) => {
   const aiPanelState = useContextualAiPanelState();
 
   const [focusedTarget, setFocusedTarget] = useState<'hero' | 'entity'>('hero');
-  const [activeSection, setActiveSection] = useState<CastSectionId>('motions');
-  const [drawerOpen, setDrawerOpen] = useState(true);
+  const [shelfFilter, setShelfFilter] = useState<CastShelfFilterId>('all');
+  const [cardTab, setCardTab] = useState<CastCardTabId>('look');
   const [showTreeCompare, setShowTreeCompare] = useState(false);
 
-  // Modal states preserved from existing Cast workflows
+  // Progressive-disclosure drawers inside the Right Character Card
+  const [showGearDrawer, setShowGearDrawer] = useState(true);
+  const [showMotionsDrawer, setShowMotionsDrawer] = useState(false);
+  const [showSkillsDrawer, setShowSkillsDrawer] = useState(false);
+
+  // Modals
   const [showingAdd, setShowingAdd] = useState(false);
+  const [showingMakerPortal, setShowingMakerPortal] = useState(false);
   const [vertexPaintEntityId, setVertexPaintEntityId] = useState<string | null>(null);
   const [chatStudioState, setChatStudioState] = useState<{
     target: ChatStudioTarget;
@@ -107,7 +122,6 @@ export const CastStage: React.FC<{ store: MakerStore }> = ({ store }) => {
     };
   }, []);
 
-  // Keep audition synced cleanly when switching target hero/entity
   const effectiveTarget: 'hero' | 'entity' =
     focusedTarget === 'entity' && currentEntity ? 'entity' : 'hero';
 
@@ -121,7 +135,8 @@ export const CastStage: React.FC<{ store: MakerStore }> = ({ store }) => {
     setRehearsalSpeech(null);
   }, [effectiveTarget, currentEntity?.id]);
 
-  // Ensure Skills tab stays valid when switching to plain props/doors
+  if (!currentProject || !currentLevel) return null;
+
   const isCharacterActor =
     effectiveTarget === 'hero' ||
     !currentEntity ||
@@ -130,39 +145,29 @@ export const CastStage: React.FC<{ store: MakerStore }> = ({ store }) => {
     Boolean(currentEntity.monsterConfig) ||
     Boolean(currentEntity.isBuddy);
 
-  const visibleRailSections = useMemo(
-    () =>
-      RAIL_SECTIONS.filter((sec) => {
-        if (sec.id === 'skills') {
-          return isCharacterActor || currentEntity?.kind === 'puzzle';
-        }
-        return true;
-      }),
-    [isCharacterActor, currentEntity?.kind]
-  );
-
-  useEffect(() => {
-    if (!visibleRailSections.some((s) => s.id === activeSection)) {
-      setActiveSection('identity');
-    }
-  }, [visibleRailSections, activeSection]);
-
-  if (!currentProject || !currentLevel) return null;
+  const hasSkillsSupport = isCharacterActor || currentEntity?.kind === 'puzzle';
 
   const heroCustomAsset = currentProject.heroCustomAssetId
     ? store.customAssets.find((a) => a.id === currentProject.heroCustomAssetId) ?? null
     : null;
 
-  const currentEntityCustomAsset = currentEntity?.customAssetId
-    ? store.customAssets.find((a) => a.id === currentEntity.customAssetId) ?? null
-    : null;
+  const isFoeEntity = (e: LevelEntity) =>
+    e.kind === 'baddie' || Boolean(e.isBoss) || (Boolean(e.monsterConfig) && !e.isBuddy && e.kind !== 'npc');
 
-  const castCharacters = currentLevel.entities.filter(
-    (e) => isCharacterEntityKind(e.kind) || e.creatureType || e.monsterConfig || e.isBuddy
-  );
-  const worldObjects = currentLevel.entities.filter(
-    (e) => !(isCharacterEntityKind(e.kind) || e.creatureType || e.monsterConfig || e.isBuddy)
-  );
+  const isFriendOrCritter = (e: LevelEntity) =>
+    !isFoeEntity(e) &&
+    (isCharacterEntityKind(e.kind) || Boolean(e.creatureType) || Boolean(e.monsterConfig) || Boolean(e.isBuddy));
+
+  const isPropEntity = (e: LevelEntity) => !isFoeEntity(e) && !isFriendOrCritter(e);
+
+  const filteredEntities = currentLevel.entities.filter((e) => {
+    if (shelfFilter === 'friends') return isFriendOrCritter(e);
+    if (shelfFilter === 'foes') return isFoeEntity(e);
+    if (shelfFilter === 'props') return isPropEntity(e);
+    return true;
+  });
+
+  const showHeroCard = shelfFilter === 'all' || shelfFilter === 'friends';
 
   const activeActorName =
     effectiveTarget === 'hero'
@@ -205,262 +210,405 @@ export const CastStage: React.FC<{ store: MakerStore }> = ({ store }) => {
     });
   };
 
-  const handleSelectActor = (value: string) => {
-    if (value === '__hero__') {
-      store.setSelectedEntityID(null);
-      setFocusedTarget('hero');
+  const handleSelectHero = () => {
+    store.setSelectedEntityID(null);
+    setFocusedTarget('hero');
+  };
+
+  const handleSelectEntity = (id: string) => {
+    store.setSelectedEntityID(id);
+    setFocusedTarget('entity');
+  };
+
+  const handleEditInMaker = () => {
+    if (effectiveTarget === 'hero') {
+      store.openCharacterMaker();
+      return;
+    }
+    if (!currentEntity) return;
+    if (currentEntity.monsterConfig) {
+      store.openMonsterMaker(currentEntity.monsterConfig, currentEntity.id);
+    } else if (isCharacterActor) {
+      store.openCharacterMaker(currentEntity.customAssetId ?? undefined);
     } else {
-      store.setSelectedEntityID(value);
-      setFocusedTarget('entity');
+      store.openObjectMaker(currentEntity.customAssetId ?? undefined);
     }
   };
 
   const startingEquipment = resolveProjectStartingEquipment(currentProject);
-  const activeSectionMeta =
-    visibleRailSections.find((s) => s.id === activeSection) ?? visibleRailSections[0];
-  const sectionHeading =
-    !isCharacterActor && activeSectionMeta?.objectLabel
-      ? activeSectionMeta.objectLabel
-      : activeSectionMeta?.label ?? 'Inspect';
 
   return (
-    <div className="relative w-full h-full min-h-0 overflow-hidden bg-[#183823] select-none">
-      {/* 1. Full-Bleed Open Green Stage Viewport */}
-      {!store.isPlaying && (
-        <div className="absolute inset-0">
-          <CastReadyViewport3D
-            project={currentProject}
-            level={currentLevel}
-            customAssets={store.customAssets}
-            focusedTarget={effectiveTarget}
-            selectedEntity={currentEntity}
-            activeMotionSlot={auditionSlot}
-            activePresetId={auditionPresetId}
-            auditionLoop={auditionLoop}
-            motionPlayNonce={motionPlayNonce}
-            auditionPropItemId={auditionPropItemId}
-            auditionPropGrip={auditionPropGrip}
-            equipmentOverride={startingEquipment}
-            rehearsalSpeech={rehearsalSpeech}
-            rehearsalSpeechNonce={rehearsalSpeechNonce}
-            rehearsalFxName={rehearsalFxName}
-            rehearsalFxNonce={rehearsalFxNonce}
-            showTreeCompare={showTreeCompare}
-            onToggleTreeCompare={() => setShowTreeCompare((v) => !v)}
-            onMotionPlaybackEnded={() => {
-              if (!auditionLoop) {
-                setAuditionSlot('idle');
-                setAuditionLoop(true);
-              }
-            }}
-          />
+    <div className="h-full w-full flex flex-col overflow-hidden">
+      {/* TOP CAST STUDIO HEADER BAR */}
+      <div
+        className={`shrink-0 mx-2.5 mt-2.5 sm:mx-3 flex flex-wrap items-center justify-between gap-2.5 px-4 py-2 rounded-2xl ${EMBOSSED_PANEL_CLASS}`}
+      >
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 pr-2.5 border-r-2 border-[#365B43]/60">
+            <DrawnCastIcon size={19} className="shrink-0 text-[#D99B26] dark:text-[#F3C454]" />
+            <span className="text-sm font-black uppercase tracking-wider whitespace-nowrap text-slate-900 dark:text-white">
+              Cast Studio
+            </span>
+          </div>
+
+          <span className="px-2.5 py-1 rounded-xl bg-[#F3C454]/20 border border-[#F3C454]/60 text-xs font-black text-slate-900 dark:text-[#F3C454] truncate max-w-[200px]">
+            {effectiveTarget === 'hero' ? `★ ${activeActorName}` : activeActorName}
+          </span>
         </div>
-      )}
 
-      {/* 2. Top-Center Spotlight Actor Switcher */}
-      <div className="pointer-events-none absolute top-3 left-3 right-3 z-20 flex justify-center">
-        <div className="pointer-events-auto flex items-center gap-1.5 px-2 py-1.5 rounded-2xl bg-[#0D2115]/90 border border-white/15 shadow-xl max-w-full">
-          <AssetThumbnail
-            entity={effectiveTarget === 'entity' ? currentEntity ?? undefined : undefined}
-            customAsset={effectiveTarget === 'hero' ? heroCustomAsset : currentEntityCustomAsset}
-            hero={
-              effectiveTarget === 'hero'
-                ? { body: currentProject.heroBody, colors: currentProject.heroColors }
-                : undefined
-            }
-            size={30}
-            rounded="rounded-xl"
-            alt={activeActorName}
-          />
-
-          <select
-            value={effectiveTarget === 'hero' || !currentEntity ? '__hero__' : currentEntity.id}
-            onChange={(e) => handleSelectActor(e.target.value)}
-            aria-label="Spotlight character or object"
-            className="max-w-[175px] sm:max-w-[230px] bg-transparent text-xs sm:text-sm font-black text-white pr-2 py-1 focus:outline-none cursor-pointer truncate"
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => requestOpenContextualAiModal('character')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 whitespace-nowrap ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARK}`}
           >
-            <option value="__hero__" className="bg-[#102418] text-white">
-              ★ {currentProject.heroName || 'Hero'} (Hero)
-            </option>
-            {castCharacters.length > 0 && (
-              <optgroup label="Cast & Creatures" className="bg-[#102418] text-emerald-200">
-                {castCharacters.map((ent) => (
-                  <option key={ent.id} value={ent.id} className="bg-[#102418] text-white">
-                    {ent.name} ({EntityKindMeta[ent.kind].title})
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            {worldObjects.length > 0 && (
-              <optgroup label="Props & Objects" className="bg-[#102418] text-amber-200">
-                {worldObjects.map((ent) => (
-                  <option key={ent.id} value={ent.id} className="bg-[#102418] text-white">
-                    {ent.name} ({EntityKindMeta[ent.kind].title})
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </select>
+            <Wand2 size={13} className="text-[#F3C454]" />
+            <span>AI Cast</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowingMakerPortal(true)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 whitespace-nowrap ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
+          >
+            <Sparkles size={13} />
+            <span>Make Character / Creature</span>
+          </button>
 
           <button
             type="button"
             onClick={() => setShowingAdd(true)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#0B1D12] text-[11px] font-black transition-colors shrink-0"
-            title="Add character, creature, or object"
+            className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 whitespace-nowrap ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
           >
             <Plus size={13} strokeWidth={3} />
-            <span className="hidden sm:inline">Add</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => store.openMonsterMaker()}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/18 text-[#F3C454] text-[11px] font-extrabold transition-colors shrink-0"
-            title="Open 4-Legged Creature & Monster Maker"
-          >
-            <Sparkles size={13} />
-            <span className="hidden md:inline">Creature</span>
+            <span>Add to World</span>
           </button>
         </div>
       </div>
 
-      {/* 3. Chunky Floating Left Icon Medallion Rail */}
-      <nav
-        aria-label="Cast preparation sections"
-        className="pointer-events-none absolute left-3 sm:left-5 top-16 sm:top-1/2 sm:-translate-y-1/2 z-20 flex sm:flex-col gap-1.5 sm:gap-2.5 max-w-[calc(100%-24px)] overflow-x-auto sm:overflow-visible pb-1 sm:pb-0"
-      >
-        {visibleRailSections.map((sec) => {
-          const Icon =
-            sec.id === 'identity' && !isCharacterActor ? Box : sec.icon;
-          const active = drawerOpen && activeSection === sec.id && !aiPanelState.isOpen;
-          const displayLabel =
-            !isCharacterActor && sec.objectLabel ? sec.objectLabel : sec.label;
-
-          return (
-            <button
-              key={sec.id}
-              type="button"
-              onClick={() => {
-                if (aiPanelState.isOpen) {
-                  setContextualAiPanelOpen(false);
-                }
-                if (activeSection === sec.id && drawerOpen) {
-                  setDrawerOpen(false);
-                } else {
-                  setActiveSection(sec.id);
-                  setDrawerOpen(true);
-                }
-              }}
-              className={`pointer-events-auto group flex items-center gap-2.5 px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-2xl transition-all shrink-0 border ${
-                active
-                  ? 'bg-[#0C2014]/95 border-[#F3C454]/80 text-white shadow-xl sm:translate-x-1'
-                  : 'bg-[#0F2418]/80 border-white/12 text-emerald-100/85 hover:bg-[#143020]/95 hover:text-white shadow-md'
-              }`}
-              title={displayLabel}
-            >
-              <span
-                className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                style={{
-                  backgroundColor: active ? sec.accent : 'rgba(255,255,255,0.09)',
-                  color: active ? '#0B1D12' : sec.accent,
-                }}
-              >
-                <Icon size={17} strokeWidth={2.3} />
-              </span>
-              <span className="text-xs font-extrabold tracking-tight pr-1 whitespace-nowrap">
-                {displayLabel}
-              </span>
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* 4. Single Minimalist Right Contextual Sheet (No backdrop-blur over 3D canvas) */}
-      {(drawerOpen || aiPanelState.isOpen) && (
-        <aside
-          className="absolute z-20 right-2 sm:right-4 left-2 sm:left-auto bottom-16 sm:bottom-4 sm:top-16 sm:w-[370px] max-h-[54vh] sm:max-h-none rounded-3xl bg-[#0D2115]/92 border border-white/14 shadow-2xl flex flex-col overflow-hidden"
-        >
-          {aiPanelState.isOpen ? (
+      {/* MAIN 3-COLUMN TACTILE WORKSPACE */}
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden maker-scroll">
+        {/* LEFT SIDEBAR: YOUR CAST SHELF */}
+        {aiPanelState.isOpen ? (
+          <aside
+            className={`w-full lg:w-72 xl:w-80 shrink-0 lg:my-3 lg:ml-3 lg:h-[calc(100%-1.5rem)] rounded-2xl overflow-hidden flex flex-col ${EMBOSSED_PANEL_CLASS}`}
+          >
             <ContextualAiPanel
               store={store}
               initialContext={aiPanelState.preferredContext}
               embedded
               onClose={() => setContextualAiPanelOpen(false)}
             />
-          ) : (
-            <>
-              {/* Clean Translucent Header */}
-              <div className="shrink-0 px-5 pt-4 pb-3 border-b border-white/10 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-200/65 truncate">
-                    {activeActorName}
-                  </div>
-                  <h2 className="text-base font-black text-white tracking-tight truncate">
-                    {sectionHeading}
-                  </h2>
+          </aside>
+        ) : (
+          <aside
+            className={`w-full lg:w-72 xl:w-80 shrink-0 lg:my-3 lg:ml-3 lg:h-[calc(100%-1.5rem)] lg:overflow-y-auto maker-scroll rounded-2xl p-3 space-y-3 ${EMBOSSED_PANEL_CLASS}`}
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+                  YOUR CAST
+                </span>
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#41644D] dark:text-[#9CB8A5] pr-1">
+                  {currentLevel.entities.length + 1} total
+                </span>
+              </div>
+
+              <div className="p-2.5 rounded-b-2xl rounded-tr-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2.5">
+                {/* Shelf Category Filter */}
+                <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43]">
+                  {(
+                    [
+                      ['all', 'All'],
+                      ['friends', 'Friends'],
+                      ['foes', 'Foes'],
+                      ['props', 'Props'],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setShelfFilter(id)}
+                      className={`py-1 px-1.5 rounded-lg text-[10px] font-black uppercase tracking-wide text-center transition-colors ${
+                        shelfFilter === id
+                          ? 'bg-[#F3C454] text-[#171C18] border border-[#2F503B]'
+                          : 'text-[#41644D] dark:text-[#9CB8A5] hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
+
+                {/* Collectible Portrait Cards */}
+                <div className="space-y-1.5">
+                  {showHeroCard && (
+                    <button
+                      type="button"
+                      onClick={handleSelectHero}
+                      className={`w-full p-2 rounded-xl border-2 text-left flex items-center gap-2.5 transition-all ${
+                        effectiveTarget === 'hero'
+                          ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18] shadow-[0_3px_0_rgba(10,20,14,0.4)]'
+                          : 'bg-[#E6F0E4] dark:bg-[#15251B] border-[#365B43] text-slate-900 dark:text-white hover:border-[#F3C454]/70'
+                      }`}
+                    >
+                      <AssetThumbnail
+                        customAsset={heroCustomAsset}
+                        hero={{
+                          body: currentProject.heroBody,
+                          colors: currentProject.heroColors,
+                        }}
+                        size={38}
+                        rounded="rounded-xl"
+                        alt={currentProject.heroName || 'Hero'}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-black truncate">
+                            ★ {currentProject.heroName || 'Hero'}
+                          </span>
+                          <span
+                            className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${
+                              effectiveTarget === 'hero'
+                                ? 'bg-[#171C18] text-[#F3C454]'
+                                : 'bg-[#2BB673]/25 text-emerald-800 dark:text-[#6EE7B7]'
+                            }`}
+                          >
+                            Player
+                          </span>
+                        </div>
+                        <div className="text-[10px] font-bold opacity-75 truncate">
+                          Main playable adventurer
+                        </div>
+                      </div>
+                    </button>
+                  )}
+
+                  {filteredEntities.map((ent) => {
+                    const selected =
+                      effectiveTarget === 'entity' && currentEntity?.id === ent.id;
+                    const customAsset = ent.customAssetId
+                      ? store.customAssets.find((a) => a.id === ent.customAssetId) ?? null
+                      : null;
+                    const kindTitle = ent.isBoss
+                      ? 'Boss'
+                      : ent.isBuddy
+                      ? 'Companion'
+                      : ent.monsterConfig
+                      ? 'Creature'
+                      : EntityKindMeta[ent.kind]?.title ?? 'Object';
+                    return (
+                      <button
+                        key={ent.id}
+                        type="button"
+                        onClick={() => handleSelectEntity(ent.id)}
+                        className={`w-full p-2 rounded-xl border-2 text-left flex items-center gap-2.5 transition-all ${
+                          selected
+                            ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18] shadow-[0_3px_0_rgba(10,20,14,0.4)]'
+                            : 'bg-[#E6F0E4] dark:bg-[#15251B] border-[#365B43] text-slate-900 dark:text-white hover:border-[#F3C454]/70'
+                        }`}
+                      >
+                        <AssetThumbnail
+                          entity={ent}
+                          customAsset={customAsset}
+                          size={38}
+                          rounded="rounded-xl"
+                          alt={ent.name}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-xs font-black truncate">{ent.name}</span>
+                            <span
+                              className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded shrink-0 ${
+                                selected
+                                  ? 'bg-[#171C18] text-[#F3C454]'
+                                  : isFoeEntity(ent)
+                                  ? 'bg-rose-500/20 text-rose-800 dark:text-rose-300'
+                                  : 'bg-[#365B43]/35 text-slate-700 dark:text-[#AFC3B4]'
+                              }`}
+                            >
+                              {kindTitle}
+                            </span>
+                          </div>
+                          <div className="text-[10px] font-bold opacity-75 truncate">
+                            {(ent.cards?.length ?? 0) > 0
+                              ? `${ent.cards?.length} rule${ent.cards?.length === 1 ? '' : 's'}`
+                              : 'Tap to customize'}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+
+                  {!showHeroCard && filteredEntities.length === 0 && (
+                    <div className="p-4 rounded-xl border-2 border-dashed border-[#365B43] text-center text-xs font-bold text-[#41644D] dark:text-[#9CB8A5]">
+                      None in this category yet. Click <strong>+ Add to World</strong> above!
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </aside>
+        )}
+
+        {/* CENTER 3D SPOTLIGHT TURNTABLE STAGE */}
+        <main className="flex-1 min-w-0 h-[380px] sm:h-[440px] lg:h-auto lg:min-h-0 lg:my-3 lg:mx-3 rounded-2xl overflow-hidden border-[3px] border-[#E0A82C] dark:border-[#F3C454] shadow-[0_5px_0_rgba(10,20,14,0.45)] relative bg-[#183823] select-none">
+          {!store.isPlaying && (
+            <div className="absolute inset-0">
+              <CastReadyViewport3D
+                project={currentProject}
+                level={currentLevel}
+                customAssets={store.customAssets}
+                focusedTarget={effectiveTarget}
+                selectedEntity={currentEntity}
+                activeMotionSlot={auditionSlot}
+                activePresetId={auditionPresetId}
+                auditionLoop={auditionLoop}
+                motionPlayNonce={motionPlayNonce}
+                auditionPropItemId={auditionPropItemId}
+                auditionPropGrip={auditionPropGrip}
+                equipmentOverride={startingEquipment}
+                rehearsalSpeech={rehearsalSpeech}
+                rehearsalSpeechNonce={rehearsalSpeechNonce}
+                rehearsalFxName={rehearsalFxName}
+                rehearsalFxNonce={rehearsalFxNonce}
+                showTreeCompare={showTreeCompare}
+                onToggleTreeCompare={() => setShowTreeCompare((v) => !v)}
+                onMotionPlaybackEnded={() => {
+                  if (!auditionLoop) {
+                    setAuditionSlot('idle');
+                    setAuditionLoop(true);
+                  }
+                }}
+              />
+            </div>
+          )}
+
+          {/* Top-Left Contextual "Edit 3D Model in Maker" Pill */}
+          <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleEditInMaker}
+              className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 shadow-lg ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
+            >
+              <Pencil size={12} />
+              <span>
+                {currentEntity?.monsterConfig && effectiveTarget === 'entity'
+                  ? 'Sculpt in Creature Maker'
+                  : isCharacterActor
+                  ? 'Sculpt in Character Maker'
+                  : 'Sculpt in Object Maker'}
+              </span>
+            </button>
+          </div>
+
+          {/* Bottom-Center Tactile Audition Strip + Test in Game */}
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-2xl bg-[#15251B]/95 border-2 border-[#365B43] shadow-xl max-w-[95%]">
+            {isCharacterActor &&
+              QUICK_AUDITION_MOVES.map((mv) => {
+                const active = auditionSlot === mv.slot;
+                return (
+                  <button
+                    key={mv.slot}
+                    type="button"
+                    onClick={() => {
+                      clearCueTimers();
+                      setAuditionSlot(mv.slot);
+                      setAuditionPresetId(undefined);
+                      setAuditionLoop(true);
+                      setMotionPlayNonce((n) => n + 1);
+                    }}
+                    className={`px-2.5 py-1 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                      active
+                        ? 'bg-[#F3C454] text-[#171C18]'
+                        : 'bg-[#0F1C14] text-[#DCE8DC] hover:bg-[#243C2E] border border-[#365B43]'
+                    }`}
+                  >
+                    <span>{mv.emoji}</span>
+                    <span>{mv.label}</span>
+                  </button>
+                );
+              })}
+
+            <button
+              type="button"
+              onClick={() => store.setIsPlaying(true)}
+              className={`px-3 py-1 rounded-xl text-xs font-black uppercase inline-flex items-center gap-1.5 whitespace-nowrap ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
+            >
+              <Play size={12} fill="currentColor" />
+              <span>Test in World</span>
+            </button>
+          </div>
+        </main>
+
+        {/* RIGHT INSPECTOR: 3-TAB CHARACTER / OBJECT CARD */}
+        <aside
+          className={`w-full lg:w-80 xl:w-[368px] shrink-0 lg:my-3 lg:mr-3 lg:h-[calc(100%-1.5rem)] lg:overflow-y-auto maker-scroll rounded-2xl p-3 space-y-3 ${EMBOSSED_PANEL_CLASS}`}
+        >
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+                {isCharacterActor ? 'CHARACTER CARD' : 'OBJECT CARD'}
+              </span>
+            </div>
+
+            <div className="p-2.5 rounded-b-2xl rounded-tr-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-3">
+              {/* 3 Bold Yellow-Active Sub-Tabs (Replaces 6 Floating Medallions!) */}
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43]">
                 <button
                   type="button"
-                  onClick={() => setDrawerOpen(false)}
-                  className="w-8 h-8 rounded-full bg-white/8 hover:bg-white/15 flex items-center justify-center text-emerald-100/80 hover:text-white transition-colors"
-                  title="Collapse panel"
+                  onClick={() => setCardTab('look')}
+                  className={`py-2 px-1.5 rounded-lg text-[11px] font-black uppercase tracking-wide inline-flex items-center justify-center gap-1 ${EMBOSSED_TAB_BASE} ${
+                    cardTab === 'look' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
+                  }`}
                 >
-                  <X size={15} />
+                  <User size={12} />
+                  <span>{isCharacterActor ? 'Look' : 'Object'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCardTab('gear')}
+                  className={`py-2 px-1.5 rounded-lg text-[11px] font-black uppercase tracking-wide inline-flex items-center justify-center gap-1 ${EMBOSSED_TAB_BASE} ${
+                    cardTab === 'gear' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
+                  }`}
+                >
+                  <Heart size={12} />
+                  <span>{isCharacterActor ? 'Stats & Gear' : 'Tuning'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCardTab('behavior')}
+                  className={`py-2 px-1.5 rounded-lg text-[11px] font-black uppercase tracking-wide inline-flex items-center justify-center gap-1 ${EMBOSSED_TAB_BASE} ${
+                    cardTab === 'behavior' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
+                  }`}
+                >
+                  <Workflow size={12} />
+                  <span>Behavior</span>
                 </button>
               </div>
 
-              {/* Scrollable Sheet Content */}
-              <div className="flex-1 min-h-0 overflow-y-auto maker-scroll px-5 py-4">
-                {activeSection === 'identity' && (
-                  <CastIdentityPanel
-                    store={store}
-                    focusedTarget={effectiveTarget}
-                    selectedEntity={currentEntity}
-                    onOpenChatStudio={(target, tab = 'bubble') =>
-                      setChatStudioState({ target, tab })
-                    }
-                    onOpenVertexPainter={(entityId) => setVertexPaintEntityId(entityId)}
-                    onRehearseLine={(line) => {
-                      setAuditionSlot('talk');
-                      setAuditionLoop(false);
-                      setMotionPlayNonce((n) => n + 1);
-                      triggerSpeech(line);
-                    }}
-                  />
-                )}
+              {/* TAB 1: LOOK, NAME & VOICE */}
+              {cardTab === 'look' && (
+                <CastIdentityPanel
+                  store={store}
+                  focusedTarget={effectiveTarget}
+                  selectedEntity={currentEntity}
+                  onOpenChatStudio={(target, tab = 'bubble') =>
+                    setChatStudioState({ target, tab })
+                  }
+                  onOpenVertexPainter={(entityId) => setVertexPaintEntityId(entityId)}
+                  onRehearseLine={(line) => {
+                    setAuditionSlot('talk');
+                    setAuditionLoop(false);
+                    setMotionPlayNonce((n) => n + 1);
+                    triggerSpeech(line);
+                  }}
+                />
+              )}
 
-                {activeSection === 'motions' && (
-                  <CastMotionsPanel
-                    store={store}
-                    focusedTarget={effectiveTarget}
-                    selectedEntity={currentEntity}
-                    auditionSlot={auditionSlot}
-                    auditionPresetId={auditionPresetId}
-                    auditionPropItemId={auditionPropItemId}
-                    auditionPropGrip={auditionPropGrip}
-                    isAuditionPlaying={auditionSlot !== 'idle'}
-                    onSelectMotionToAudition={(slot, presetId, propId, grip) => {
-                      clearCueTimers();
-                      setAuditionSlot(slot);
-                      setAuditionPresetId(presetId);
-                      setAuditionLoop(true);
-                      setMotionPlayNonce((n) => n + 1);
-                      setAuditionPropItemId(propId);
-                      setAuditionPropGrip(grip);
-                    }}
-                    onStopAudition={() => {
-                      clearCueTimers();
-                      setAuditionSlot('idle');
-                      setAuditionPresetId(undefined);
-                      setAuditionPropItemId(null);
-                      setAuditionLoop(true);
-                    }}
-                    onChangeAuditionProp={(itemId) => setAuditionPropItemId(itemId)}
-                    onChangeAuditionGrip={(grip) => setAuditionPropGrip(grip)}
-                  />
-                )}
-
-                {activeSection === 'stats' && (
+              {/* TAB 2: STATS, BAG/GEAR & CUSTOM MOTION AUDITION */}
+              {cardTab === 'gear' && (
+                <div className="space-y-3">
                   <CastStatsPanel
                     store={store}
                     focusedTarget={effectiveTarget}
@@ -472,57 +620,155 @@ export const CastStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                       triggerFx(fxName);
                     }}
                   />
-                )}
 
-                {activeSection === 'skills' && (
-                  <CastSkillsPanel
-                    store={store}
-                    focusedTarget={effectiveTarget}
-                    selectedEntity={currentEntity}
-                    onCelebrateSkill={(slot, fxName) => {
-                      setAuditionSlot(slot);
-                      setAuditionLoop(false);
-                      setMotionPlayNonce((n) => n + 1);
-                      triggerFx(fxName);
-                    }}
-                  />
-                )}
+                  {/* Collapsible Gear & Bag Drawer */}
+                  <div className="rounded-2xl bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43] overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setShowGearDrawer((v) => !v)}
+                      className="w-full px-3 py-2 flex items-center justify-between text-xs font-black uppercase tracking-wider text-slate-900 dark:text-[#F3C454]"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Backpack size={13} />
+                        <span>{isCharacterActor ? 'Held Gear & Bag' : 'Rewards & Drops'}</span>
+                      </span>
+                      <ChevronDown
+                        size={14}
+                        className={`transition-transform ${showGearDrawer ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+                    {showGearDrawer && (
+                      <div className="p-2.5 pt-1 border-t border-[#365B43]/50">
+                        <CastInventoryPanel
+                          store={store}
+                          focusedTarget={effectiveTarget}
+                          selectedEntity={currentEntity}
+                        />
+                      </div>
+                    )}
+                  </div>
 
-                {activeSection === 'inventory' && (
-                  <CastInventoryPanel
-                    store={store}
-                    focusedTarget={effectiveTarget}
-                    selectedEntity={currentEntity}
-                  />
-                )}
+                  {/* Collapsible Full Motion Audition Drawer */}
+                  <div className="rounded-2xl bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43] overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setShowMotionsDrawer((v) => !v)}
+                      className="w-full px-3 py-2 flex items-center justify-between text-xs font-black uppercase tracking-wider text-slate-900 dark:text-[#F3C454]"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clapperboard size={13} />
+                        <span>{isCharacterActor ? 'All Motions & Props' : 'Object States'}</span>
+                      </span>
+                      <ChevronDown
+                        size={14}
+                        className={`transition-transform ${showMotionsDrawer ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+                    {showMotionsDrawer && (
+                      <div className="p-2.5 pt-1 border-t border-[#365B43]/50">
+                        <CastMotionsPanel
+                          store={store}
+                          focusedTarget={effectiveTarget}
+                          selectedEntity={currentEntity}
+                          auditionSlot={auditionSlot}
+                          auditionPresetId={auditionPresetId}
+                          auditionPropItemId={auditionPropItemId}
+                          auditionPropGrip={auditionPropGrip}
+                          isAuditionPlaying={auditionSlot !== 'idle'}
+                          onSelectMotionToAudition={(slot, presetId, propId, grip) => {
+                            clearCueTimers();
+                            setAuditionSlot(slot);
+                            setAuditionPresetId(presetId);
+                            setAuditionLoop(true);
+                            setMotionPlayNonce((n) => n + 1);
+                            setAuditionPropItemId(propId);
+                            setAuditionPropGrip(grip);
+                          }}
+                          onStopAudition={() => {
+                            clearCueTimers();
+                            setAuditionSlot('idle');
+                            setAuditionPresetId(undefined);
+                            setAuditionPropItemId(null);
+                            setAuditionLoop(true);
+                          }}
+                          onChangeAuditionProp={(itemId) => setAuditionPropItemId(itemId)}
+                          onChangeAuditionGrip={(grip) => setAuditionPropGrip(grip)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
-                {activeSection === 'behavior' && (
+              {/* TAB 3: BEHAVIOR & SKILLS */}
+              {cardTab === 'behavior' && (
+                <div className="space-y-3">
                   <CastBehaviorPanel
                     store={store}
                     focusedTarget={effectiveTarget}
                     selectedEntity={currentEntity}
                     onRehearseCard={triggerRehearsalCard}
                   />
-                )}
-              </div>
-            </>
-          )}
-        </aside>
-      )}
 
-      {/* 5. Bottom-Center Test in Game Primary CTA */}
-      <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-20 hidden sm:flex items-center">
-        <button
-          type="button"
-          onClick={() => store.setIsPlaying(true)}
-          className="pointer-events-auto inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#F3C454] hover:bg-[#FDE047] text-[#171C18] text-xs font-black shadow-xl transition-transform hover:scale-[1.03] active:scale-[0.98]"
-        >
-          <Play size={14} fill="currentColor" />
-          <span>Test in Game</span>
-        </button>
+                  {hasSkillsSupport && (
+                    <div className="rounded-2xl bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43] overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setShowSkillsDrawer((v) => !v)}
+                        className="w-full px-3 py-2 flex items-center justify-between text-xs font-black uppercase tracking-wider text-slate-900 dark:text-[#F3C454]"
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <Sparkles size={13} />
+                          <span>Special Skills &amp; Abilities</span>
+                        </span>
+                        <ChevronDown
+                          size={14}
+                          className={`transition-transform ${showSkillsDrawer ? 'rotate-180' : ''}`}
+                        />
+                      </button>
+                      {showSkillsDrawer && (
+                        <div className="p-2.5 pt-1 border-t border-[#365B43]/50">
+                          <CastSkillsPanel
+                            store={store}
+                            focusedTarget={effectiveTarget}
+                            selectedEntity={currentEntity}
+                            onCelebrateSkill={(slot, fxName) => {
+                              setAuditionSlot(slot);
+                              setAuditionLoop(false);
+                              setMotionPlayNonce((n) => n + 1);
+                              triggerFx(fxName);
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </aside>
       </div>
 
-      {/* Modals */}
+      {/* Dual Split-Screen Maker Portal (Character vs Creature) */}
+      <CharacterOrCreaturePortalModal
+        open={showingMakerPortal}
+        onClose={() => setShowingMakerPortal(false)}
+        onChooseCharacter={() => {
+          setShowingMakerPortal(false);
+          store.openCharacterMaker();
+        }}
+        onChooseCreature={() => {
+          setShowingMakerPortal(false);
+          store.openMonsterMaker();
+        }}
+        onSkipToPopulate={() => {
+          setShowingMakerPortal(false);
+          setShowingAdd(true);
+        }}
+      />
+
+      {/* Add Preset Character / Creature / Object Modal */}
       {showingAdd && (
         <AddEntityModal
           savedMonsters={currentProject.customMonsters}

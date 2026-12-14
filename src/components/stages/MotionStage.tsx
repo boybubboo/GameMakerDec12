@@ -10,11 +10,13 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleDot,
   Compass,
   Copy,
+  Eye,
   Film,
   FlipHorizontal2,
   Ghost,
@@ -132,6 +134,7 @@ import { MotionBrowserPanel } from '../motion/MotionBrowserPanel';
 import { ContextualObjectMotionsPanel } from '../motion/ContextualObjectMotionsPanel';
 import { VoiceLipSyncStage } from '../motion/VoiceLipSyncStage';
 import { MultiFootedMotionStudio } from '../motion/MultiFootedMotionStudio';
+import { MotionBoneSilhouettePicker } from '../motion/MotionBoneSilhouettePicker';
 import { PropPlacementPanel } from '../logic/PropPlacementPanel';
 import { HandPoseControlsCard, type HandEditTarget } from '../motion/HandPoseControlsCard';
 import {
@@ -796,6 +799,15 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
   const [toast, setToast] = useState<string | null>(null);
   const [draggingKeyframeId, setDraggingKeyframeId] = useState<string | null>(null);
   const keyframeDragRef = useRef<{ id: string; startX: number; moved: boolean } | null>(null);
+
+  // Contextual Progressive-Disclosure UI state (keeps frame 1 clean while preserving 100% of pro tools)
+  const [showImportDrawer, setShowImportDrawer] = useState(false);
+  const [showPropsPopover, setShowPropsPopover] = useState(false);
+  const [showViewPopover, setShowViewPopover] = useState(false);
+  const [showGizmoPopover, setShowGizmoPopover] = useState(false);
+  const [showTimelineProTools, setShowTimelineProTools] = useState(false);
+  const [showHandProSection, setShowHandProSection] = useState(false);
+  const [showSlotsProSection, setShowSlotsProSection] = useState(false);
 
   // Chained Logic Motions Inspector state
   const [activeChainPresetId, setActiveChainPresetId] = useState<string>(BUILT_IN_LOGIC_CHAINS[0].id);
@@ -2947,27 +2959,50 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
 
   const hasRig = Boolean(selectedActor && effectiveRig);
 
+  const isCombosGroup =
+    studioMode === 'chain' || studioMode === 'contexts' || studioMode === 'actions';
+  const isAnimateGroup = studioMode === 'pose' || studioMode === 'gait';
+
   return (
     <div className="h-full w-full flex flex-col overflow-hidden">
-      {/* TOP MOTION STUDIO HEADER BAR */}
+      {/* Hidden File Inputs Always Mounted for Character GLB & Hand Prop GLB Imports */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".glb,.gltf"
+        className="hidden"
+        onChange={(e) => {
+          void handleUploadGlb(e.target.files);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={propImportInputRef}
+        type="file"
+        accept=".glb,.gltf"
+        className="hidden"
+        onChange={(e) => void handleImportPropGlb(e)}
+      />
+
+      {/* TOP MOTION STUDIO HEADER BAR — Clean Apple GarageBand / Tactile Skeuomorphic Strip */}
       <div
-        className={`shrink-0 mx-2.5 mt-2.5 sm:mx-3 flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-2xl ${EMBOSSED_PANEL_CLASS}`}
+        className={`shrink-0 mx-2.5 mt-2.5 sm:mx-3 flex flex-wrap items-center justify-between gap-2.5 px-4 py-2 rounded-2xl ${EMBOSSED_PANEL_CLASS}`}
       >
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <div className="flex items-center gap-2 pr-2.5 border-r border-[#365B43]/50">
-            <DrawnMotionIcon size={18} className="shrink-0" />
-            <span className="text-sm font-black tracking-tight whitespace-nowrap text-slate-900 dark:text-white">
+        {/* Left: Brand + Two-Footed / Multi-Footed Hardware Switch */}
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 pr-2.5 border-r-2 border-[#365B43]/60">
+            <DrawnMotionIcon size={19} className="shrink-0 text-[#D99B26] dark:text-[#F3C454]" />
+            <span className="text-sm font-black uppercase tracking-wider whitespace-nowrap text-slate-900 dark:text-white">
               Motion Maker
             </span>
           </div>
 
-          {/* Contextual Two-Footed vs Multi-Footed Creature Switcher */}
           <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
             <button
               type="button"
               onClick={() => setRigFootedMode('twoFooted')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-extrabold inline-flex items-center gap-1 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${
-                rigFootedMode === 'twoFooted' ? EMBOSSED_TAB_GREEN : EMBOSSED_TAB_DARKER
+              className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${EMBOSSED_TAB_BASE} ${
+                rigFootedMode === 'twoFooted' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
               }`}
             >
               <span>🧍 Two-Footed</span>
@@ -2978,171 +3013,189 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                 setIsPlaying(false);
                 setRigFootedMode('multiFooted');
               }}
-              className={`px-2.5 py-1 rounded-lg text-xs font-extrabold inline-flex items-center gap-1 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${
-                rigFootedMode === 'multiFooted' ? EMBOSSED_TAB_GREEN : EMBOSSED_TAB_DARKER
+              className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${EMBOSSED_TAB_BASE} ${
+                rigFootedMode === 'multiFooted' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
               }`}
             >
               <span>🐾 Multi-Footed</span>
             </button>
           </div>
 
+          {/* 3 Friendly Task Tabs for Two-Footed Characters */}
           {rigFootedMode === 'twoFooted' && (
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
-            {selectedAsset && (
+            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isAnimateGroup) setStudioMode('pose');
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${EMBOSSED_TAB_BASE} ${
+                  isAnimateGroup ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
+                }`}
+              >
+                <KeyRound size={13} />
+                <span>Animate</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => {
                   setIsPlaying(false);
-                  setStudioMode('gait');
+                  setCompareOriginal(false);
+                  if (!isCombosGroup) {
+                    setStudioMode('chain');
+                    setChainPlaying(false);
+                  }
                 }}
-                className={`px-2.5 py-1 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${
-                  studioMode === 'gait' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
+                className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${EMBOSSED_TAB_BASE} ${
+                  isCombosGroup ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
                 }`}
               >
-                <SlidersHorizontal size={12} />
-                <span>Base Gait</span>
+                <Link2 size={13} />
+                <span>Combos &amp; Props</span>
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setStudioMode('pose')}
-              className={`px-2.5 py-1 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${
-                studioMode === 'pose' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
-              }`}
-            >
-              <KeyRound size={12} />
-              <span>Keyframe Motion</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsPlaying(false);
-                setCompareOriginal(false);
-                setStudioMode('chain');
-                setChainPlaying(false);
-                if (chainSteps.some((s) => s.slot === 'drink')) {
-                  setContextProps((p) => ({
-                    ...p,
-                    ...getRecommendedPropsForSlot('drink'),
-                    inventoryItemId: null,
-                  }));
-                }
-              }}
-              className={`px-2.5 py-1 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${
-                studioMode === 'chain' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
-              }`}
-            >
-              <Link2 size={12} />
-              <span>Logic Chains</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsPlaying(false);
-                setStudioMode('actions');
-              }}
-              className={`px-2.5 py-1 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${
-                studioMode === 'actions' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
-              }`}
-            >
-              <Zap size={12} />
-              <span>Hero Actions</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsPlaying(false);
-                setStudioMode('contexts');
-              }}
-              className={`px-2.5 py-1 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${
-                studioMode === 'contexts' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
-              }`}
-            >
-              <Boxes size={12} />
-              <span>Object Contexts</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsPlaying(false);
-                setStudioMode('voice');
-              }}
-              className={`px-2.5 py-1 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${
-                studioMode === 'voice' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
-              }`}
-            >
-              <Mic size={12} />
-              <span>Voice</span>
-            </button>
-          </div>
-          )}
 
-          {rigFootedMode === 'twoFooted' && hasRig && studioMode === 'pose' && (
-            <button
-              type="button"
-              onClick={handleStartNewBlankAnimation}
-              title="Start new clear animation (3.0s default, keeps current character)"
-              aria-label="Start new clear animation"
-              className={`p-1.5 rounded-lg inline-flex items-center justify-center shrink-0 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
-            >
-              <Plus size={15} />
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPlaying(false);
+                  setStudioMode('voice');
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${EMBOSSED_TAB_BASE} ${
+                  studioMode === 'voice' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
+                }`}
+              >
+                <Mic size={13} />
+                <span>Voice</span>
+              </button>
+            </div>
           )}
+        </div>
 
-          {rigFootedMode === 'twoFooted' && hasRig && studioMode === 'pose' && (
-            <input
-              type="text"
-              value={draft.name}
-              onChange={(e) => setDraft((prev) => ({ ...prev, name: e.target.value }))}
-              aria-label="Custom move name"
-              placeholder="Variation name"
-              className="w-40 sm:w-48 px-2.5 py-1.5 rounded-lg bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] text-xs font-bold text-slate-900 dark:text-white"
-            />
-          )}
-
+        {/* Right: Clean Contextual Feedback + AI + Single Primary Save/Assign CTA */}
+        <div className="flex flex-wrap items-center gap-2">
           {toast && studioMode !== 'actions' && (
-            <span className="text-xs font-bold text-[#2BB673] inline-flex items-center gap-1 whitespace-nowrap">
+            <span className="px-2.5 py-1 rounded-xl bg-[#2BB673]/20 border border-[#2BB673]/50 text-xs font-extrabold text-[#15803D] dark:text-[#6EE7B7] inline-flex items-center gap-1 whitespace-nowrap">
               <Check size={13} />
               <span>{toast}</span>
             </span>
           )}
-        </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {rigFootedMode === 'multiFooted' ? (
-            <span className="text-xs font-bold text-[#41644D] dark:text-[#9CB8A5]">
-              Multi-Footed Creature Motion &amp; Specials Studio
-            </span>
-          ) : studioMode === 'actions' ? (
-            <span className="text-xs font-bold text-[#41644D] dark:text-[#9CB8A5] tabular-nums">
-              {store.currentProject?.enabledActions.length ?? 0} hero moves enabled
-            </span>
-          ) : studioMode === 'voice' ? (
-            <span className="text-xs font-bold text-[#41644D] dark:text-[#9CB8A5]">
-              Lip-Sync &amp; Facial Voice Studio
-            </span>
-          ) : hasRig && studioMode === 'chain' ? (
+          {rigFootedMode === 'twoFooted' && (
             <>
               <button
                 type="button"
-                onClick={() => setMotionBrowserOpen(true)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap normal-case ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARK}`}
+                onClick={() => requestOpenContextualAiModal('motion')}
+                title="Generate or refine motion with AI"
+                className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
               >
-                <LayoutGrid size={12} />
-                <span>Motion Browser</span>
+                <Wand2 size={13} />
+                <span>AI Motion</span>
               </button>
-              <button
-                type="button"
-                onClick={handleSaveCurrentChainSequence}
-                className={`px-3 py-1.5 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap normal-case ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
-              >
-                <Save size={12} />
-                <span>Save Sequence</span>
-              </button>
+
+              {hasRig && studioMode === 'pose' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const assignPreset = buildFinalizedDraft(
+                      savedPresetId ?? uid(),
+                      draft.name
+                    );
+                    setDraft(assignPreset);
+                    setSavedPresetId(assignPreset.id);
+                    setIsDirtyPose(false);
+                    if (selectedActor) {
+                      void store.saveUniversalMotionPreset(
+                        assignPreset,
+                        selectedActor.target,
+                        selectedAsset ?? undefined
+                      );
+                    }
+                    setAssignModalInitialSlot(draft.slot);
+                    setAssignModalOpen(true);
+                  }}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
+                >
+                  <Star size={13} className={isCurrentDefault ? 'fill-current' : ''} />
+                  <span>Save &amp; Use Move</span>
+                </button>
+              )}
+
+              {hasRig && studioMode === 'gait' && (
+                <button
+                  type="button"
+                  onClick={handleSaveGaitDefault}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
+                >
+                  <Save size={13} />
+                  <span>
+                    Save {SLOT_OPTIONS.find((s) => s.slot === draft.slot)?.short} Feel
+                  </span>
+                </button>
+              )}
+
+              {hasRig && studioMode === 'chain' && (
+                <button
+                  type="button"
+                  onClick={handleSaveCurrentChainSequence}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
+                >
+                  <Save size={13} />
+                  <span>Save Combo</span>
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* CONTEXTUAL SUB-BAR WHEN IN "COMBOS & PROPS" */}
+      {rigFootedMode === 'twoFooted' && isCombosGroup && (
+        <div
+          className={`shrink-0 mx-2.5 mt-2 sm:mx-3 px-3.5 py-1.5 rounded-2xl flex flex-wrap items-center justify-between gap-2 ${EMBOSSED_PANEL_CLASS}`}
+        >
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
+            <button
+              type="button"
+              onClick={() => {
+                setStudioMode('chain');
+                setChainPlaying(false);
+              }}
+              className={`px-3 py-1 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 ${EMBOSSED_TAB_BASE} ${
+                studioMode === 'chain' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
+              }`}
+            >
+              <Link2 size={12} />
+              <span>Move Chains</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setStudioMode('contexts')}
+              className={`px-3 py-1 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 ${EMBOSSED_TAB_BASE} ${
+                studioMode === 'contexts' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
+              }`}
+            >
+              <Boxes size={12} />
+              <span>Object Interactions</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setStudioMode('actions')}
+              className={`px-3 py-1 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 ${EMBOSSED_TAB_BASE} ${
+                studioMode === 'actions' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
+              }`}
+            >
+              <Zap size={12} />
+              <span>Hero Action Controls</span>
+            </button>
+          </div>
+
+          {studioMode === 'chain' && hasRig && (
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleAutoSmoothAllSeams}
-                className={`px-3 py-1.5 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap normal-case ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
               >
                 <Wand2 size={12} />
                 <span>Auto-Smooth Seams</span>
@@ -3158,167 +3211,15 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                     BUILT_IN_LOGIC_CHAINS[0];
                   handleLoadChainPreset(orig);
                 }}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARKER}`}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARKER}`}
               >
-                <RotateCcw size={12} />
-                <span>Reset Chain</span>
-              </button>
-            </>
-          ) : hasRig && studioMode === 'gait' ? (
-            <>
-              <button
-                type="button"
-                onClick={handleSaveGaitDefault}
-                className={`px-3.5 py-1.5 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap normal-case ${EMBOSSED_TAB_BASE} ${
-                  gaitDirty ? EMBOSSED_TAB_GREEN : EMBOSSED_TAB_YELLOW
-                }`}
-              >
-                <Star size={12} className="fill-current" />
-                <span>
-                  Save Default {SLOT_OPTIONS.find((s) => s.slot === draft.slot)?.short}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={handleResetSlotGait}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARKER}`}
-              >
-                <RotateCcw size={12} />
+                <RotateCcw size={11} />
                 <span>Reset</span>
               </button>
-            </>
-          ) : hasRig && studioMode === 'pose' ? (
-            <>
-              <button
-                type="button"
-                onClick={() => setCompareOriginal((v) => !v)}
-                title="Compare built-in original sequence side-by-side in preview against your variation"
-                className={`px-2.5 py-1.5 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${
-                  compareOriginal ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARK
-                }`}
-              >
-                <GitCompare size={13} />
-                <span>{compareOriginal ? 'Viewing Original' : 'Compare Original'}</span>
-              </button>
-
-              {savedPresetId && (
-                <button
-                  type="button"
-                  onClick={handleSaveOverwrite}
-                  className={`px-3 py-1.5 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
-                >
-                  <Save size={13} />
-                  <span>Save</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={handleSaveAsNew}
-                className={`px-3 py-1.5 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${
-                  savedPresetId ? EMBOSSED_TAB_DARK : EMBOSSED_TAB_YELLOW
-                }`}
-              >
-                <Plus size={13} />
-                <span>{savedPresetId ? 'Save Variation' : 'Save Preset'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const assignPreset = buildFinalizedDraft(
-                    savedPresetId ?? uid(),
-                    draft.name
-                  );
-                  if (!savedPresetId) {
-                    setDraft(assignPreset);
-                    setSavedPresetId(assignPreset.id);
-                    setIsDirtyPose(false);
-                  }
-                  setAssignModalInitialSlot(draft.slot);
-                  setAssignModalOpen(true);
-                }}
-                className={`px-3 py-1.5 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
-              >
-                <Star size={12} className={isCurrentDefault ? 'fill-current' : ''} />
-                <span>Assign</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => requestOpenContextualAiModal('motion')}
-                title="AI Motion Generator"
-                className={`px-2.5 py-1.5 rounded-lg text-xs inline-flex items-center gap-1 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
-              >
-                <Wand2 size={12} />
-                <Sparkles size={10} />
-                <span>AI</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={boneNames.length === 0}
-                onClick={() => handleCaptureSavedPose('')}
-                title="Capture the current joint positions as a reusable thumbnail in Saved Poses"
-                className={`px-2.5 py-1.5 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 normal-case ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARK}`}
-              >
-                <Camera size={12} />
-                <span>Pose</span>
-              </button>
-            </>
-          ) : null}
-
-          {rigFootedMode === 'twoFooted' && studioMode !== 'actions' && studioMode !== 'chain' && studioMode !== 'voice' && (
-            <>
-              {hasRig && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setMotionBrowserOpen(true)}
-                    title="Browse categorized motions with animated thumbnails, bulk Mixamo import, and saved sequences"
-                    className={`px-2.5 py-1.5 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap normal-case ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARK}`}
-                  >
-                    <LayoutGrid size={12} className="text-[#B87D14] dark:text-[#F3C454]" />
-                    <span>Motion Browser</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMixamoInitialSlot(null);
-                      setMixamoInitialMode('bulk');
-                      setMixamoModalOpen(true);
-                    }}
-                    title="Import one or many Mixamo .fbx / .glb clips into your universal motion library"
-                    className={`px-2.5 py-1.5 rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap normal-case ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARK}`}
-                  >
-                    <Film size={12} className="text-[#B87D14] dark:text-[#F3C454]" />
-                    <span>Mixamo Import</span>
-                  </button>
-                </>
-              )}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".glb,.gltf"
-                className="hidden"
-                onChange={(e) => {
-                  void handleUploadGlb(e.target.files);
-                  e.target.value = '';
-                }}
-              />
-              <button
-                type="button"
-                disabled={uploading}
-                onClick={() => fileInputRef.current?.click()}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARKER}`}
-              >
-                <Upload size={12} className="text-[#B87D14] dark:text-[#F3C454]" />
-                <span>{uploading ? 'Loading…' : 'Import GLB'}</span>
-              </button>
-            </>
+            </div>
           )}
         </div>
-      </div>
+      )}
 
       {rigFootedMode === 'multiFooted' ? (
         <MultiFootedMotionStudio store={store} />
@@ -3376,8 +3277,17 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
             </div>
             <h2 className="text-xl font-black tracking-tight">Universal Motion Studio</h2>
             <p className="text-sm text-[#41644D] dark:text-[#9CB8A5]">
-              Load premade animations for Heroes, NPCs, Buddy Partners, and Dragons/Bosses or import a .glb model.
+              Pick a character or import a 3D .glb model to start animating.
             </p>
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => fileInputRef.current?.click()}
+              className={`px-4 py-2 rounded-xl text-xs font-black uppercase inline-flex items-center gap-1.5 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
+            >
+              <Upload size={14} />
+              <span>{uploading ? 'Loading…' : 'Import .GLB Character'}</span>
+            </button>
             {uploadErr && (
               <div className="px-3 py-2 rounded-xl bg-[#F2545B]/15 text-[#F2545B] text-xs font-semibold">
                 {uploadErr}
@@ -3389,7 +3299,7 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
         <>
           {/* MAIN 3-COLUMN WORKSPACE */}
           <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden maker-scroll">
-        {/* LEFT SIDEBAR: AI CREATOR OR ACTOR PICKER + REVEALED MOVES + SAVED POSES */}
+        {/* LEFT SIDEBAR: CHARACTER + MOVES (WITH BOLD BLACK-ON-YELLOW ALL-CAPS HEADERS) */}
         {aiPanelState.isOpen ? (
           <aside
             className={`w-full lg:w-72 xl:w-80 shrink-0 lg:my-3 lg:ml-3 lg:h-[calc(100%-1.5rem)] lg:min-h-0 rounded-2xl overflow-hidden flex flex-col ${EMBOSSED_PANEL_CLASS}`}
@@ -3403,782 +3313,630 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
           </aside>
         ) : (
         <aside
-          className={`w-full lg:w-72 xl:w-80 shrink-0 lg:my-3 lg:ml-3 lg:h-[calc(100%-1.5rem)] lg:overflow-y-auto maker-scroll rounded-2xl p-3.5 space-y-3.5 ${EMBOSSED_PANEL_CLASS}`}
+          className={`w-full lg:w-72 xl:w-80 shrink-0 lg:my-3 lg:ml-3 lg:h-[calc(100%-1.5rem)] lg:overflow-y-auto maker-scroll rounded-2xl p-3 space-y-3.5 ${EMBOSSED_PANEL_CLASS}`}
         >
-          {/* Category Filter Tabs + Character Picker */}
-          <div className="space-y-2">
-            <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
-              {CATEGORY_TABS.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => {
-                    setCategoryFilter(cat.id);
-                    if (cat.id !== 'all' && selectedActor.category !== cat.id) {
-                      const firstInCat = studioActors.find((a) => a.category === cat.id);
-                      if (firstInCat) {
-                        setSelectedActorId(firstInCat.id);
-                        store.setMotionActorTarget(firstInCat.target);
+          {/* SECTION 1: CHARACTER */}
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+                CHARACTER
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowImportDrawer((v) => !v)}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold inline-flex items-center gap-1 ${EMBOSSED_TAB_BASE} ${
+                  showImportDrawer ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARK
+                }`}
+                title="Import Mixamo clips, .GLB models, or open full Motion Browser"
+              >
+                <Upload size={11} />
+                <span>Import / Library</span>
+                <ChevronDown
+                  size={11}
+                  className={`transition-transform ${showImportDrawer ? 'rotate-180' : ''}`}
+                />
+              </button>
+            </div>
+
+            <div className="p-2.5 rounded-b-2xl rounded-tr-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2">
+              {/* Collapsible Import & Motion Library Drawer */}
+              {showImportDrawer && (
+                <div className="p-2 rounded-xl bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#F3C454]/70 space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowImportDrawer(false);
+                      setMotionBrowserOpen(true);
+                    }}
+                    className={`w-full px-2.5 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center justify-between ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <LayoutGrid size={13} />
+                      <span>Motion Library Browser</span>
+                    </span>
+                    <ChevronRight size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowImportDrawer(false);
+                      setMixamoInitialSlot(null);
+                      setMixamoInitialMode('bulk');
+                      setMixamoModalOpen(true);
+                    }}
+                    className={`w-full px-2.5 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARK}`}
+                  >
+                    <Film size={13} className="text-[#F3C454]" />
+                    <span>Import Mixamo (.FBX / .GLB)</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={uploading}
+                    onClick={() => {
+                      setShowImportDrawer(false);
+                      fileInputRef.current?.click();
+                    }}
+                    className={`w-full px-2.5 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARK}`}
+                  >
+                    <Upload size={13} className="text-[#2BB673]" />
+                    <span>{uploading ? 'Loading…' : 'Import 3D Model (.GLB)'}</span>
+                  </button>
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-1">
+                {CATEGORY_TABS.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      setCategoryFilter(cat.id);
+                      if (cat.id !== 'all' && selectedActor.category !== cat.id) {
+                        const firstInCat = studioActors.find((a) => a.category === cat.id);
+                        if (firstInCat) {
+                          setSelectedActorId(firstInCat.id);
+                          store.setMotionActorTarget(firstInCat.target);
+                        }
+                      }
+                    }}
+                    className={`px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wide transition-colors whitespace-nowrap shrink-0 ${
+                      categoryFilter === cat.id
+                        ? 'bg-[#F3C454] text-[#171C18] border border-[#2F503B]'
+                        : 'text-[#41644D] dark:text-[#9CB8A5] hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="p-2 rounded-xl bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43] space-y-1">
+                <select
+                  value={selectedActor.id}
+                  onChange={(e) => {
+                    const found = studioActors.find((a) => a.id === e.target.value);
+                    if (found) {
+                      setSelectedActorId(found.id);
+                      store.setMotionActorTarget(found.target);
+                      if (found.target.kind === 'customAsset') {
+                        store.setMotionAssetId(found.target.assetId);
                       }
                     }
                   }}
-                  className={`px-2 py-1 rounded-lg text-[10px] font-extrabold transition-colors whitespace-nowrap shrink-0 ${
-                    categoryFilter === cat.id
-                      ? 'bg-[#F3C454] text-[#171C18] border border-[#2F503B]'
-                      : 'text-[#41644D] dark:text-[#9CB8A5] hover:text-slate-900 dark:hover:text-white'
-                  }`}
+                  aria-label="Select character or creature"
+                  className="w-full bg-transparent text-xs font-black focus:outline-none cursor-pointer text-slate-900 dark:text-white"
                 >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="p-2.5 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-1">
-              <select
-                value={selectedActor.id}
-                onChange={(e) => {
-                  const found = studioActors.find((a) => a.id === e.target.value);
-                  if (found) {
-                    setSelectedActorId(found.id);
-                    store.setMotionActorTarget(found.target);
-                    if (found.target.kind === 'customAsset') {
-                      store.setMotionAssetId(found.target.assetId);
-                    }
-                  }
-                }}
-                aria-label="Select character or creature"
-                className="w-full bg-transparent text-xs font-extrabold focus:outline-none cursor-pointer text-slate-900 dark:text-white"
-              >
-                {filteredActors.map((act) => (
-                  <option key={act.id} value={act.id} className="bg-white dark:bg-[#15251B]">
-                    {act.label}
-                  </option>
-                ))}
-              </select>
-              <div className="flex items-center justify-between gap-2 text-[10px] text-[#41644D] dark:text-[#9CB8A5] tabular-nums">
-                <span className="truncate">{selectedActor.subtitle || selectedActor.category}</span>
-                {selectedAsset && (
-                  <button
-                    type="button"
-                    onClick={() => store.setShowingAssetVault(true)}
-                    className="text-[#B87D14] dark:text-[#F3C454] font-bold hover:underline shrink-0"
-                  >
-                    Rig
-                  </button>
-                )}
+                  {filteredActors.map((act) => (
+                    <option key={act.id} value={act.id} className="bg-white dark:bg-[#15251B]">
+                      {act.label}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex items-center justify-between gap-2 text-[10px] font-bold text-[#41644D] dark:text-[#9CB8A5]">
+                  <span className="truncate">{selectedActor.subtitle || selectedActor.category}</span>
+                  {selectedAsset && (
+                    <button
+                      type="button"
+                      onClick={() => store.setShowingAssetVault(true)}
+                      className="text-[#B87D14] dark:text-[#F3C454] font-black hover:underline shrink-0"
+                    >
+                      Rig Setup
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>
 
           {studioMode === 'chain' ? (
-            <div className="space-y-4">
-              {/* Save Sequence Metadata */}
-              <div className="p-2.5 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2">
-                <div className="text-[11px] font-bold text-[#41644D] dark:text-[#9CB8A5]">
-                  Sequence Name &amp; Category
-                </div>
-                <input
-                  type="text"
-                  value={chainSequenceName}
-                  onChange={(e) => setChainSequenceName(e.target.value)}
-                  placeholder="e.g. Tavern Drink & Wave"
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#E6F0E4] dark:bg-[#1B2F23] border-2 border-[#365B43] text-xs font-bold text-slate-900 dark:text-white"
-                />
-                <div className="flex items-center gap-1.5">
-                  <select
-                    value={chainSequenceCategory}
-                    onChange={(e) => setChainSequenceCategory(e.target.value as MotionLibraryCategory)}
-                    aria-label="Sequence category"
-                    className="flex-1 px-2 py-1.5 rounded-lg bg-[#E6F0E4] dark:bg-[#1B2F23] border-2 border-[#365B43] text-xs font-semibold text-slate-900 dark:text-white"
-                  >
-                    {MOTION_LIBRARY_CATEGORIES.map((c) => (
-                      <option key={c.id} value={c.id} className="bg-white dark:bg-[#15251B]">
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={handleSaveCurrentChainSequence}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs inline-flex items-center gap-1 shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
-                  >
-                    <Save size={11} />
-                    <span>Save</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Saved Custom Motion Sequences */}
-              {(store.currentProject?.motionSequences ?? []).length > 0 && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-[#41644D] dark:text-[#9CB8A5]">
-                    <span>Saved Sequences ({(store.currentProject?.motionSequences ?? []).length})</span>
-                    <span className="text-[10px] text-[#2BB673]">Logic Ready</span>
-                  </div>
-                  <div className="space-y-1.5 max-h-40 overflow-y-auto maker-scroll pr-0.5">
-                    {(store.currentProject?.motionSequences ?? []).map((seq) => {
-                      const active = activeChainPresetId === seq.id;
-                      return (
-                        <div
-                          key={seq.id}
-                          className={`p-2 rounded-xl border-2 transition-colors flex items-start justify-between gap-1.5 ${
-                            active
-                              ? 'border-[#F3C454] bg-[#F3C454]/15'
-                              : 'border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14]'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleLoadChainPreset(seq)}
-                            className="min-w-0 flex-1 text-left"
-                          >
-                            <div className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-                              {seq.name}
-                            </div>
-                            <div className="text-[10px] text-[#41644D] dark:text-[#9CB8A5] truncate">
-                              {seq.steps.length} steps · {seq.category}
-                            </div>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              store.deleteMotionSequence(seq.id);
-                              flashToast(`Deleted sequence "${seq.name}"`);
-                            }}
-                            title="Delete saved sequence"
-                            className="p-1 rounded text-[#41644D] dark:text-[#9CB8A5] hover:text-[#F2545B]"
-                          >
-                            <Trash2 size={11} />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Built-in Chained Logic Presets */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-bold text-[#41644D] dark:text-[#9CB8A5]">
-                  <span>Chained Logic Presets ({BUILT_IN_LOGIC_CHAINS.length})</span>
-                  <span className="text-[10px] text-[#B87D14] dark:text-[#F3C454]">Load Sequence</span>
-                </div>
-                <div className="space-y-1.5 max-h-44 overflow-y-auto maker-scroll pr-0.5">
-                  {BUILT_IN_LOGIC_CHAINS.map((preset) => {
-                    const active = activeChainPresetId === preset.id;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => handleLoadChainPreset(preset)}
-                        className={`w-full text-left p-2.5 rounded-xl border-2 transition-colors ${
-                          active
-                            ? 'border-[#F3C454] bg-[#F3C454]/15'
-                            : 'border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] hover:border-[#F3C454]/60'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-                            {preset.name}
-                          </span>
-                          <span className="text-[10px] font-bold text-[#B87D14] dark:text-[#F3C454] shrink-0">
-                            {preset.steps.length} steps
-                          </span>
-                        </div>
-                        <p className="mt-1 text-[10px] text-[#41644D] dark:text-[#9CB8A5] leading-snug line-clamp-2">
-                          {preset.description}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Active Chain Step Builder */}
-              <div className="space-y-2 pt-3 border-t border-[#365B43]/50">
-                <div className="flex items-center justify-between text-[11px] font-bold text-[#41644D] dark:text-[#9CB8A5]">
-                  <span>Active Chain Sequence ({chainSteps.length})</span>
-                  <span className="text-[10px] tabular-nums">{chainTotalDuration.toFixed(1)}s loop</span>
-                </div>
-                <div className="space-y-1.5 max-h-64 overflow-y-auto maker-scroll pr-0.5">
-                  {chainSteps.map((step, idx) => {
-                    const isCur = idx === safeChainActiveIndex;
-                    return (
-                      <div
-                        key={step.id}
-                        className={`p-2 rounded-xl border-2 transition-colors ${
-                          isCur
-                            ? 'border-[#F3C454] bg-[#F3C454]/15'
-                            : 'border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setChainCursor({ activeIndex: idx, stepElapsed: 0 })}
-                            className="min-w-0 flex-1 text-left"
-                          >
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className={`w-4 h-4 rounded-md text-[10px] font-black inline-flex items-center justify-center shrink-0 ${
-                                  isCur
-                                    ? 'bg-[#F3C454] text-[#171C18]'
-                                    : 'bg-[#E6F0E4] dark:bg-[#1B2F23] text-[#41644D] dark:text-[#9CB8A5]'
-                                }`}
-                              >
-                                {idx + 1}
-                              </span>
-                              <span className="text-xs font-extrabold truncate text-slate-900 dark:text-white">
-                                {step.label}
-                              </span>
-                            </div>
-                            <div className="mt-0.5 pl-5 text-[10px] text-[#41644D] dark:text-[#9CB8A5] tabular-nums truncate">
-                              {step.slot} · {step.durationSec.toFixed(1)}s · blend{' '}
-                              {step.transitionBlendSec.toFixed(2)}s
-                              {step.waveOverlay ? ' · free wave' : ''}
-                            </div>
-                          </button>
-                          <div className="flex items-center gap-0.5 shrink-0">
-                            <button
-                              type="button"
-                              disabled={idx === 0}
-                              onClick={() => handleMoveChainStep(idx, -1)}
-                              title="Move step earlier"
-                              className="p-1 rounded text-[#41644D] dark:text-[#9CB8A5] hover:text-slate-900 dark:hover:text-white disabled:opacity-30"
-                            >
-                              <ArrowUp size={11} />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={idx === chainSteps.length - 1}
-                              onClick={() => handleMoveChainStep(idx, 1)}
-                              title="Move step later"
-                              className="p-1 rounded text-[#41644D] dark:text-[#9CB8A5] hover:text-slate-900 dark:hover:text-white disabled:opacity-30"
-                            >
-                              <ArrowDown size={11} />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={chainSteps.length <= 1}
-                              onClick={() => handleDeleteChainStep(idx)}
-                              title="Remove step"
-                              className="p-1 rounded text-[#41644D] dark:text-[#9CB8A5] hover:text-[#F2545B] disabled:opacity-30"
-                            >
-                              <Trash2 size={11} />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="flex items-center gap-1.5 pt-1">
-                  <select
-                    value={addChainSlot}
-                    onChange={(e) => setAddChainSlot(e.target.value as CustomClipSlot)}
-                    aria-label="Choose motion slot to append to chain"
-                    className="flex-1 min-w-0 px-2 py-1.5 rounded-lg bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] text-xs font-semibold text-slate-900 dark:text-white"
-                  >
-                    {SLOT_OPTIONS.map((opt) => (
-                      <option key={opt.slot} value={opt.slot} className="bg-white dark:bg-[#15251B]">
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => handleAddChainStep(addChainSlot)}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs inline-flex items-center gap-1 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
-                  >
-                    <Plus size={12} />
-                    <span>Add</span>
-                  </button>
-                </div>
-
-                {(store.currentProject?.customMotionLibrary ?? []).length > 0 && (
-                  <div className="flex items-center gap-1.5 pt-1">
+            <div>
+              <span className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+                COMBO CHAIN
+              </span>
+              <div className="p-2.5 rounded-b-2xl rounded-tr-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-3.5">
+                {/* Save Sequence Metadata */}
+                <div className="p-2 rounded-xl bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43] space-y-2">
+                  <input
+                    type="text"
+                    value={chainSequenceName}
+                    onChange={(e) => setChainSequenceName(e.target.value)}
+                    placeholder="Combo name (e.g. Drink & Wave)"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0F1C14] border-2 border-[#365B43] text-xs font-bold text-slate-900 dark:text-white"
+                  />
+                  <div className="flex items-center gap-1.5">
                     <select
-                      value={addChainPresetId}
-                      onChange={(e) => setAddChainPresetId(e.target.value)}
-                      aria-label="Choose Mixamo or custom library motion to append to chain"
-                      className="flex-1 min-w-0 px-2 py-1.5 rounded-lg bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] text-xs font-semibold text-slate-900 dark:text-white"
+                      value={chainSequenceCategory}
+                      onChange={(e) => setChainSequenceCategory(e.target.value as MotionLibraryCategory)}
+                      aria-label="Sequence category"
+                      className="flex-1 px-2 py-1.5 rounded-lg bg-white dark:bg-[#0F1C14] border-2 border-[#365B43] text-xs font-semibold text-slate-900 dark:text-white"
                     >
-                      <option value="" className="bg-white dark:bg-[#15251B]">Pick Library / Mixamo motion…</option>
-                      {(store.currentProject?.customMotionLibrary ?? []).map((p) => (
-                        <option key={p.id} value={p.id} className="bg-white dark:bg-[#15251B]">
-                          {p.name} ({p.duration.toFixed(1)}s)
+                      {MOTION_LIBRARY_CATEGORIES.map((c) => (
+                        <option key={c.id} value={c.id} className="bg-white dark:bg-[#15251B]">
+                          {c.label}
                         </option>
                       ))}
                     </select>
                     <button
                       type="button"
-                      disabled={!addChainPresetId}
-                      onClick={() => {
-                        const found = (store.currentProject?.customMotionLibrary ?? []).find(
-                          (p) => p.id === addChainPresetId
-                        );
-                        if (found) handleAddPresetToChain(found);
-                      }}
-                      className={`px-2.5 py-1.5 rounded-lg disabled:opacity-40 text-xs inline-flex items-center gap-1 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
+                      onClick={handleSaveCurrentChainSequence}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs inline-flex items-center gap-1 shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
                     >
-                      <Plus size={12} />
-                      <span>Clip</span>
+                      <Save size={11} />
+                      <span>Save</span>
                     </button>
                   </div>
-                )}
-              </div>
-            </div>
-          ) : (
-          <>
-          {/* Sidebar Mode Tabs: Moves & Presets | Saved Poses */}
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
-            <button
-              type="button"
-              onClick={() => setLeftSidebarTab('library')}
-              className={`py-1.5 px-2 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
-                leftSidebarTab === 'library'
-                  ? 'bg-[#F3C454] text-[#171C18] border border-[#2F503B] shadow-sm'
-                  : 'text-[#41644D] dark:text-[#9CB8A5] hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Film size={12} />
-              <span>Moves ({revealedSlots.length + savedPresets.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setLeftSidebarTab('poses')}
-              className={`py-1.5 px-2 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
-                leftSidebarTab === 'poses'
-                  ? 'bg-[#F3C454] text-[#171C18] border border-[#2F503B] shadow-sm'
-                  : 'text-[#41644D] dark:text-[#9CB8A5] hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Bookmark size={12} />
-              <span>Poses ({savedPoses.length})</span>
-            </button>
-          </div>
-
-          {leftSidebarTab === 'poses' ? (
-            <SavedPosesSidebar
-              poses={savedPoses}
-              activePoseId={activeSavedPoseId}
-              currentPosedJointCount={Object.keys(workingBones).length}
-              currentPlayheadPercent={Math.round(playhead * 100)}
-              disabled={boneNames.length === 0}
-              onCapturePose={handleCaptureSavedPose}
-              onApplyPose={handleApplySavedPose}
-              onOverwritePose={handleOverwriteSavedPose}
-              onRenamePose={handleRenameSavedPose}
-              onDeletePose={handleDeleteSavedPose}
-            />
-          ) : (
-            <div className="space-y-4">
-              {/* Built-In Procedural Templates */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-bold text-[#41644D] dark:text-[#9CB8A5]">
-                  <span>Built-In Templates ({revealedSlots.length})</span>
-                  <span className="text-[10px]">Base · Reset / Edit</span>
                 </div>
-                <div className="space-y-1.5 max-h-64 overflow-y-auto maker-scroll pr-0.5">
-                  {revealedSlots.map((meta) => {
-                    const active = draft.slot === meta.slot;
-                    const assignedId = resolvedActorLibrary.defaultSlotPresets?.[meta.slot];
-                    const assignedPreset = assignedId
-                      ? savedPresets.find((p) => p.id === assignedId)
-                      : undefined;
-                    return (
-                      <div
-                        key={meta.slot}
-                        className={`p-2 rounded-xl border-2 transition-colors ${
-                          active
-                            ? 'border-[#F3C454] bg-[#F3C454]/15'
-                            : 'border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1.5">
-                          <div className="min-w-0 flex-1">
-                            <div className="text-xs font-extrabold truncate text-slate-900 dark:text-white">
-                              {meta.label}
-                            </div>
-                            <div className="text-[10px] text-[#41644D] dark:text-[#9CB8A5] tabular-nums truncate">
-                              {assignedPreset ? `Assigned: ${assignedPreset.name}` : 'Built-in'} ·{' '}
-                              {meta.defaultDuration}s · {meta.loop ? 'Loop' : 'Once'}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            {assignedPreset && (
-                              <button
-                                type="button"
-                                onClick={() => handleSetDefaultForSlot(meta.slot, null)}
-                                title={`Restore built-in default for ${meta.label}`}
-                                className="p-1 rounded-lg bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] hover:bg-[#F59E0B]/20 text-[#41644D] dark:text-[#9CB8A5] hover:text-[#F59E0B]"
-                              >
-                                <RotateCcw size={11} />
-                              </button>
-                            )}
+
+                {/* Saved Custom Motion Sequences */}
+                {(store.currentProject?.motionSequences ?? []).length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-[#41644D] dark:text-[#9CB8A5]">
+                      Saved Combos ({(store.currentProject?.motionSequences ?? []).length})
+                    </div>
+                    <div className="space-y-1.5 max-h-36 overflow-y-auto maker-scroll pr-0.5">
+                      {(store.currentProject?.motionSequences ?? []).map((seq) => {
+                        const active = activeChainPresetId === seq.id;
+                        return (
+                          <div
+                            key={seq.id}
+                            className={`p-2 rounded-xl border-2 transition-colors flex items-start justify-between gap-1.5 ${
+                              active
+                                ? 'border-[#F3C454] bg-[#F3C454]/20'
+                                : 'border-[#365B43] bg-[#E6F0E4] dark:bg-[#15251B]'
+                            }`}
+                          >
                             <button
                               type="button"
-                              onClick={() => handleRevealPremadeSlot(meta.slot, false)}
-                              className={`px-2 py-1 rounded-lg text-[10px] whitespace-nowrap normal-case ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
+                              onClick={() => handleLoadChainPreset(seq)}
+                              className="min-w-0 flex-1 text-left"
                             >
-                              Load &amp; Edit
+                              <div className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                                {seq.name}
+                              </div>
+                              <div className="text-[10px] text-[#41644D] dark:text-[#9CB8A5] truncate">
+                                {seq.steps.length} steps · {seq.category}
+                              </div>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                store.deleteMotionSequence(seq.id);
+                                flashToast(`Deleted sequence "${seq.name}"`);
+                              }}
+                              title="Delete saved sequence"
+                              className="p-1 rounded text-[#41644D] dark:text-[#9CB8A5] hover:text-[#F2545B]"
+                            >
+                              <Trash2 size={11} />
                             </button>
                           </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
-              {/* Saved Custom Variations */}
-              <div className="space-y-2 pt-3 border-t border-[#365B43]/50">
-                <div className="flex items-center justify-between text-[11px] font-bold text-[#41644D] dark:text-[#9CB8A5]">
-                  <span>Saved Variations ({savedPresets.length})</span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleStartNewBlankAnimation}
-                      title="Start new clear 3.0s animation"
-                      className="text-[#B87D14] dark:text-[#F3C454] hover:underline inline-flex items-center gap-0.5"
-                    >
-                      <Plus size={12} />
-                      <span>New</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleCreateNewDraft(draft.slot)}
-                      className="text-[#41644D] dark:text-[#9CB8A5] hover:underline inline-flex items-center gap-0.5"
-                    >
-                      <RotateCcw size={10} />
-                      <span>Reset Slot</span>
-                    </button>
+                {/* Built-in Chained Logic Presets */}
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-[#41644D] dark:text-[#9CB8A5]">
+                    Starter Combos
+                  </div>
+                  <div className="space-y-1.5 max-h-40 overflow-y-auto maker-scroll pr-0.5">
+                    {BUILT_IN_LOGIC_CHAINS.map((preset) => {
+                      const active = activeChainPresetId === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => handleLoadChainPreset(preset)}
+                          className={`w-full text-left p-2 rounded-xl border-2 transition-colors ${
+                            active
+                              ? 'border-[#F3C454] bg-[#F3C454]/20'
+                              : 'border-[#365B43] bg-[#E6F0E4] dark:bg-[#15251B] hover:border-[#F3C454]/60'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                              {preset.name}
+                            </span>
+                            <span className="text-[10px] font-bold text-[#B87D14] dark:text-[#F3C454] shrink-0">
+                              {preset.steps.length} steps
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                {savedPresets.length === 0 ? (
-                  <div className="rounded-xl border-2 border-dashed border-[#365B43] p-3 text-[11px] text-[#41644D] dark:text-[#9CB8A5] leading-relaxed">
-                    Click <strong className="text-slate-800 dark:text-white">Load &amp; Edit</strong> on any
-                    premade move above, tweak keyframes on the timeline, then click{' '}
-                    <strong className="text-slate-800 dark:text-white">Save Preset</strong> or{' '}
-                    <strong className="text-slate-800 dark:text-white">Assign</strong>.
+                {/* Active Chain Step Builder */}
+                <div className="space-y-2 pt-2 border-t border-[#365B43]/50">
+                  <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-[#41644D] dark:text-[#9CB8A5]">
+                    <span>Steps ({chainSteps.length})</span>
+                    <span className="tabular-nums">{chainTotalDuration.toFixed(1)}s</span>
                   </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    {savedPresets.map((preset) => {
-                      const isEditing = savedPresetId === preset.id;
-                      const isDefault = resolvedActorLibrary.defaultSlotPresets?.[preset.slot] === preset.id;
-                      const slotShort =
-                        SLOT_OPTIONS.find((s) => s.slot === preset.slot)?.short ?? preset.slot;
-                      const badgeLabel = getPresetBadgeLabel(preset);
+                  <div className="space-y-1.5 max-h-56 overflow-y-auto maker-scroll pr-0.5">
+                    {chainSteps.map((step, idx) => {
+                      const isCur = idx === safeChainActiveIndex;
                       return (
                         <div
-                          key={preset.id}
+                          key={step.id}
                           className={`p-2 rounded-xl border-2 transition-colors ${
-                            isEditing
-                              ? 'border-[#F3C454] bg-[#F3C454]/15'
-                              : 'border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14]'
+                            isCur
+                              ? 'border-[#F3C454] bg-[#F3C454]/20'
+                              : 'border-[#365B43] bg-[#E6F0E4] dark:bg-[#15251B]'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-1.5">
                             <button
                               type="button"
-                              onClick={() => handleLoadPreset(preset)}
+                              onClick={() => setChainCursor({ activeIndex: idx, stepElapsed: 0 })}
                               className="min-w-0 flex-1 text-left"
                             >
-                              <div className="text-xs font-extrabold truncate">{preset.name}</div>
-                              <div className="text-[10px] text-[#41644D] dark:text-[#9CB8A5] tabular-nums">
-                                {badgeLabel} · {preset.duration.toFixed(1)}s · {preset.keyframes.length} keys
+                              <div className="flex items-center gap-1.5">
+                                <span
+                                  className={`w-4 h-4 rounded-md text-[10px] font-black inline-flex items-center justify-center shrink-0 ${
+                                    isCur
+                                      ? 'bg-[#F3C454] text-[#171C18]'
+                                      : 'bg-[#D1E2CE] dark:bg-[#0F1C14] text-[#41644D] dark:text-[#9CB8A5]'
+                                  }`}
+                                >
+                                  {idx + 1}
+                                </span>
+                                <span className="text-xs font-extrabold truncate text-slate-900 dark:text-white">
+                                  {step.label}
+                                </span>
                               </div>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleSetDefaultForSlot(preset.slot, isDefault ? null : preset.id)
-                              }
-                              title={isDefault ? 'Restore built-in default' : `Assign as default ${slotShort}`}
-                              className={`px-2 py-1 rounded-lg text-[10px] font-bold inline-flex items-center gap-1 shrink-0 border ${
-                                isDefault
-                                  ? 'bg-[#2BB673] border-[#264733] text-white'
-                                  : 'bg-[#E6F0E4] dark:bg-[#1B2F23] border-[#365B43] text-slate-800 dark:text-[#DCE8DC] hover:bg-[#F3C454] hover:text-[#171C18]'
-                              }`}
-                            >
-                              <Star size={10} className={isDefault ? 'fill-current' : ''} />
-                              <span>{isDefault ? 'Assigned' : 'Use'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeletePreset(preset.id)}
-                              title="Delete variation"
-                              className="p-1 rounded-md text-[#41644D] dark:text-[#9CB8A5] hover:text-[#F2545B] hover:bg-[#F2545B]/10 shrink-0"
-                            >
-                              <Trash2 size={12} />
-                            </button>
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => handleMoveChainStep(idx, -1)}
+                                className="p-1 rounded text-[#41644D] dark:text-[#9CB8A5] hover:text-slate-900 dark:hover:text-white disabled:opacity-30"
+                              >
+                                <ArrowUp size={11} />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === chainSteps.length - 1}
+                                onClick={() => handleMoveChainStep(idx, 1)}
+                                className="p-1 rounded text-[#41644D] dark:text-[#9CB8A5] hover:text-slate-900 dark:hover:text-white disabled:opacity-30"
+                              >
+                                <ArrowDown size={11} />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={chainSteps.length <= 1}
+                                onClick={() => handleDeleteChainStep(idx)}
+                                className="p-1 rounded text-[#41644D] dark:text-[#9CB8A5] hover:text-[#F2545B] disabled:opacity-30"
+                              >
+                                <Trash2 size={11} />
+                              </button>
+                            </div>
                           </div>
                         </div>
                       );
                     })}
                   </div>
+
+                  <div className="flex items-center gap-1.5 pt-1">
+                    <select
+                      value={addChainSlot}
+                      onChange={(e) => setAddChainSlot(e.target.value as CustomClipSlot)}
+                      aria-label="Choose motion slot to append to chain"
+                      className="flex-1 min-w-0 px-2 py-1.5 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43] text-xs font-semibold text-slate-900 dark:text-white"
+                    >
+                      {SLOT_OPTIONS.map((opt) => (
+                        <option key={opt.slot} value={opt.slot} className="bg-white dark:bg-[#15251B]">
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => handleAddChainStep(addChainSlot)}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs inline-flex items-center gap-1 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
+                    >
+                      <Plus size={12} />
+                      <span>Add</span>
+                    </button>
+                  </div>
+
+                  {(store.currentProject?.customMotionLibrary ?? []).length > 0 && (
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        value={addChainPresetId}
+                        onChange={(e) => setAddChainPresetId(e.target.value)}
+                        aria-label="Choose Mixamo or custom library motion to append to chain"
+                        className="flex-1 min-w-0 px-2 py-1.5 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43] text-xs font-semibold text-slate-900 dark:text-white"
+                      >
+                        <option value="" className="bg-white dark:bg-[#15251B]">Pick Library motion…</option>
+                        {(store.currentProject?.customMotionLibrary ?? []).map((p) => (
+                          <option key={p.id} value={p.id} className="bg-white dark:bg-[#15251B]">
+                            {p.name} ({p.duration.toFixed(1)}s)
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={!addChainPresetId}
+                        onClick={() => {
+                          const found = (store.currentProject?.customMotionLibrary ?? []).find(
+                            (p) => p.id === addChainPresetId
+                          );
+                          if (found) handleAddPresetToChain(found);
+                        }}
+                        className={`px-2.5 py-1.5 rounded-lg disabled:opacity-40 text-xs inline-flex items-center gap-1 whitespace-nowrap shrink-0 normal-case ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
+                      >
+                        <Plus size={12} />
+                        <span>Clip</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* SECTION 2: MOVES & POSES */
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+                  MOVES
+                </span>
+                <div className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setLeftSidebarTab('library')}
+                    className={`px-2.5 py-1 rounded-t-xl text-[11px] font-black uppercase tracking-wide border-2 border-b-0 ${
+                      leftSidebarTab === 'library'
+                        ? 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-slate-900 dark:text-[#F3C454]'
+                        : 'bg-transparent border-transparent text-[#41644D] dark:text-[#9CB8A5]'
+                    }`}
+                  >
+                    Clips ({revealedSlots.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLeftSidebarTab('poses')}
+                    className={`px-2.5 py-1 rounded-t-xl text-[11px] font-black uppercase tracking-wide border-2 border-b-0 ${
+                      leftSidebarTab === 'poses'
+                        ? 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-slate-900 dark:text-[#F3C454]'
+                        : 'bg-transparent border-transparent text-[#41644D] dark:text-[#9CB8A5]'
+                    }`}
+                  >
+                    Poses ({savedPoses.length})
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-b-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-3">
+                {leftSidebarTab === 'poses' ? (
+                  <SavedPosesSidebar
+                    poses={savedPoses}
+                    activePoseId={activeSavedPoseId}
+                    currentPosedJointCount={Object.keys(workingBones).length}
+                    currentPlayheadPercent={Math.round(playhead * 100)}
+                    disabled={boneNames.length === 0}
+                    onCapturePose={handleCaptureSavedPose}
+                    onApplyPose={handleApplySavedPose}
+                    onOverwritePose={handleOverwriteSavedPose}
+                    onRenamePose={handleRenameSavedPose}
+                    onDeletePose={handleDeleteSavedPose}
+                  />
+                ) : (
+                  <>
+                    {/* Active Move Name + New Blank + Quick Save */}
+                    {studioMode === 'pose' && (
+                      <div className="p-2 rounded-xl bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43] space-y-1.5">
+                        <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-[#41644D] dark:text-[#9CB8A5]">
+                          <span>Editing Move</span>
+                          <button
+                            type="button"
+                            onClick={handleStartNewBlankAnimation}
+                            className="text-[#B87D14] dark:text-[#F3C454] hover:underline inline-flex items-center gap-0.5"
+                          >
+                            <Plus size={11} />
+                            <span>New Blank</span>
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={draft.name}
+                            onChange={(e) => setDraft((prev) => ({ ...prev, name: e.target.value }))}
+                            aria-label="Custom move name"
+                            placeholder="Move name"
+                            className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0F1C14] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={savedPresetId ? handleSaveOverwrite : handleSaveAsNew}
+                            title={savedPresetId ? 'Save changes to this variation' : 'Save as new variation'}
+                            className={`px-2.5 py-1.5 rounded-lg text-xs inline-flex items-center gap-1 shrink-0 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
+                          >
+                            <Save size={12} />
+                            <span>Save</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 1-Tap Visual Move Slot Tiles */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-[#41644D] dark:text-[#9CB8A5]">
+                        <span>Tap Move to Load</span>
+                        <button
+                          type="button"
+                          onClick={() => handleCreateNewDraft(draft.slot)}
+                          className="hover:underline inline-flex items-center gap-0.5"
+                        >
+                          <RotateCcw size={10} />
+                          <span>Reset</span>
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5 max-h-64 overflow-y-auto maker-scroll pr-0.5">
+                        {revealedSlots.map((meta) => {
+                          const active = draft.slot === meta.slot && !savedPresetId;
+                          const assignedId = resolvedActorLibrary.defaultSlotPresets?.[meta.slot];
+                          const assignedPreset = assignedId
+                            ? savedPresets.find((p) => p.id === assignedId)
+                            : undefined;
+                          const cleanLabel = meta.label.replace(/\s*\(.*\)$/, '');
+                          return (
+                            <div
+                              key={meta.slot}
+                              className={`relative rounded-xl border-2 p-2 transition-all ${
+                                active || (draft.slot === meta.slot && Boolean(savedPresetId))
+                                  ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18] shadow-[0_3px_0_rgba(10,20,14,0.4)]'
+                                  : assignedPreset
+                                  ? 'bg-[#2BB673]/18 border-[#2BB673] text-slate-900 dark:text-white'
+                                  : 'bg-[#E6F0E4] dark:bg-[#15251B] border-[#365B43] text-slate-900 dark:text-white hover:border-[#F3C454]/70'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (studioMode === 'gait') {
+                                    setDraft((prev) => ({ ...prev, slot: meta.slot }));
+                                  } else if (assignedPreset) {
+                                    handleLoadPreset(assignedPreset);
+                                    setIsPlaying(assignedPreset.keyframes.length >= 2);
+                                  } else {
+                                    handleRevealPremadeSlot(meta.slot, true);
+                                  }
+                                }}
+                                className="w-full text-left"
+                              >
+                                <div className="text-xs font-black truncate leading-tight">
+                                  {cleanLabel}
+                                </div>
+                                <div className="text-[10px] font-bold opacity-75 truncate mt-0.5">
+                                  {assignedPreset
+                                    ? `★ ${assignedPreset.name}`
+                                    : `${meta.defaultDuration}s · ${meta.loop ? 'Loop' : 'Once'}`}
+                                </div>
+                              </button>
+                              {assignedPreset && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleSetDefaultForSlot(meta.slot, null);
+                                  }}
+                                  title={`Restore built-in ${cleanLabel}`}
+                                  className="absolute top-1.5 right-1.5 p-1 rounded-md bg-black/15 hover:bg-black/25"
+                                >
+                                  <RotateCcw size={10} />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Saved Custom Variations */}
+                    {savedPresets.length > 0 && (
+                      <div className="space-y-1.5 pt-2 border-t border-[#365B43]/50">
+                        <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-[#41644D] dark:text-[#9CB8A5]">
+                          <span>My Saved Moves ({savedPresets.length})</span>
+                          {savedPresetId && (
+                            <button
+                              type="button"
+                              onClick={handleSaveAsNew}
+                              className="text-[#B87D14] dark:text-[#F3C454] hover:underline"
+                            >
+                              + Duplicate
+                            </button>
+                          )}
+                        </div>
+                        <div className="space-y-1.5 max-h-44 overflow-y-auto maker-scroll pr-0.5">
+                          {savedPresets.map((preset) => {
+                            const isEditing = savedPresetId === preset.id;
+                            const isDefault =
+                              resolvedActorLibrary.defaultSlotPresets?.[preset.slot] === preset.id;
+                            const badgeLabel = getPresetBadgeLabel(preset);
+                            return (
+                              <div
+                                key={preset.id}
+                                className={`p-2 rounded-xl border-2 transition-colors flex items-center justify-between gap-1.5 ${
+                                  isEditing
+                                    ? 'border-[#F3C454] bg-[#F3C454]/20'
+                                    : 'border-[#365B43] bg-[#E6F0E4] dark:bg-[#15251B]'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    handleLoadPreset(preset);
+                                    setIsPlaying(preset.keyframes.length >= 2);
+                                  }}
+                                  className="min-w-0 flex-1 text-left"
+                                >
+                                  <div className="text-xs font-extrabold truncate">{preset.name}</div>
+                                  <div className="text-[10px] text-[#41644D] dark:text-[#9CB8A5] tabular-nums">
+                                    {badgeLabel} · {preset.duration.toFixed(1)}s
+                                  </div>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleSetDefaultForSlot(preset.slot, isDefault ? null : preset.id)
+                                  }
+                                  className={`px-2 py-1 rounded-lg text-[10px] font-black inline-flex items-center gap-1 shrink-0 border ${
+                                    isDefault
+                                      ? 'bg-[#2BB673] border-[#264733] text-white'
+                                      : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-slate-800 dark:text-[#DCE8DC] hover:bg-[#F3C454] hover:text-[#171C18]'
+                                  }`}
+                                >
+                                  <Star size={10} className={isDefault ? 'fill-current' : ''} />
+                                  <span>{isDefault ? 'Used' : 'Use'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeletePreset(preset.id)}
+                                  title="Delete variation"
+                                  className="p-1 rounded-md text-[#41644D] dark:text-[#9CB8A5] hover:text-[#F2545B] shrink-0"
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             </div>
           )}
-          </>
-          )}
         </aside>
         )}
 
-        {/* CENTER HUGE 3D STAGE */}
+        {/* CENTER FULL-BLEED 3D STAGE (ZERO TOOLBAR WALLS — CLEAN CONTEXTUAL FLOATING PILLS) */}
         <main className="flex-1 min-w-0 h-[400px] sm:h-[460px] lg:h-auto lg:min-h-0 lg:my-3 lg:mx-3 rounded-2xl overflow-hidden border-[3px] border-[#E0A82C] dark:border-[#F3C454] shadow-[0_5px_0_rgba(10,20,14,0.45)] flex flex-col bg-[#0B1710]">
-          {/* BOLD SIDE-BY-SIDE STAGING BAR: ANIMATION | HELD OBJECT | INTERACTED OBJECT */}
-          <div className="shrink-0 px-3 py-2 bg-[#15251B] border-b-2 border-[#365B43] flex flex-wrap items-end gap-2.5 z-10">
-            <label className="flex flex-col gap-0.5 min-w-[175px] flex-1 max-w-[260px]">
-              <span className="text-[10px] font-black tracking-[0.12em] uppercase text-[#F3C454]">
-                ANIMATION
-              </span>
-              <select
-                value={(() => {
-                  if (studioMode === 'chain' && activeChainStep) {
-                    if (
-                      activeChainStep.presetId &&
-                      savedPresets.some((p) => p.id === activeChainStep.presetId)
-                    ) {
-                      return `preset:${activeChainStep.presetId}`;
-                    }
-                    return `slot:${activeChainStep.slot}`;
-                  }
-                  if (savedPresetId && savedPresets.some((p) => p.id === savedPresetId)) {
-                    return `preset:${savedPresetId}`;
-                  }
-                  return `slot:${draft.slot}`;
-                })()}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val.startsWith('preset:')) {
-                    const targetId = val.slice(7);
-                    const found =
-                      savedPresets.find((p) => p.id === targetId) ??
-                      (store.currentProject?.customMotionLibrary ?? []).find(
-                        (p) => p.id === targetId
-                      );
-                    if (found) {
-                      handleLoadPreset(found);
-                      setIsPlaying(found.keyframes.length >= 2);
-                      flashToast(`Loaded "${found.name}"`);
-                    }
-                    return;
-                  }
-                  const nextSlot = (val.startsWith('slot:') ? val.slice(5) : val) as CustomClipSlot;
-                  if (studioMode === 'gait') {
-                    setDraft((prev) => ({ ...prev, slot: nextSlot }));
-                    setContextProps((p) => ({
-                      ...p,
-                      ...getRecommendedPropsForSlot(nextSlot),
-                      inventoryItemId: null,
-                    }));
-                  } else {
-                    handleRevealPremadeSlot(nextSlot, false);
-                  }
-                }}
-                aria-label="Animation"
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[#0F1C14] hover:bg-[#1B2F23] text-white text-xs font-extrabold border-2 border-[#365B43] focus:outline-none focus:border-[#F3C454] cursor-pointer"
-              >
-                {savedPresets.length > 0 && (
-                  <optgroup label={`Imported & Saved Motions (${savedPresets.length})`}>
-                    {[...savedPresets]
-                      .sort((a, b) => {
-                        const rank = (p: CustomMotionPreset) =>
-                          p.sourceType === 'mixamo' ? 0 : p.sourceType === 'custom' ? 1 : 2;
-                        return rank(a) - rank(b);
-                      })
-                      .map((preset) => {
-                        const badgeLabel = getPresetBadgeLabel(preset);
-                        const isAssigned =
-                          resolvedActorLibrary.defaultSlotPresets?.[preset.slot] === preset.id;
-                        return (
-                          <option key={preset.id} value={`preset:${preset.id}`} className="bg-white dark:bg-[#15251B]">
-                            {isAssigned ? '★ ' : ''}
-                            {preset.name} ({badgeLabel})
-                          </option>
-                        );
-                      })}
-                  </optgroup>
-                )}
-                <optgroup label={`${selectedActor?.category?.toUpperCase() ?? 'ACTOR'} Moves`}>
-                  {revealedSlots.map((opt) => (
-                    <option key={opt.slot} value={`slot:${opt.slot}`} className="bg-white dark:bg-[#15251B]">
-                      {opt.label}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="All Motion Slots">
-                  {SLOT_OPTIONS.filter((o) => !revealedSlots.some((r) => r.slot === o.slot)).map(
-                    (opt) => (
-                      <option key={opt.slot} value={`slot:${opt.slot}`} className="bg-white dark:bg-[#15251B]">
-                        {opt.label}
-                      </option>
-                    )
-                  )}
-                </optgroup>
-              </select>
-            </label>
-
-            <label className="flex flex-col gap-0.5 min-w-[175px] flex-1 max-w-[260px]">
-              <span className="text-[10px] font-black tracking-[0.12em] uppercase text-[#2BB673]">
-                HELD OBJECT
-              </span>
-              <select
-                value={contextProps.heldObjectId ?? 'none'}
-                onChange={(e) =>
-                  setContextProps((p) => ({
-                    ...p,
-                    heldObjectId: e.target.value,
-                    inventoryItemId: null,
-                  }))
-                }
-                aria-label="Held Object"
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[#0F1C14] hover:bg-[#1B2F23] text-white text-xs font-extrabold border-2 border-[#365B43] focus:outline-none focus:border-[#2BB673] cursor-pointer"
-              >
-                <optgroup label="Studio Props & Equipment">
-                  {STUDIO_HELD_OBJECT_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id} className="bg-white dark:bg-[#15251B]">
-                      {opt.label}
-                    </option>
-                  ))}
-                </optgroup>
-                {inventoryItems.length > 0 && (
-                  <optgroup label="Project Inventory">
-                    {inventoryItems.map((item) => {
-                      const part = resolveItemAttachBodyPart(item, store.customAssets);
-                      const partLabel = part ? OBJECT_BODY_PART_LABELS[part] : 'Right Hand';
-                      return (
-                        <option key={item.id} value={`inv:${item.id}`} className="bg-white dark:bg-[#15251B]">
-                          {item.gripTransform ? '✓ ' : ''}
-                          {item.name} ({partLabel})
-                        </option>
-                      );
-                    })}
-                  </optgroup>
-                )}
-                {customPropAssets.length > 0 && (
-                  <optgroup label="Custom 3D Props">
-                    {customPropAssets.map((asset) => (
-                      <option key={asset.id} value={`asset:${asset.id}`} className="bg-white dark:bg-[#15251B]">
-                        {asset.gripTransform ? '✓ ' : ''}
-                        {asset.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
-            </label>
-
-            <input
-              ref={propImportInputRef}
-              type="file"
-              accept=".glb,.gltf"
-              className="hidden"
-              onChange={(e) => void handleImportPropGlb(e)}
-            />
-            <button
-              type="button"
-              disabled={importingProp}
-              onClick={() => propImportInputRef.current?.click()}
-              title="Import any .GLB / .GLTF 3D prop directly into the character's hand"
-              className="px-2.5 py-1.5 rounded-lg bg-[#0F1C14] hover:bg-[#1B2F23] border-2 border-[#2BB673]/60 text-[#4ADE80] hover:text-white text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-50"
-            >
-              <Upload size={11} />
-              <span>{importingProp ? 'Importing…' : 'Import Prop'}</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={!canPlaceActiveProp}
-              onClick={() => {
-                if (!canPlaceActiveProp) return;
-                setIsPlaying(false);
-                setStudioMode('pose');
-                setPropEditMode((v) => !v);
-              }}
-              title={
-                canPlaceActiveProp
-                  ? 'Move, rotate & scale the held prop directly in the character hand and save its grip'
-                  : 'Select or import a held object first to place it'
-              }
-              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed border-2 ${
-                propEditMode
-                  ? 'bg-[#2BB673] border-[#264733] text-white shadow-sm'
-                  : 'bg-[#0F1C14] hover:bg-[#1B2F23] text-white border-[#365B43]'
-              }`}
-            >
-              <Box size={11} />
-              <span>{propEditMode ? 'Placing Prop' : 'Place Prop'}</span>
-            </button>
-
-            <label className="flex flex-col gap-0.5 min-w-[175px] flex-1 max-w-[260px]">
-              <span className="text-[10px] font-black tracking-[0.12em] uppercase text-[#F3C454]">
-                INTERACTED OBJECT
-              </span>
-              <select
-                value={contextProps.interactedObjectId ?? 'none'}
-                onChange={(e) =>
-                  setContextProps((p) => ({
-                    ...p,
-                    interactedObjectId: e.target.value,
-                  }))
-                }
-                aria-label="Interacted Object"
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[#0F1C14] hover:bg-[#1B2F23] text-white text-xs font-extrabold border-2 border-[#365B43] focus:outline-none focus:border-[#F3C454] cursor-pointer"
-              >
-                {STUDIO_INTERACTED_OBJECT_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id} className="bg-white dark:bg-[#15251B]">
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {selectedInventoryItem && (
-              <button
-                type="button"
-                onClick={() => store.openObjectMakerForInventoryItem(selectedInventoryItem.id)}
-                title={
-                  selectedItemBodyPart
-                    ? `Edit "${selectedInventoryItem.name}" (${OBJECT_BODY_PART_LABELS[selectedItemBodyPart]}) in Object Editor`
-                    : 'Assign body part in Object Editor'
-                }
-                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap border-2 ${
-                  selectedItemBodyPart
-                    ? 'bg-[#2BB673]/25 border-[#2BB673]/60 text-[#4ADE80] hover:bg-[#2BB673]/35'
-                    : 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
-                }`}
-              >
-                <Wrench size={11} />
-                <span>
-                  {selectedItemBodyPart ? OBJECT_BODY_PART_LABELS[selectedItemBodyPart] : 'Assign Part'}
-                </span>
-              </button>
-            )}
-
-            {runtimeInfo?.hasTelegraph && (
-              <button
-                type="button"
-                onClick={() =>
-                  setContextProps((p) => ({ ...p, showTelegraph: !p.showTelegraph }))
-                }
-                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap border-2 ${
-                  contextProps.showTelegraph
-                    ? 'bg-[#FF5E3A] border-[#991B1B] text-white'
-                    : 'bg-[#0F1C14] text-[#D7E6D8] hover:text-white border-[#365B43]'
-                }`}
-              >
-                <Target size={11} />
-                <span>Attack Zone</span>
-              </button>
-            )}
-          </div>
-
           <div className="relative flex-1 min-h-0">
           {!store.isPlaying && (
           <RigPreviewStage
@@ -4281,241 +4039,543 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
             />
           )}
 
-          {/* Compact Top-Left Camera Controls + Orbit Lock for Touch */}
-          <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#15251B]/95 border-2 border-[#365B43] z-10">
-            {(
-              [
-                ['front', 'Front'],
-                ['side', 'Side'],
-                ['back', 'Back'],
-                ['threeQuarter', 'Reset'],
-              ] as const
-            ).map(([preset, label]) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => triggerCamera(preset)}
-                className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-[#DCE8DC] hover:text-white hover:bg-[#243C2E] whitespace-nowrap"
-              >
-                {label}
-              </button>
-            ))}
-            <div className="w-px h-4 bg-[#365B43] mx-0.5" />
-            <button
-              type="button"
-              onClick={() => setLockCameraOrbit((v) => !v)}
-              title="Lock camera orbit so touch drags only rotate the selected joint"
-              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap ${
-                lockCameraOrbit
-                  ? 'bg-[#F3C454] text-[#171C18]'
-                  : 'text-[#DCE8DC] hover:text-white hover:bg-[#243C2E]'
-              }`}
-            >
-              {lockCameraOrbit ? <Lock size={12} /> : <Unlock size={12} />}
-              <span>{lockCameraOrbit ? 'Cam Locked' : 'Lock Cam'}</span>
-            </button>
-          </div>
+          {/* TOP-LEFT FLOATING PILL: CURRENT MOVE + CONTEXTUAL PROPS POPOVER */}
+          <div className="absolute top-3 left-3 z-20 flex flex-col items-start gap-2 max-w-[calc(100%-1.5rem)]">
+            <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-[#15251B]/95 border-2 border-[#365B43] shadow-lg">
+              <span className="px-2.5 py-1 rounded-xl bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider truncate max-w-[160px]">
+                {studioMode === 'chain' && activeChainStep
+                  ? activeChainStep.label
+                  : draft.name || (MOTION_SLOT_META_BY_SLOT[draft.slot]?.label ?? draft.slot)}
+              </span>
 
-          {/* Vertical Right-Side Viewport Display Toggles */}
-          <div className="absolute top-3 right-3 flex flex-col items-stretch gap-1 p-1 rounded-xl bg-[#15251B]/95 border-2 border-[#365B43] z-10">
-            {studioMode === 'gait' ? (
+              {/* Contextual Props & Held Items Trigger */}
               <button
                 type="button"
-                onClick={() => setGaitPaused((p) => !p)}
-                className={`w-full px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
-                  gaitPaused ? 'bg-[#F3C454] text-[#171C18]' : 'bg-[#2BB673] text-white'
+                onClick={() => {
+                  setShowPropsPopover((v) => !v);
+                  setShowViewPopover(false);
+                }}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                  (contextProps.heldObjectId && contextProps.heldObjectId !== 'none') ||
+                  (contextProps.interactedObjectId && contextProps.interactedObjectId !== 'none')
+                    ? 'bg-[#2BB673] text-white'
+                    : showPropsPopover
+                    ? 'bg-[#F3C454] text-[#171C18]'
+                    : 'text-[#DCE8DC] hover:text-white hover:bg-[#243C2E]'
                 }`}
               >
-                {gaitPaused ? <Play size={12} /> : <Pause size={12} />}
-                <span>{gaitPaused ? 'Paused' : 'Live'}</span>
-              </button>
-            ) : studioMode === 'chain' ? (
-              <button
-                type="button"
-                onClick={() => setChainPlaying((p) => !p)}
-                className={`w-full px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
-                  chainPlaying ? 'bg-[#2BB673] text-white' : 'bg-[#F3C454] text-[#171C18]'
-                }`}
-              >
-                {chainPlaying ? <Pause size={12} /> : <Play size={12} />}
-                <span>{chainPlaying ? 'Playing Chain' : 'Paused'}</span>
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setOnionEnabled((v) => !v)}
-                  title="Toggle ghostly 3D silhouettes of previous (rose) and next (green) keyframes"
-                  className={`w-full px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
-                    onionEnabled ? 'bg-[#FB7185] text-slate-950' : 'text-[#9CB8A5] hover:text-white hover:bg-[#243C2E]'
-                  }`}
-                >
-                  <Layers size={12} />
-                  <span>Onion Skin</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowGizmo((v) => !v)}
-                  className={`w-full px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
-                    showGizmo ? 'bg-[#F3C454] text-[#171C18]' : 'text-[#9CB8A5] hover:text-white hover:bg-[#243C2E]'
-                  }`}
-                >
-                  <Compass size={12} />
-                  <span>3D Rings</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowJointDots((v) => !v)}
-                  className={`w-full px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
-                    showJointDots ? 'bg-[#2BB673] text-white' : 'text-[#9CB8A5] hover:text-white hover:bg-[#243C2E]'
-                  }`}
-                >
-                  <CircleDot size={12} />
-                  <span>Joints</span>
-                </button>
-              </>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setShowSkeleton((v) => !v)}
-              className={`w-full px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
-                showSkeleton ? 'bg-[#38BDF8] text-slate-950' : 'text-[#9CB8A5] hover:text-white hover:bg-[#243C2E]'
-              }`}
-            >
-              <Bone size={12} />
-              <span>Bones</span>
-            </button>
-
-            {studioMode === 'pose' && draft.loop && (
-              <button
-                type="button"
-                onClick={() => setShowLoopGhost((v) => !v)}
-                className={`w-full px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
-                  showLoopGhost ? 'bg-[#2BB673] text-white' : 'text-[#9CB8A5] hover:text-white hover:bg-[#243C2E]'
-                }`}
-              >
-                <Ghost size={12} />
-                <span>Start Ghost</span>
-              </button>
-            )}
-          </div>
-
-          {/* Selected Part Panel + Biomechanical Lock Toggle + Touch Gizmo Axis/Ring Dock */}
-          {studioMode === 'pose' && boneNames.length > 0 && !isPlaying && (
-            <div className="absolute bottom-9 left-1/2 -translate-x-1/2 flex flex-wrap items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-2xl bg-[#15251B]/95 border-2 border-[#365B43] shadow-lg z-10 max-w-[95%]">
-              <div className="inline-flex items-center gap-1.5 px-1.5">
-                {selectedJointColor && (
-                  <span
-                    style={{ backgroundColor: selectedJointColor.color }}
-                    title={`${selectedJointColor.tierLabel}: ${selectedJointColor.shortHint}`}
-                    className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-white/50"
-                  />
-                )}
-                <span className="text-[11px] font-extrabold text-white truncate max-w-[130px]">
-                  {selectedLabel}
+                <Box size={12} />
+                <span>
+                  {contextProps.heldObjectId && contextProps.heldObjectId !== 'none'
+                    ? 'Holding Item'
+                    : 'Hold Item / Prop'}
                 </span>
-                {selectedJointBounds?.shouldAvoidMoving && (
-                  <span className="text-[9px] font-extrabold uppercase tracking-wide px-1.5 py-0.5 rounded bg-[#F3C454]/25 text-[#F3C454]">
-                    Anchor
-                  </span>
-                )}
-              </div>
+                <ChevronDown size={11} />
+              </button>
 
-              {selectedBone && (
+              {canPlaceActiveProp && studioMode === 'pose' && (
                 <button
                   type="button"
-                  onClick={() => handleToggleJointLock(selectedBone)}
-                  title={
-                    isSelectedJointLocked
-                      ? `Human ROM Safeguard Locked (${selectedJointBounds?.referenceNote ?? 'natural range'}). Click to unlock free rotation.`
-                      : 'Joint ROM Safeguard Unlocked (free rotation). Click to re-enable natural human limits.'
-                  }
-                  className={`px-2 py-1 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
-                    isSelectedJointLocked
-                      ? 'bg-[#2BB673]/22 text-[#34D399] border border-[#2BB673]/45 hover:bg-[#2BB673]/35'
-                      : 'bg-[#F3C454]/22 text-[#F3C454] border border-[#F3C454]/45 hover:bg-[#F3C454]/35'
+                  onClick={() => {
+                    setIsPlaying(false);
+                    setPropEditMode((v) => !v);
+                    setShowPropsPopover(false);
+                  }}
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-black inline-flex items-center gap-1 whitespace-nowrap ${
+                    propEditMode
+                      ? 'bg-[#F3C454] text-[#171C18]'
+                      : 'bg-[#2BB673]/25 text-[#4ADE80] border border-[#2BB673]/60 hover:bg-[#2BB673]/35'
                   }`}
                 >
-                  {isSelectedJointLocked ? <Lock size={11} /> : <Unlock size={11} />}
-                  <span>{isSelectedJointLocked ? 'Locked' : 'Unlocked'}</span>
+                  <Wrench size={11} />
+                  <span>{propEditMode ? 'Editing Grip' : 'Edit Grip'}</span>
                 </button>
               )}
+            </div>
 
-              {showGizmo && (
-                <>
-                  <div className="w-px h-4 bg-[#365B43]" />
+            {/* On-Demand Props & Scene Object Popover */}
+            {showPropsPopover && (
+              <div className="w-72 p-3 rounded-2xl bg-[#15251B]/98 border-2 border-[#F3C454] shadow-2xl space-y-2.5 text-white">
+                <div className="space-y-1">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#4ADE80]">
+                    Held Item in Hand
+                  </span>
+                  <select
+                    value={contextProps.heldObjectId ?? 'none'}
+                    onChange={(e) =>
+                      setContextProps((p) => ({
+                        ...p,
+                        heldObjectId: e.target.value,
+                        inventoryItemId: null,
+                      }))
+                    }
+                    aria-label="Held Object"
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-[#0F1C14] text-white text-xs font-extrabold border-2 border-[#365B43]"
+                  >
+                    <optgroup label="Studio Props & Equipment">
+                      {STUDIO_HELD_OBJECT_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id} className="bg-[#15251B]">
+                          {opt.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                    {inventoryItems.length > 0 && (
+                      <optgroup label="Project Inventory">
+                        {inventoryItems.map((item) => {
+                          const part = resolveItemAttachBodyPart(item, store.customAssets);
+                          const partLabel = part ? OBJECT_BODY_PART_LABELS[part] : 'Right Hand';
+                          return (
+                            <option key={item.id} value={`inv:${item.id}`} className="bg-[#15251B]">
+                              {item.gripTransform ? '✓ ' : ''}
+                              {item.name} ({partLabel})
+                            </option>
+                          );
+                        })}
+                      </optgroup>
+                    )}
+                    {customPropAssets.length > 0 && (
+                      <optgroup label="Custom 3D Props">
+                        {customPropAssets.map((asset) => (
+                          <option key={asset.id} value={`asset:${asset.id}`} className="bg-[#15251B]">
+                            {asset.gripTransform ? '✓ ' : ''}
+                            {asset.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </select>
+                </div>
 
-                  {/* Isolate Single Axis for Zero-Miss Touch Dragging */}
-                  <div className="flex items-center gap-1">
-                    {(
-                      [
-                        ['all', 'All', 'bg-[#F3C454] text-[#171C18]'],
-                        ['X', 'X', 'bg-[#FF4D6D] text-white'],
-                        ['Y', 'Y', 'bg-[#22C55E] text-slate-950'],
-                        ['Z', 'Z', 'bg-[#38BDF8] text-slate-950'],
-                      ] as const
-                    ).map(([axis, label, activeCls]) => (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={importingProp}
+                    onClick={() => propImportInputRef.current?.click()}
+                    className="flex-1 px-2.5 py-1.5 rounded-xl bg-[#0F1C14] hover:bg-[#1B2F23] border border-[#2BB673]/60 text-[#4ADE80] text-[11px] font-extrabold inline-flex items-center justify-center gap-1"
+                  >
+                    <Upload size={11} />
+                    <span>{importingProp ? 'Importing…' : '+ Import .GLB Prop'}</span>
+                  </button>
+                  {selectedInventoryItem && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowPropsPopover(false);
+                        store.openObjectMakerForInventoryItem(selectedInventoryItem.id);
+                      }}
+                      className="px-2.5 py-1.5 rounded-xl bg-[#F3C454] text-[#171C18] text-[11px] font-black inline-flex items-center gap-1"
+                    >
+                      <Wrench size={11} />
+                      <span>
+                        {selectedItemBodyPart
+                          ? OBJECT_BODY_PART_LABELS[selectedItemBodyPart]
+                          : 'Body Part'}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-1 pt-1.5 border-t border-[#365B43]">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#F3C454]">
+                    Scene Prop (Chair, Door, Anvil…)
+                  </span>
+                  <select
+                    value={contextProps.interactedObjectId ?? 'none'}
+                    onChange={(e) =>
+                      setContextProps((p) => ({
+                        ...p,
+                        interactedObjectId: e.target.value,
+                      }))
+                    }
+                    aria-label="Interacted Object"
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-[#0F1C14] text-white text-xs font-extrabold border-2 border-[#365B43]"
+                  >
+                    {STUDIO_INTERACTED_OBJECT_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id} className="bg-[#15251B]">
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-[#365B43]">
+                  {studioMode === 'pose' && (
+                    <button
+                      type="button"
+                      onClick={() => setCompareOriginal((v) => !v)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1 ${
+                        compareOriginal
+                          ? 'bg-[#F3C454] text-[#171C18]'
+                          : 'bg-[#0F1C14] text-[#DCE8DC] border border-[#365B43]'
+                      }`}
+                    >
+                      <GitCompare size={11} />
+                      <span>{compareOriginal ? 'Showing Original' : 'Compare Original'}</span>
+                    </button>
+                  )}
+
+                  {runtimeInfo?.hasTelegraph && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setContextProps((p) => ({ ...p, showTelegraph: !p.showTelegraph }))
+                      }
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1 ${
+                        contextProps.showTelegraph
+                          ? 'bg-[#FF5E3A] text-white'
+                          : 'bg-[#0F1C14] text-[#DCE8DC] border border-[#365B43]'
+                      }`}
+                    >
+                      <Target size={11} />
+                      <span>Attack Zone</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* TOP-RIGHT FLOATING PILL: CAMERA ANGLES + ON-DEMAND VIEW OPTIONS POPOVER */}
+          <div className="absolute top-3 right-3 z-20 flex flex-col items-end gap-2">
+            <div className="flex flex-wrap items-center gap-1 p-1.5 rounded-2xl bg-[#15251B]/95 border-2 border-[#365B43] shadow-lg">
+              {(
+                [
+                  ['front', 'Front'],
+                  ['side', 'Side'],
+                  ['threeQuarter', '3D'],
+                ] as const
+              ).map(([preset, label]) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => triggerCamera(preset)}
+                  className="px-2 py-1 rounded-lg text-[11px] font-extrabold text-[#DCE8DC] hover:text-white hover:bg-[#243C2E]"
+                >
+                  {label}
+                </button>
+              ))}
+
+              <button
+                type="button"
+                onClick={() => setLockCameraOrbit((v) => !v)}
+                title="Lock camera orbit so dragging only rotates joints"
+                className={`px-2 py-1 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1 ${
+                  lockCameraOrbit
+                    ? 'bg-[#F3C454] text-[#171C18]'
+                    : 'text-[#DCE8DC] hover:text-white hover:bg-[#243C2E]'
+                }`}
+              >
+                {lockCameraOrbit ? <Lock size={11} /> : <Unlock size={11} />}
+              </button>
+
+              <div className="w-px h-4 bg-[#365B43] mx-0.5" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowViewPopover((v) => !v);
+                  setShowPropsPopover(false);
+                }}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold inline-flex items-center gap-1 ${
+                  showViewPopover || onionEnabled || showSkeleton
+                    ? 'bg-[#F3C454] text-[#171C18]'
+                    : 'text-[#DCE8DC] hover:text-white hover:bg-[#243C2E]'
+                }`}
+              >
+                <Eye size={12} />
+                <span>View</span>
+                <ChevronDown size={11} />
+              </button>
+            </div>
+
+            {/* On-Demand View Helpers Popover (Onion Skin, Rings, Joints, Bones, Ghost) */}
+            {showViewPopover && (
+              <div className="w-56 p-2.5 rounded-2xl bg-[#15251B]/98 border-2 border-[#F3C454] shadow-2xl space-y-1.5 text-white">
+                <div className="text-[10px] font-black uppercase tracking-wider text-[#F3C454] px-1">
+                  3D Viewport Helpers
+                </div>
+
+                {studioMode === 'pose' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setShowGizmo((v) => !v)}
+                      className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center justify-between ${
+                        showGizmo ? 'bg-[#F3C454] text-[#171C18]' : 'bg-[#0F1C14] text-[#DCE8DC]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Compass size={12} />
+                        <span>3D Rotation Rings</span>
+                      </span>
+                      <span>{showGizmo ? 'ON' : 'OFF'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowJointDots((v) => !v)}
+                      className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center justify-between ${
+                        showJointDots ? 'bg-[#2BB673] text-white' : 'bg-[#0F1C14] text-[#DCE8DC]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <CircleDot size={12} />
+                        <span>Clickable Joint Dots</span>
+                      </span>
+                      <span>{showJointDots ? 'ON' : 'OFF'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setOnionEnabled((v) => !v)}
+                      className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center justify-between ${
+                        onionEnabled ? 'bg-[#FB7185] text-slate-950' : 'bg-[#0F1C14] text-[#DCE8DC]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Layers size={12} />
+                        <span>Onion Skin Ghosts</span>
+                      </span>
+                      <span>{onionEnabled ? 'ON' : 'OFF'}</span>
+                    </button>
+
+                    {onionEnabled && (
+                      <div className="p-2 rounded-xl bg-[#0F1C14] border border-[#365B43] space-y-1.5">
+                        <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
+                          <button
+                            type="button"
+                            onClick={() => setOnionShowPrev((v) => !v)}
+                            className={`flex-1 py-1 rounded-lg ${
+                              onionShowPrev ? 'bg-[#FB7185]/30 text-[#FDA4AF]' : 'opacity-45'
+                            }`}
+                          >
+                            Prev Key
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setOnionShowNext((v) => !v)}
+                            className={`flex-1 py-1 rounded-lg ${
+                              onionShowNext ? 'bg-[#34D399]/30 text-[#6EE7B7]' : 'opacity-45'
+                            }`}
+                          >
+                            Next Key
+                          </button>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.12}
+                          max={0.6}
+                          step={0.02}
+                          value={onionOpacity}
+                          onChange={(e) => setOnionOpacity(Number(e.target.value))}
+                          className="w-full accent-[#FB7185]"
+                          aria-label="Onion skin opacity"
+                        />
+                      </div>
+                    )}
+
+                    {draft.loop && (
                       <button
-                        key={axis}
                         type="button"
-                        onClick={() => setGizmoAxisFilter(axis)}
-                        title={
-                          axis === 'all'
-                            ? 'Show all rotation rings'
-                            : `Isolate ${axis} rotation ring for touch`
-                        }
-                        className={`min-w-[30px] px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold transition-colors ${
-                          gizmoAxisFilter === axis
-                            ? activeCls
-                            : 'text-[#DCE8DC] hover:text-white hover:bg-[#243C2E]'
+                        onClick={() => setShowLoopGhost((v) => !v)}
+                        className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center justify-between ${
+                          showLoopGhost ? 'bg-[#06B6D4] text-slate-950' : 'bg-[#0F1C14] text-[#DCE8DC]'
                         }`}
                       >
-                        {label}
+                        <span className="inline-flex items-center gap-1.5">
+                          <Ghost size={12} />
+                          <span>0% Loop Start Ghost</span>
+                        </span>
+                        <span>{showLoopGhost ? 'ON' : 'OFF'}</span>
                       </button>
-                    ))}
-                  </div>
+                    )}
+                  </>
+                )}
 
-                  <div className="w-px h-4 bg-[#365B43]" />
+                <button
+                  type="button"
+                  onClick={() => setShowSkeleton((v) => !v)}
+                  className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center justify-between ${
+                    showSkeleton ? 'bg-[#38BDF8] text-slate-950' : 'bg-[#0F1C14] text-[#DCE8DC]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Bone size={12} />
+                    <span>Skeleton X-Ray</span>
+                  </span>
+                  <span>{showSkeleton ? 'ON' : 'OFF'}</span>
+                </button>
 
-                  {/* Gizmo Ring Size */}
-                  <div className="flex items-center gap-1">
-                    <span className="text-[10px] font-bold text-[#9CB8A5] px-0.5 hidden sm:inline">
-                      Ring
-                    </span>
-                    {(['M', 'L', 'XL'] as const).map((sz) => (
-                      <button
-                        key={sz}
-                        type="button"
-                        onClick={() => setGizmoSizePreset(sz)}
-                        title={`Set gizmo ring size to ${sz}`}
-                        className={`min-w-[28px] px-2 py-1.5 rounded-lg text-[11px] font-extrabold transition-colors ${
-                          gizmoSizePreset === sz
-                            ? 'bg-[#F3C454] text-[#171C18]'
-                            : 'text-[#DCE8DC] hover:text-white hover:bg-[#243C2E]'
-                        }`}
-                      >
-                        {sz}
-                      </button>
-                    ))}
-                  </div>
-                </>
+                <button
+                  type="button"
+                  onClick={() => triggerCamera('back')}
+                  className="w-full px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#0F1C14] text-[#DCE8DC] hover:bg-[#1B2F23] text-left"
+                >
+                  View From Back
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* CONTEXTUAL BOTTOM JOINT PILL (ONLY WHEN POSING A SELECTED PART) */}
+          {studioMode === 'pose' && boneNames.length > 0 && selectedBone && !isPlaying && (
+            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 max-w-[95%]">
+              {showGizmoPopover && (
+                <div className="p-2.5 rounded-2xl bg-[#15251B]/98 border-2 border-[#F3C454] shadow-2xl flex flex-wrap items-center justify-center gap-2 text-xs text-white">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleJointLock(selectedBone)}
+                    className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold inline-flex items-center gap-1 ${
+                      isSelectedJointLocked
+                        ? 'bg-[#2BB673]/25 text-[#4ADE80] border border-[#2BB673]/50'
+                        : 'bg-[#F3C454] text-[#171C18]'
+                    }`}
+                  >
+                    {isSelectedJointLocked ? <Lock size={11} /> : <Unlock size={11} />}
+                    <span>{isSelectedJointLocked ? 'Natural Limits' : 'Free Rotation'}</span>
+                  </button>
+
+                  {showGizmo && (
+                    <>
+                      <div className="flex items-center gap-1 bg-[#0F1C14] p-1 rounded-xl border border-[#365B43]">
+                        {(
+                          [
+                            ['all', 'All', 'bg-[#F3C454] text-[#171C18]'],
+                            ['X', 'X', 'bg-[#FF4D6D] text-white'],
+                            ['Y', 'Y', 'bg-[#22C55E] text-slate-950'],
+                            ['Z', 'Z', 'bg-[#38BDF8] text-slate-950'],
+                          ] as const
+                        ).map(([axis, label, activeCls]) => (
+                          <button
+                            key={axis}
+                            type="button"
+                            onClick={() => setGizmoAxisFilter(axis)}
+                            className={`px-2 py-0.5 rounded-lg text-[11px] font-black ${
+                              gizmoAxisFilter === axis ? activeCls : 'text-[#DCE8DC]'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="flex items-center gap-1 bg-[#0F1C14] p-1 rounded-xl border border-[#365B43]">
+                        {(['M', 'L', 'XL'] as const).map((sz) => (
+                          <button
+                            key={sz}
+                            type="button"
+                            onClick={() => setGizmoSizePreset(sz)}
+                            className={`px-2 py-0.5 rounded-lg text-[11px] font-black ${
+                              gizmoSizePreset === sz
+                                ? 'bg-[#F3C454] text-[#171C18]'
+                                : 'text-[#DCE8DC]'
+                            }`}
+                          >
+                            {sz}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
               )}
+
+              <div className="flex flex-wrap items-center justify-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#15251B]/95 border-2 border-[#365B43] shadow-xl">
+                <div className="inline-flex items-center gap-1.5 pr-1">
+                  {selectedJointColor && (
+                    <span
+                      style={{ backgroundColor: selectedJointColor.color }}
+                      className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-white/60"
+                    />
+                  )}
+                  <span className="text-xs font-black text-[#F3C454] truncate max-w-[140px]">
+                    {selectedLabel}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleApplyMirrorPose('flip')}
+                  title="Flip Left and Right limb poses"
+                  className="px-2 py-1 rounded-lg bg-[#0F1C14] hover:bg-[#243C2E] border border-[#365B43] text-[11px] font-extrabold text-[#DCE8DC] inline-flex items-center gap-1"
+                >
+                  <FlipHorizontal2 size={11} className="text-[#F3C454]" />
+                  <span>Flip L↔R</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setLiveMirror((v) => !v)}
+                  title="Mirror both sides live while rotating"
+                  className={`px-2 py-1 rounded-lg text-[11px] font-extrabold border ${
+                    liveMirror
+                      ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                      : 'bg-[#0F1C14] border-[#365B43] text-[#DCE8DC]'
+                  }`}
+                >
+                  {liveMirror ? 'Mirror: ON' : 'Mirror'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleResetJoint(selectedBone)}
+                  className="px-2 py-1 rounded-lg bg-[#0F1C14] hover:bg-[#243C2E] border border-[#365B43] text-[11px] font-extrabold text-[#DCE8DC]"
+                >
+                  Reset
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowGizmoPopover((v) => !v)}
+                  title="Gizmo ring axis filter, size & joint limits"
+                  className={`px-2 py-1 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1 border ${
+                    showGizmoPopover || gizmoAxisFilter !== 'all' || !isSelectedJointLocked
+                      ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                      : 'bg-[#0F1C14] border-[#365B43] text-[#DCE8DC]'
+                  }`}
+                >
+                  <Compass size={11} />
+                  <span>Rings</span>
+                </button>
+              </div>
             </div>
           )}
           </div>
         </main>
 
-        {/* RIGHT INSPECTOR: TWO-COLUMN (BODY PART | CHARACTER MOTION) IN POSE MODE, OR SINGLE COLUMN IN GAIT/CHAIN */}
+        {/* RIGHT CONTEXTUAL INSPECTOR: FOCUSED SINGLE COLUMN WITH BOLD YELLOW SECTION HEADERS */}
         <aside
-          className={`w-full shrink-0 rounded-2xl ${EMBOSSED_PANEL_CLASS} lg:my-3 lg:mr-3 ${
-            boneNames.length > 0 && studioMode === 'pose'
-              ? 'lg:w-[490px] xl:w-[540px] 2xl:w-[580px] lg:h-[calc(100%-1.5rem)] lg:overflow-hidden p-3 flex flex-col'
-              : 'lg:w-80 xl:w-[340px] lg:h-[calc(100%-1.5rem)] lg:overflow-y-auto maker-scroll p-4 space-y-4'
-          }`}
+          className={`w-full lg:w-80 xl:w-[356px] shrink-0 rounded-2xl ${EMBOSSED_PANEL_CLASS} lg:my-3 lg:mr-3 lg:h-[calc(100%-1.5rem)] lg:overflow-y-auto maker-scroll p-3 space-y-3.5`}
         >
+          {/* Optional Keyframes vs Walk Feel (Gait) Switcher for Imported 3D GLB Models */}
+          {selectedAsset && isAnimateGroup && boneNames.length > 0 && (
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
+              <button
+                type="button"
+                onClick={() => setStudioMode('pose')}
+                className={`py-1.5 px-2 rounded-lg text-xs font-black uppercase tracking-wide inline-flex items-center justify-center gap-1.5 ${EMBOSSED_TAB_BASE} ${
+                  studioMode === 'pose' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
+                }`}
+              >
+                <KeyRound size={12} />
+                <span>Keyframes</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPlaying(false);
+                  setStudioMode('gait');
+                }}
+                className={`py-1.5 px-2 rounded-lg text-xs font-black uppercase tracking-wide inline-flex items-center justify-center gap-1.5 ${EMBOSSED_TAB_BASE} ${
+                  studioMode === 'gait' ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
+                }`}
+              >
+                <SlidersHorizontal size={12} />
+                <span>Walk Feel</span>
+              </button>
+            </div>
+          )}
+
           {boneNames.length === 0 ? (
             <div className="py-10 text-center text-xs text-[#3C5C47] dark:text-[#A4BFA9]">
               No skeleton bones detected on this model. Import a rigged character to animate joints.
@@ -5035,203 +5095,159 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.95fr)] gap-3 flex-1 min-h-0">
-              {/* COLUMN 1: BODY PART & JOINT CONTROLS */}
-              <div className="flex flex-col min-h-0 lg:h-full lg:pr-2 lg:border-r-2 border-[#365B43]/70">
-                <div className="shrink-0 pb-2 mb-2.5 border-b-2 border-[#365B43]/70 flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-black tracking-[0.12em] uppercase text-[#B45309] dark:text-[#F3C454]">
-                    <Bone size={12} />
-                    <span>BODY PART</span>
+            <div className="space-y-3.5">
+              {/* SECTION 1: VISUAL CLICKABLE BODY PARTS PICKER */}
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+                    BODY PARTS
                   </span>
-                  <span className="text-[10px] font-bold text-[#3C5C47] dark:text-[#A4BFA9] truncate">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5] pr-1">
                     {Object.keys(workingBones).length} posed
                   </span>
                 </div>
-                <div className="flex-1 min-h-0 lg:overflow-y-auto maker-scroll pr-0.5 space-y-4">
-              {/* Active Joint Rotation Controller */}
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#3C5C47] dark:text-[#A4BFA9]">
-                      <span>Selected Joint</span>
-                      {selectedJointColor && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#D1E2CE] dark:bg-[#0F1C14] border border-[#365B43] text-[10px] font-extrabold text-[#17281E] dark:text-[#DCE8DC]">
-                          <span
-                            style={{ backgroundColor: selectedJointColor.color }}
-                            className="w-2 h-2 rounded-full inline-block shrink-0"
-                          />
-                          {selectedJointColor.tierLabel}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-base font-black truncate text-[#17281E] dark:text-[#F4F8F4]">
-                      {selectedLabel}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
+                <div className="p-2.5 rounded-b-2xl rounded-tr-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
+                  <MotionBoneSilhouettePicker
+                    bodySilhouette={bodySilhouette}
+                    boneNames={boneNames}
+                    effectiveRig={effectiveRig}
+                    selectedBone={selectedBone}
+                    workingBones={workingBones}
+                    onSelectBone={handleSelectBone}
+                  />
+                </div>
+              </div>
+
+              {/* SECTION 2: CONTEXTUAL PART SHAPER (ROTATION & MIRROR) */}
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+                    PART SHAPER
+                  </span>
+                  <div className="flex items-center gap-1">
                     {selectedBone && (
                       <button
                         type="button"
                         onClick={() => handleResetJoint(selectedBone)}
-                        className={`px-2 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARKER}`}
+                        className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARKER}`}
                       >
-                        Zero Joint
+                        Zero Part
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={handleResetPose}
-                      title="Reset all joints in this frame to standing rest pose"
-                      className={`px-2 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARKER}`}
+                      title="Reset entire pose in this frame"
+                      className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold inline-flex items-center gap-1 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARKER}`}
                     >
-                      <RotateCcw size={11} />
-                      <span>Reset Pose</span>
+                      <RotateCcw size={10} />
+                      <span>Reset All</span>
                     </button>
                   </div>
                 </div>
 
-                {/* X / Y / Z Precision Rotation Sliders with -5° / +5° nudges + Biomechanical ROM Lock */}
-                <div className="space-y-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] p-3">
-                  {selectedBone && selectedJointBounds && (() => {
-                    const b = selectedJointBounds;
-                    const outsideRom =
-                      selectedAngles[0] < b.x[0] - 0.5 ||
-                      selectedAngles[0] > b.x[1] + 0.5 ||
-                      selectedAngles[1] < b.y[0] - 0.5 ||
-                      selectedAngles[1] > b.y[1] + 0.5 ||
-                      selectedAngles[2] < b.z[0] - 0.5 ||
-                      selectedAngles[2] > b.z[1] + 0.5;
-                    return (
-                      <div className="space-y-1.5 pb-2 border-b-2 border-[#365B43]/60">
-                        <div className="flex items-center justify-between gap-2 text-[10px] font-bold">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleJointLock(selectedBone)}
-                            title={
-                              isSelectedJointLocked
-                                ? 'Click to unlock free rotation for this joint'
-                                : 'Click to re-enable natural human biomechanical ROM limits'
-                            }
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-extrabold transition-colors ${
-                              isSelectedJointLocked
-                                ? 'bg-[#2BB673]/20 border-[#2BB673]/45 text-[#14532D] dark:text-[#4ADE80] hover:bg-[#2BB673]/30'
-                                : 'bg-[#F3C454]/20 border-[#E0A82C]/45 text-[#8B5E00] dark:text-[#F3C454] hover:bg-[#F3C454]/30'
-                            }`}
-                          >
-                            {isSelectedJointLocked ? <Lock size={10} /> : <Unlock size={10} />}
-                            <span>
-                              {isSelectedJointLocked ? 'Human ROM Locked' : 'ROM Unlocked (Free)'}
-                            </span>
-                          </button>
-                          <div className="flex items-center gap-1">
-                            {outsideRom && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleChangeBoneAngles(
-                                    selectedBone,
-                                    clampBoneAnglesToBiomechanics(
-                                      selectedBone,
-                                      selectedAngles,
-                                      effectiveRig?.boneMap,
-                                      activeArchetype,
-                                      effectiveRig?.armRelaxAngle ?? 0
-                                    )
-                                  )
-                                }
-                                className="px-2 py-0.5 rounded bg-[#F3C454]/25 text-[#8B5E00] dark:text-[#F3C454] hover:bg-[#F3C454]/35"
-                              >
-                                Clamp
-                              </button>
-                            )}
-                            {Object.keys(unlockedJoints).length > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setUnlockedJoints({});
-                                  flashToast('Re-locked all joints to natural ROM limits');
-                                }}
-                                className="px-2 py-0.5 rounded bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] text-[#17281E] dark:text-[#DCE8DC] hover:bg-[#D1E2CE] dark:hover:bg-[#243C2E]"
-                              >
-                                Lock All
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        <div className="text-[10px] leading-snug text-[#3C5C47] dark:text-[#A4BFA9]">
-                          {selectedJointBounds.referenceNote}
-                          {selectedJointBounds.shouldAvoidMoving && ' — avoid rotating heavily.'}
-                        </div>
-                      </div>
-                    );
-                  })()}
+                <div className="p-3 rounded-b-2xl rounded-tr-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-3">
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#365B43]/50">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      {selectedJointColor && (
+                        <span
+                          style={{ backgroundColor: selectedJointColor.color }}
+                          className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-black/25"
+                        />
+                      )}
+                      <span className="text-sm font-black truncate text-[#17281E] dark:text-[#F4F8F4]">
+                        {selectedLabel}
+                      </span>
+                    </div>
+
+                    {selectedBone && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleJointLock(selectedBone)}
+                        title={
+                          isSelectedJointLocked
+                            ? 'Natural limits on — click for free 360° rotation'
+                            : 'Free rotation — click to restore natural human limits'
+                        }
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-extrabold ${
+                          isSelectedJointLocked
+                            ? 'bg-[#2BB673]/20 border-[#2BB673]/45 text-[#14532D] dark:text-[#4ADE80]'
+                            : 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                        }`}
+                      >
+                        {isSelectedJointLocked ? <Lock size={10} /> : <Unlock size={10} />}
+                        <span>{isSelectedJointLocked ? 'Safe Limits' : 'Free'}</span>
+                      </button>
+                    )}
+                  </div>
+
                   {(
                     [
-                      [0, 'Forward / Back (X)', '#EF4444', selectedJointBounds?.x ?? [-165, 165]],
-                      [1, 'Turn / Twist (Y)', '#22C55E', selectedJointBounds?.y ?? [-165, 165]],
-                      [2, 'Side Tilt / Raise (Z)', '#3B82F6', selectedJointBounds?.z ?? [-165, 165]],
+                      [0, 'Bend Forward / Back', '#EF4444', selectedJointBounds?.x ?? [-165, 165]],
+                      [1, 'Twist Left / Right', '#22C55E', selectedJointBounds?.y ?? [-165, 165]],
+                      [2, 'Tilt Sideways', '#3B82F6', selectedJointBounds?.z ?? [-165, 165]],
                     ] as const
                   ).map(([idx, label, color, romRange]) => {
                     const sliderMin = isSelectedJointLocked ? romRange[0] : -165;
                     const sliderMax = isSelectedJointLocked ? romRange[1] : 165;
                     return (
-                    <div key={idx} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs font-semibold">
-                        <span className="inline-flex items-center gap-1.5 text-[#17281E] dark:text-[#E8F1E8]">
-                          <span
-                            style={{ backgroundColor: color }}
-                            className="w-2.5 h-2.5 rounded-xs inline-block shrink-0"
-                          />
-                          <span>{label}</span>
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            disabled={!selectedBone}
-                            onClick={() => handleNudgeAxis(idx, -5)}
-                            aria-label={`Decrease ${label} by 5 degrees`}
-                            className="w-5 h-5 rounded bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] hover:bg-[#D1E2CE] dark:hover:bg-[#243C2E] flex items-center justify-center disabled:opacity-40"
-                          >
-                            <Minus size={10} />
-                          </button>
-                          <span className="w-12 text-right font-mono text-[11px] tabular-nums text-[#17281E] dark:text-[#E8F1E8]">
-                            {selectedAngles[idx] > 0 ? '+' : ''}
-                            {selectedAngles[idx]}°
+                      <div key={idx} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs font-extrabold">
+                          <span className="inline-flex items-center gap-1.5 text-[#17281E] dark:text-[#E8F1E8]">
+                            <span
+                              style={{ backgroundColor: color }}
+                              className="w-2.5 h-2.5 rounded-sm inline-block shrink-0"
+                            />
+                            <span>{label}</span>
                           </span>
-                          <button
-                            type="button"
-                            disabled={!selectedBone}
-                            onClick={() => handleNudgeAxis(idx, 5)}
-                            aria-label={`Increase ${label} by 5 degrees`}
-                            className="w-5 h-5 rounded bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] hover:bg-[#D1E2CE] dark:hover:bg-[#243C2E] flex items-center justify-center disabled:opacity-40"
-                          >
-                            <Plus size={10} />
-                          </button>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={!selectedBone}
+                              onClick={() => handleNudgeAxis(idx, -5)}
+                              aria-label={`Decrease ${label}`}
+                              className="w-5 h-5 rounded bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] flex items-center justify-center disabled:opacity-40"
+                            >
+                              <Minus size={10} />
+                            </button>
+                            <span className="w-11 text-right font-mono text-[11px] tabular-nums text-[#17281E] dark:text-[#E8F1E8]">
+                              {selectedAngles[idx] > 0 ? '+' : ''}
+                              {selectedAngles[idx]}°
+                            </span>
+                            <button
+                              type="button"
+                              disabled={!selectedBone}
+                              onClick={() => handleNudgeAxis(idx, 5)}
+                              aria-label={`Increase ${label}`}
+                              className="w-5 h-5 rounded bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] flex items-center justify-center disabled:opacity-40"
+                            >
+                              <Plus size={10} />
+                            </button>
+                          </div>
                         </div>
+                        <input
+                          type="range"
+                          min={sliderMin}
+                          max={sliderMax}
+                          step={0.5}
+                          disabled={!selectedBone}
+                          value={Math.max(sliderMin, Math.min(sliderMax, selectedAngles[idx]))}
+                          onChange={(e) => {
+                            if (!selectedBone) return;
+                            const next: BonePoseAngles = [...selectedAngles] as BonePoseAngles;
+                            next[idx] = Number(e.target.value);
+                            handleChangeBoneAngles(selectedBone, next);
+                          }}
+                          className="w-full accent-[#F3C454] disabled:opacity-40"
+                        />
                       </div>
-                      <input
-                        type="range"
-                        min={sliderMin}
-                        max={sliderMax}
-                        step={0.5}
-                        disabled={!selectedBone}
-                        value={Math.max(sliderMin, Math.min(sliderMax, selectedAngles[idx]))}
-                        onChange={(e) => {
-                          if (!selectedBone) return;
-                          const next: BonePoseAngles = [...selectedAngles] as BonePoseAngles;
-                          next[idx] = Number(e.target.value);
-                          handleChangeBoneAngles(selectedBone, next);
-                        }}
-                        className="w-full accent-[#F3C454] disabled:opacity-40"
-                      />
-                    </div>
-                  );
+                    );
                   })}
 
-                  {/* Hips Vertical Bounce / Crouch */}
-                  <div className="space-y-1 pt-2 border-t-2 border-[#365B43]/60">
-                    <div className="flex items-center justify-between text-xs font-semibold text-[#17281E] dark:text-[#E8F1E8]">
-                      <span>Body Bounce / Height</span>
+                  {/* Body Bounce / Crouch */}
+                  <div className="space-y-1 pt-2 border-t border-[#365B43]/50">
+                    <div className="flex items-center justify-between text-xs font-extrabold text-[#17281E] dark:text-[#E8F1E8]">
+                      <span>Body Crouch / Jump Height</span>
                       <span className="font-mono text-[11px] tabular-nums text-[#3C5C47] dark:text-[#A4BFA9]">
                         {workingHipsY > 0 ? '+' : ''}
                         {workingHipsY.toFixed(2)}m
@@ -5247,462 +5263,165 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                       className="w-full accent-[#2BB673]"
                     />
                   </div>
+
+                  {/* Quick Symmetry Row */}
+                  <div className="pt-2 border-t border-[#365B43]/50 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5]">
+                        Symmetry
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setLiveMirror((v) => !v)}
+                        className={`px-2 py-0.5 rounded-lg border text-[10px] font-black ${
+                          liveMirror
+                            ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                            : 'bg-[#E6F0E4] dark:bg-[#15251B] border-[#365B43] text-[#2D4B38] dark:text-[#B9D0BD]'
+                        }`}
+                      >
+                        {liveMirror ? 'Mirror Both Sides: ON' : 'Mirror Both Sides'}
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleApplyMirrorPose('flip')}
+                        className={`py-1.5 px-2 rounded-lg text-[11px] font-extrabold ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARKER}`}
+                      >
+                        Flip L↔R
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyMirrorPose('leftToRight')}
+                        className={`py-1.5 px-2 rounded-lg text-[11px] font-extrabold ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARKER}`}
+                      >
+                        Copy L→R
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyMirrorPose('rightToLeft')}
+                        className={`py-1.5 px-2 rounded-lg text-[11px] font-extrabold ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARKER}`}
+                      >
+                        Copy R→L
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {/* Hand Grip & Gestures (Sculpted Hand Keyframing for Custom & Mixamo Moves) */}
+              {/* COLLAPSIBLE PRO DRAWER 1: HAND & FINGER GESTURES */}
               {activeArchetype !== 'quadruped' && (
-                <HandPoseControlsCard
-                  handPoses={workingHandPoses}
-                  hasHeldProp={Boolean(canPlaceActiveProp)}
-                  hasActiveKeyframe={Boolean(activeKeyframe)}
-                  playheadPct={Math.round(playhead * 100)}
-                  keyedHandCount={
-                    draft.keyframes.filter((kf) => Boolean(kf.handPoses?.right || kf.handPoses?.left))
-                      .length
-                  }
-                  onChangeHandPoses={handleChangeWorkingHandPoses}
-                  onKeyHandAtPlayhead={handleKeyHandAtPlayhead}
-                  onApplyHandToWholeMove={handleApplyHandToWholeMove}
-                  onClearHandKeysInMove={handleClearHandKeysInMove}
-                />
+                <div className="rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowHandProSection((v) => !v)}
+                    className="w-full px-3 py-2.5 flex items-center justify-between text-xs font-black uppercase tracking-wider text-slate-900 dark:text-[#F3C454] hover:bg-black/5 dark:hover:bg-white/5"
+                  >
+                    <span>✋ Hand &amp; Finger Grip</span>
+                    <ChevronDown
+                      size={14}
+                      className={`transition-transform ${showHandProSection ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                  {showHandProSection && (
+                    <div className="p-2.5 pt-0">
+                      <HandPoseControlsCard
+                        handPoses={workingHandPoses}
+                        hasHeldProp={Boolean(canPlaceActiveProp)}
+                        hasActiveKeyframe={Boolean(activeKeyframe)}
+                        playheadPct={Math.round(playhead * 100)}
+                        keyedHandCount={
+                          draft.keyframes.filter((kf) =>
+                            Boolean(kf.handPoses?.right || kf.handPoses?.left)
+                          ).length
+                        }
+                        onChangeHandPoses={handleChangeWorkingHandPoses}
+                        onKeyHandAtPlayhead={handleKeyHandAtPlayhead}
+                        onApplyHandToWholeMove={handleApplyHandToWholeMove}
+                        onClearHandKeysInMove={handleClearHandKeysInMove}
+                      />
+                    </div>
+                  )}
+                </div>
               )}
 
-              {/* Mirror Pose & Symmetry Tool */}
-              <div className="p-2.5 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#17281E] dark:text-[#F4F8F4]">
-                    <FlipHorizontal2 size={13} className="text-[#E0A82C] dark:text-[#F3C454]" />
-                    <span>Mirror Pose</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setLiveMirror((v) => !v)}
-                    title="When active, rotating any left or right limb automatically mirrors the opposite limb in real time"
-                    className={`px-2 py-0.5 rounded-md border text-[10px] font-bold transition-colors ${
-                      liveMirror
-                        ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
-                        : 'bg-[#E6F0E4] dark:bg-[#1B2F23] border-[#365B43] text-[#2D4B38] dark:text-[#B9D0BD] hover:bg-[#D1E2CE] dark:hover:bg-[#243C2E]'
-                    }`}
-                  >
-                    {liveMirror ? 'Live Symmetry: On' : 'Live Symmetry'}
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-3 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => handleApplyMirrorPose('flip')}
-                    title="Swap Left and Right limb poses across the body (great for alternating walk/run steps)"
-                    className={`px-2 py-1.5 rounded-lg text-[11px] font-bold ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARKER}`}
-                  >
-                    Flip L↔R
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleApplyMirrorPose('leftToRight')}
-                    title="Copy the Left limbs mirrored onto the Right side and center the spine"
-                    className={`px-2 py-1.5 rounded-lg text-[11px] font-bold ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARKER}`}
-                  >
-                    Copy L→R
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleApplyMirrorPose('rightToLeft')}
-                    title="Copy the Right limbs mirrored onto the Left side and center the spine"
-                    className={`px-2 py-1.5 rounded-lg text-[11px] font-bold ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARKER}`}
-                  >
-                    Copy R→L
-                  </button>
-                </div>
-              </div>
-
-              {/* Symmetrical Visual Body-Part Selector */}
-              <div className="space-y-2.5 pt-2 border-t-2 border-[#365B43]/70">
-                <div className="flex items-center justify-between text-[11px] font-bold text-[#3C5C47] dark:text-[#A4BFA9]">
-                  <span>Body Map</span>
-                  <span>{Object.keys(workingBones).length} posed</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[9px] font-bold text-[#3C5C47] dark:text-[#A4BFA9]">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-[#EF4444]" />
-                    Torso Joints
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-[#F97316]" />
-                    Chest / Mid
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-[#FACC15]" />
-                    Spine / Hands / Feet
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-[#38BDF8]" />
-                    Hips Anchor
-                  </span>
-                </div>
-
-                {/* Upper Body Grid: Left Arm | Core | Right Arm */}
-                <div className="grid grid-cols-3 gap-1.5">
-                  <div className="space-y-1">
-                    <div className="text-[10px] font-bold text-center text-[#3C5C47] dark:text-[#A4BFA9]">
-                      Left Arm
-                    </div>
-                    {bodySilhouette.leftArm.map((item) => {
-                      const active = selectedBone === item.boneName;
-                      const edited = Boolean(workingBones[item.boneName]);
-                      const dot = getJointColorInfo(item.boneName, effectiveRig?.boneMap);
-                      return (
-                        <button
-                          key={item.boneName}
-                          type="button"
-                          onClick={() => handleSelectBone(item.boneName)}
-                          className={`w-full px-1.5 py-1.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
-                            active
-                              ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
-                              : edited
-                              ? 'bg-[#2BB673]/20 text-[#14532D] dark:text-[#86EFAC] border-[#2BB673]/50'
-                              : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#17281E] dark:text-[#DCE8DC] hover:bg-[#C2D8BE] dark:hover:bg-[#1B2F23]'
-                          }`}
-                        >
-                          <span
-                            style={{ backgroundColor: dot.color }}
-                            className="w-1.5 h-1.5 rounded-full shrink-0"
-                          />
-                          <span className="truncate">{item.label.replace(/^L /, '')}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="text-[10px] font-bold text-center text-[#3C5C47] dark:text-[#A4BFA9]">
-                      Core
-                    </div>
-                    {bodySilhouette.core.map((item) => {
-                      const active = selectedBone === item.boneName;
-                      const edited = Boolean(workingBones[item.boneName]);
-                      const dot = getJointColorInfo(item.boneName, effectiveRig?.boneMap);
-                      return (
-                        <button
-                          key={item.boneName}
-                          type="button"
-                          onClick={() => handleSelectBone(item.boneName)}
-                          className={`w-full px-1.5 py-1.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
-                            active
-                              ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
-                              : edited
-                              ? 'bg-[#2BB673]/20 text-[#14532D] dark:text-[#86EFAC] border-[#2BB673]/50'
-                              : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#17281E] dark:text-[#DCE8DC] hover:bg-[#C2D8BE] dark:hover:bg-[#1B2F23]'
-                          }`}
-                        >
-                          <span
-                            style={{ backgroundColor: dot.color }}
-                            className="w-1.5 h-1.5 rounded-full shrink-0"
-                          />
-                          <span className="truncate">{item.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="text-[10px] font-bold text-center text-[#3C5C47] dark:text-[#A4BFA9]">
-                      Right Arm
-                    </div>
-                    {bodySilhouette.rightArm.map((item) => {
-                      const active = selectedBone === item.boneName;
-                      const edited = Boolean(workingBones[item.boneName]);
-                      const dot = getJointColorInfo(item.boneName, effectiveRig?.boneMap);
-                      return (
-                        <button
-                          key={item.boneName}
-                          type="button"
-                          onClick={() => handleSelectBone(item.boneName)}
-                          className={`w-full px-1.5 py-1.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
-                            active
-                              ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
-                              : edited
-                              ? 'bg-[#2BB673]/20 text-[#14532D] dark:text-[#86EFAC] border-[#2BB673]/50'
-                              : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#17281E] dark:text-[#DCE8DC] hover:bg-[#C2D8BE] dark:hover:bg-[#1B2F23]'
-                          }`}
-                        >
-                          <span
-                            style={{ backgroundColor: dot.color }}
-                            className="w-1.5 h-1.5 rounded-full shrink-0"
-                          />
-                          <span className="truncate">{item.label.replace(/^R /, '')}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Quadruped Wings & Tail if present */}
-                {(bodySilhouette.leftWing.length > 0 ||
-                  bodySilhouette.rightWing.length > 0 ||
-                  bodySilhouette.tail.length > 0) && (
-                  <div className="grid grid-cols-3 gap-1.5 pt-1">
-                    <div className="space-y-1">
-                      <div className="text-[10px] font-bold text-center text-[#3C5C47] dark:text-[#A4BFA9]">
-                        L Wing
-                      </div>
-                      {bodySilhouette.leftWing.map((item) => {
-                        const active = selectedBone === item.boneName;
-                        const edited = Boolean(workingBones[item.boneName]);
-                        return (
-                          <button
-                            key={item.boneName}
-                            type="button"
-                            onClick={() => handleSelectBone(item.boneName)}
-                            className={`w-full px-1.5 py-1.5 rounded-lg border text-[11px] font-bold truncate transition-colors ${
-                              active
-                                ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
-                                : edited
-                                ? 'bg-[#2BB673]/20 text-[#14532D] dark:text-[#86EFAC] border-[#2BB673]/50'
-                                : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#17281E] dark:text-[#DCE8DC] hover:bg-[#C2D8BE] dark:hover:bg-[#1B2F23]'
-                            }`}
-                          >
-                            {item.label.replace(/^L /, '')}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="space-y-1">
-                      <div className="text-[10px] font-bold text-center text-[#3C5C47] dark:text-[#A4BFA9]">
-                        Tail
-                      </div>
-                      {bodySilhouette.tail.map((item) => {
-                        const active = selectedBone === item.boneName;
-                        const edited = Boolean(workingBones[item.boneName]);
-                        return (
-                          <button
-                            key={item.boneName}
-                            type="button"
-                            onClick={() => handleSelectBone(item.boneName)}
-                            className={`w-full px-1.5 py-1.5 rounded-lg border text-[11px] font-bold truncate transition-colors ${
-                              active
-                                ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
-                                : edited
-                                ? 'bg-[#2BB673]/20 text-[#14532D] dark:text-[#86EFAC] border-[#2BB673]/50'
-                                : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#17281E] dark:text-[#DCE8DC] hover:bg-[#C2D8BE] dark:hover:bg-[#1B2F23]'
-                            }`}
-                          >
-                            {item.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="space-y-1">
-                      <div className="text-[10px] font-bold text-center text-[#3C5C47] dark:text-[#A4BFA9]">
-                        R Wing
-                      </div>
-                      {bodySilhouette.rightWing.map((item) => {
-                        const active = selectedBone === item.boneName;
-                        const edited = Boolean(workingBones[item.boneName]);
-                        return (
-                          <button
-                            key={item.boneName}
-                            type="button"
-                            onClick={() => handleSelectBone(item.boneName)}
-                            className={`w-full px-1.5 py-1.5 rounded-lg border text-[11px] font-bold truncate transition-colors ${
-                              active
-                                ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
-                                : edited
-                                ? 'bg-[#2BB673]/20 text-[#14532D] dark:text-[#86EFAC] border-[#2BB673]/50'
-                                : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#17281E] dark:text-[#DCE8DC] hover:bg-[#C2D8BE] dark:hover:bg-[#1B2F23]'
-                            }`}
-                          >
-                            {item.label.replace(/^R /, '')}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Lower Body Grid: Left Leg | Right Leg */}
-                <div className="grid grid-cols-2 gap-1.5 pt-1">
-                  <div className="space-y-1">
-                    <div className="text-[10px] font-bold text-center text-[#3C5C47] dark:text-[#A4BFA9]">
-                      Left Leg
-                    </div>
-                    {bodySilhouette.leftLeg.map((item) => {
-                      const active = selectedBone === item.boneName;
-                      const edited = Boolean(workingBones[item.boneName]);
-                      const dot = getJointColorInfo(item.boneName, effectiveRig?.boneMap);
-                      return (
-                        <button
-                          key={item.boneName}
-                          type="button"
-                          onClick={() => handleSelectBone(item.boneName)}
-                          className={`w-full px-2 py-1.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
-                            active
-                              ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
-                              : edited
-                              ? 'bg-[#2BB673]/20 text-[#14532D] dark:text-[#86EFAC] border-[#2BB673]/50'
-                              : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#17281E] dark:text-[#DCE8DC] hover:bg-[#C2D8BE] dark:hover:bg-[#1B2F23]'
-                          }`}
-                        >
-                          <span
-                            style={{ backgroundColor: dot.color }}
-                            className="w-1.5 h-1.5 rounded-full shrink-0"
-                          />
-                          <span className="truncate">{item.label.replace(/^L /, '')}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="text-[10px] font-bold text-center text-[#3C5C47] dark:text-[#A4BFA9]">
-                      Right Leg
-                    </div>
-                    {bodySilhouette.rightLeg.map((item) => {
-                      const active = selectedBone === item.boneName;
-                      const edited = Boolean(workingBones[item.boneName]);
-                      const dot = getJointColorInfo(item.boneName, effectiveRig?.boneMap);
-                      return (
-                        <button
-                          key={item.boneName}
-                          type="button"
-                          onClick={() => handleSelectBone(item.boneName)}
-                          className={`w-full px-2 py-1.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
-                            active
-                              ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
-                              : edited
-                              ? 'bg-[#2BB673]/20 text-[#14532D] dark:text-[#86EFAC] border-[#2BB673]/50'
-                              : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#17281E] dark:text-[#DCE8DC] hover:bg-[#C2D8BE] dark:hover:bg-[#1B2F23]'
-                          }`}
-                        >
-                          <span
-                            style={{ backgroundColor: dot.color }}
-                            className="w-1.5 h-1.5 rounded-full shrink-0"
-                          />
-                          <span className="truncate">{item.label.replace(/^R /, '')}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* All Skeleton Bones Dropdown */}
-                <div className="pt-1 space-y-1">
-                  <label className="block text-[10px] font-bold text-[#3C5C47] dark:text-[#A4BFA9]">
-                    All Skeleton Bones ({boneNames.length})
-                  </label>
-                  <select
-                    value={selectedBone ?? ''}
-                    onChange={(e) => e.target.value && handleSelectBone(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] text-xs font-semibold text-[#17281E] dark:text-[#F4F8F4]"
-                  >
-                    {boneNames.map((bn) => (
-                      <option key={bn} value={bn} className="bg-white dark:bg-[#15251B]">
-                        {getFriendlyBoneLabel(bn, effectiveRig.boneMap)} ({bn})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-                </div>
-              </div>
-
-              {/* COLUMN 2: CHARACTER MOTION (ALL BUILT-IN & CUSTOM MOTIONS FOR LOADED CHARACTER) */}
-              <div className="flex flex-col min-h-0 lg:h-full">
-                {selectedActor && (() => {
-                  const defaultMap = resolvedActorLibrary.defaultSlotPresets ?? {};
-                  const allLookupPresets: CustomMotionPreset[] = [
-                    ...savedPresets,
-                    ...(store.currentProject?.customMotionLibrary ?? []),
-                  ];
-                  const prioritizedSlots = getSlotsForActorCategory(
-                    selectedActor.category,
-                    activeArchetype
-                  ).map((m) => m.slot);
-                  const allBuiltInSlots = STANDARD_MOTION_SLOTS.map((s) => s.slot);
-                  const extraAssignedSlots = (Object.keys(defaultMap) as CustomClipSlot[]).filter(
-                    (slot) => Boolean(defaultMap[slot])
-                  );
-                  const orderedSlotSet = new Set<CustomClipSlot>([
+              {/* COLLAPSIBLE PRO DRAWER 2: ALL CHARACTER GAME SLOTS */}
+              {selectedActor && (() => {
+                const defaultMap = resolvedActorLibrary.defaultSlotPresets ?? {};
+                const allLookupPresets: CustomMotionPreset[] = [
+                  ...savedPresets,
+                  ...(store.currentProject?.customMotionLibrary ?? []),
+                ];
+                const prioritizedSlots = getSlotsForActorCategory(
+                  selectedActor.category,
+                  activeArchetype
+                ).map((m) => m.slot);
+                const allBuiltInSlots = STANDARD_MOTION_SLOTS.map((s) => s.slot);
+                const extraAssignedSlots = (Object.keys(defaultMap) as CustomClipSlot[]).filter(
+                  (slot) => Boolean(defaultMap[slot])
+                );
+                const allCharacterSlots = Array.from(
+                  new Set<CustomClipSlot>([
                     ...prioritizedSlots,
                     ...allBuiltInSlots,
                     ...extraAssignedSlots,
-                  ]);
-                  const allCharacterSlots = Array.from(orderedSlotSet);
-                  const assignedCount = (
-                    Object.values(defaultMap) as (string | undefined)[]
-                  ).filter(Boolean).length;
-                  const normalizedQ = charMotionQuery.trim().toLowerCase();
-                  const visibleSlots = allCharacterSlots.filter((slot) => {
-                    const meta = MOTION_SLOT_META_BY_SLOT[slot];
-                    const hasCustom = Boolean(defaultMap[slot]);
-                    if (charMotionFilter === 'assigned' && !hasCustom) return false;
-                    if (charMotionFilter === 'locomotion' && meta?.roleCategory !== 'locomotion') {
-                      return false;
-                    }
-                    if (
-                      charMotionFilter === 'combat' &&
-                      meta?.roleCategory !== 'combat' &&
-                      meta?.roleCategory !== 'windup' &&
-                      meta?.roleCategory !== 'reaction'
-                    ) {
-                      return false;
-                    }
-                    if (
-                      charMotionFilter === 'life' &&
-                      meta?.roleCategory !== 'social' &&
-                      meta?.roleCategory !== 'object'
-                    ) {
-                      return false;
-                    }
-                    if (normalizedQ) {
-                      const assignedId = defaultMap[slot];
-                      const assignedPreset = assignedId
-                        ? allLookupPresets.find((p) => p.id === assignedId)
-                        : undefined;
-                      const haystack = `${slot} ${meta?.label ?? ''} ${assignedPreset?.name ?? ''}`.toLowerCase();
-                      if (!haystack.includes(normalizedQ)) return false;
-                    }
-                    return true;
-                  });
+                  ])
+                );
+                const assignedCount = (
+                  Object.values(defaultMap) as (string | undefined)[]
+                ).filter(Boolean).length;
+                const normalizedQ = charMotionQuery.trim().toLowerCase();
+                const visibleSlots = allCharacterSlots.filter((slot) => {
+                  const meta = MOTION_SLOT_META_BY_SLOT[slot];
+                  const hasCustom = Boolean(defaultMap[slot]);
+                  if (charMotionFilter === 'assigned' && !hasCustom) return false;
+                  if (charMotionFilter === 'locomotion' && meta?.roleCategory !== 'locomotion') {
+                    return false;
+                  }
+                  if (
+                    charMotionFilter === 'combat' &&
+                    meta?.roleCategory !== 'combat' &&
+                    meta?.roleCategory !== 'windup' &&
+                    meta?.roleCategory !== 'reaction'
+                  ) {
+                    return false;
+                  }
+                  if (
+                    charMotionFilter === 'life' &&
+                    meta?.roleCategory !== 'social' &&
+                    meta?.roleCategory !== 'object'
+                  ) {
+                    return false;
+                  }
+                  if (normalizedQ) {
+                    const assignedId = defaultMap[slot];
+                    const assignedPreset = assignedId
+                      ? allLookupPresets.find((p) => p.id === assignedId)
+                      : undefined;
+                    const haystack = `${slot} ${meta?.label ?? ''} ${assignedPreset?.name ?? ''}`.toLowerCase();
+                    if (!haystack.includes(normalizedQ)) return false;
+                  }
+                  return true;
+                });
 
-                  return (
-                    <>
-                      <div className="shrink-0 pb-2 mb-2 border-b-2 border-[#365B43]/70 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="inline-flex items-center gap-1.5 text-[11px] font-black tracking-[0.12em] uppercase text-[#14532D] dark:text-[#4ADE80]">
-                              <Star size={11} className="fill-current shrink-0" />
-                              <span>CHARACTER MOTION</span>
-                            </div>
-                            <div className="text-[10px] text-[#3C5C47] dark:text-[#A4BFA9] truncate">
-                              {selectedActor.label} · {assignedCount}/{allCharacterSlots.length} replaced
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const assignPreset = buildFinalizedDraft(
-                                savedPresetId ?? uid(),
-                                draft.name
-                              );
-                              if (!savedPresetId) {
-                                setDraft(assignPreset);
-                                setSavedPresetId(assignPreset.id);
-                                setIsDirtyPose(false);
-                              }
-                              setAssignModalInitialSlot(draft.slot);
-                              setAssignModalOpen(true);
-                            }}
-                            title="Assign any saved or viewport motion to a slot for this character or Everyone"
-                            className={`px-2 py-1 rounded-lg text-[10px] shrink-0 whitespace-nowrap ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
-                          >
-                            Assign…
-                          </button>
-                        </div>
+                return (
+                  <div className="rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setShowSlotsProSection((v) => !v)}
+                      className="w-full px-3 py-2.5 flex items-center justify-between text-xs font-black uppercase tracking-wider text-slate-900 dark:text-[#F3C454] hover:bg-black/5 dark:hover:bg-white/5"
+                    >
+                      <span>
+                        🎯 Game Action Slots ({assignedCount} Custom)
+                      </span>
+                      <ChevronDown
+                        size={14}
+                        className={`transition-transform ${showSlotsProSection ? 'rotate-180' : ''}`}
+                      />
+                    </button>
 
+                    {showSlotsProSection && (
+                      <div className="p-2.5 pt-0 space-y-2">
                         <div className="relative">
                           <Search
                             size={11}
@@ -5713,7 +5432,7 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                             value={charMotionQuery}
                             onChange={(e) => setCharMotionQuery(e.target.value)}
                             placeholder="Filter walk, run, jump, swim…"
-                            className="w-full pl-6 pr-2 py-1 rounded-lg bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] text-[10px] font-medium text-[#17281E] dark:text-[#F4F8F4] placeholder:text-[#4A6B55] dark:placeholder:text-[#7D9C87]"
+                            className="w-full pl-6 pr-2 py-1 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43] text-[11px] font-bold text-[#17281E] dark:text-[#F4F8F4]"
                           />
                         </div>
 
@@ -5731,32 +5450,25 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                               key={key}
                               type="button"
                               onClick={() => setCharMotionFilter(key)}
-                              className={`px-1.5 py-0.5 rounded-md border text-[9px] font-extrabold transition-colors ${
+                              className={`px-2 py-0.5 rounded-md border text-[10px] font-extrabold ${
                                 charMotionFilter === key
                                   ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
-                                  : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#2D4B38] dark:text-[#B9D0BD] hover:text-[#17281E] dark:hover:text-white'
+                                  : 'bg-[#E6F0E4] dark:bg-[#15251B] border-[#365B43] text-[#2D4B38] dark:text-[#B9D0BD]'
                               }`}
                             >
                               {label}
                             </button>
                           ))}
                         </div>
-                      </div>
 
-                      <div className="flex-1 min-h-0 lg:overflow-y-auto maker-scroll pr-0.5 space-y-1.5">
-                        {visibleSlots.length === 0 ? (
-                          <div className="p-3 rounded-xl border-2 border-dashed border-[#365B43] text-[11px] text-[#3C5C47] dark:text-[#A4BFA9] text-center">
-                            No matching motion slots.
-                          </div>
-                        ) : (
-                          visibleSlots.map((slot) => {
+                        <div className="max-h-60 overflow-y-auto maker-scroll pr-0.5 space-y-1.5">
+                          {visibleSlots.map((slot) => {
                             const assignedId = defaultMap[slot];
                             const assignedPreset = assignedId
                               ? allLookupPresets.find((p) => p.id === assignedId)
                               : undefined;
                             const slotMeta = MOTION_SLOT_META_BY_SLOT[slot];
-                            const slotLabel =
-                              slotMeta?.label.replace(/ \(.*\)$/, '') ?? slot;
+                            const slotLabel = slotMeta?.label.replace(/ \(.*\)$/, '') ?? slot;
                             const isViewingThis = assignedPreset
                               ? savedPresetId === assignedPreset.id
                               : draft.slot === slot && !savedPresetId;
@@ -5764,12 +5476,12 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                             return (
                               <div
                                 key={`assigned_${slot}`}
-                                className={`p-2 rounded-xl border-2 flex items-center justify-between gap-1.5 transition-colors ${
+                                className={`p-2 rounded-xl border-2 flex items-center justify-between gap-1.5 ${
                                   isViewingThis
-                                    ? 'border-[#F3C454] bg-[#F3C454]/15'
+                                    ? 'border-[#F3C454] bg-[#F3C454]/20'
                                     : assignedPreset
-                                    ? 'border-[#2BB673]/50 bg-[#2BB673]/12'
-                                    : 'border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14]'
+                                    ? 'border-[#2BB673]/60 bg-[#2BB673]/12'
+                                    : 'border-[#365B43] bg-[#E6F0E4] dark:bg-[#15251B]'
                                 }`}
                               >
                                 <button
@@ -5782,25 +5494,14 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                                       handleRevealPremadeSlot(slot, true);
                                     }
                                   }}
-                                  title={
-                                    assignedPreset
-                                      ? `Preview replaced motion "${assignedPreset.name}" (${slotLabel})`
-                                      : `Preview built-in ${slotLabel}`
-                                  }
                                   className="min-w-0 flex-1 text-left"
                                 >
                                   <div className="text-[11px] font-extrabold text-[#17281E] dark:text-[#F4F8F4] truncate">
                                     {slotLabel}
                                   </div>
-                                  {assignedPreset ? (
-                                    <div className="text-[10px] font-bold text-[#14532D] dark:text-[#4ADE80] truncate">
-                                      ★ {assignedPreset.name}
-                                    </div>
-                                  ) : (
-                                    <div className="text-[10px] text-[#3C5C47] dark:text-[#A4BFA9] truncate">
-                                      Built-in default
-                                    </div>
-                                  )}
+                                  <div className="text-[10px] font-bold text-[#3C5C47] dark:text-[#A4BFA9] truncate">
+                                    {assignedPreset ? `★ ${assignedPreset.name}` : 'Built-in'}
+                                  </div>
                                 </button>
 
                                 <div className="flex items-center gap-1 shrink-0">
@@ -5819,8 +5520,7 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                                       setAssignModalInitialSlot(slot);
                                       setAssignModalOpen(true);
                                     }}
-                                    title={`Pick a Mixamo or saved motion to replace ${slotLabel}`}
-                                    className="px-1.5 py-0.5 rounded-md bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] hover:bg-[#F3C454] hover:text-[#171C18] hover:border-[#2F503B] text-[#17281E] dark:text-[#DCE8DC] text-[10px] font-bold transition-colors"
+                                    className="px-2 py-0.5 rounded-md bg-[#D1E2CE] dark:bg-[#0F1C14] border border-[#365B43] hover:bg-[#F3C454] hover:text-[#171C18] text-[10px] font-extrabold"
                                   >
                                     {assignedPreset ? 'Swap' : 'Set'}
                                   </button>
@@ -5831,8 +5531,8 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                                       setMixamoInitialMode('single');
                                       setMixamoModalOpen(true);
                                     }}
-                                    title={`Import a Mixamo .fbx / .glb clip specifically for ${slotLabel}`}
-                                    className="p-1 rounded-md bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] hover:bg-[#F3C454] hover:text-[#171C18] hover:border-[#2F503B] text-[#D97706] dark:text-[#F3C454] transition-colors"
+                                    title={`Import Mixamo clip for ${slotLabel}`}
+                                    className="p-1 rounded-md bg-[#D1E2CE] dark:bg-[#0F1C14] border border-[#365B43] text-[#D97706] dark:text-[#F3C454]"
                                   >
                                     <Film size={10} />
                                   </button>
@@ -5840,8 +5540,8 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                                     <button
                                       type="button"
                                       onClick={() => handleSetDefaultForSlot(slot, null)}
-                                      title={`Restore built-in ${slotLabel} (removes override)`}
-                                      className="p-1 rounded-md bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] hover:bg-[#F3C454]/25 text-[#3C5C47] dark:text-[#A4BFA9] hover:text-[#8B5E00] dark:hover:text-[#F3C454] transition-colors"
+                                      title="Restore built-in default"
+                                      className="p-1 rounded-md bg-[#D1E2CE] dark:bg-[#0F1C14] border border-[#365B43]"
                                     >
                                       <RotateCcw size={10} />
                                     </button>
@@ -5849,350 +5549,312 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                                 </div>
                               </div>
                             );
-                          })
-                        )}
+                          })}
+                        </div>
                       </div>
-                    </>
-                  );
-                })()}
-              </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
         </aside>
       </div>
 
-      {/* BOTTOM FULL-WIDTH KEYFRAME TIMELINE DOCK */}
+      {/* BOTTOM CLEAN iMOVIE-STYLE TIMELINE DOCK (SIMPLE ROW 1 + EXPANDABLE PRO TIMING STRIP) */}
       {studioMode === 'pose' && boneNames.length > 0 && (
-        <section className={`shrink-0 mx-2.5 mb-2.5 sm:mx-3 rounded-2xl ${EMBOSSED_PANEL_CLASS} px-4 py-3 space-y-2.5`}>
-          {/* Row 1: Transport, Keyframe Actions, Pose Utilities, Timing (single non-wrapping row so timeline height never shifts during playback) */}
-          <div className="flex flex-nowrap items-center justify-between gap-2 overflow-x-auto maker-scroll pb-0.5">
-            <div className="flex flex-nowrap items-center gap-1.5 shrink-0">
+        <section className={`shrink-0 mx-2.5 mb-2.5 sm:mx-3 rounded-2xl ${EMBOSSED_PANEL_CLASS} px-4 py-2.5 space-y-2`}>
+          {/* Row 1: Essential Kid-Friendly Transport + On-Demand Pro Timing Toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleTogglePlay}
                 disabled={sortedKeyframes.length < 2}
-                className={`min-w-[108px] px-3 py-1.5 rounded-xl text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 ${EMBOSSED_TAB_BASE} ${
-                  isPlaying
-                    ? `${EMBOSSED_TAB_YELLOW} normal-case`
-                    : EMBOSSED_TAB_GREEN
+                className={`min-w-[106px] px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wide inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 ${EMBOSSED_TAB_BASE} ${
+                  isPlaying ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_GREEN
                 }`}
               >
                 {isPlaying ? <Pause size={13} /> : <Play size={13} />}
-                <span>{isPlaying ? 'Pause' : 'Play Move'}</span>
+                <span>{isPlaying ? 'Pause' : 'Play'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleSaveKeyframe}
-                className={`min-w-[136px] px-3 py-1.5 rounded-xl text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${EMBOSSED_TAB_BASE} ${
-                  isDirtyPose
-                    ? `${EMBOSSED_TAB_YELLOW} normal-case`
-                    : EMBOSSED_TAB_DARK
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wide inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${EMBOSSED_TAB_BASE} ${
+                  isDirtyPose ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARK
                 }`}
               >
                 <KeyRound size={13} />
-                <span>{!isPlaying && activeKeyframe ? 'Update Keyframe' : 'Save Keyframe'}</span>
+                <span>{!isPlaying && activeKeyframe ? 'Update Pose Pin' : '+ Add Pose Pin'}</span>
               </button>
 
-              <button
-                type="button"
-                disabled={isPlaying || !activeKeyframe || sortedKeyframes.length <= 1}
-                onClick={() => activeKeyframe && handleDeleteKeyframe(activeKeyframe.id)}
-                title={
-                  activeKeyframe && sortedKeyframes.length > 1
-                    ? 'Delete keyframe at current playhead'
-                    : 'Scrub to a keyframe to delete it'
-                }
-                className="px-2.5 py-1.5 rounded-xl bg-[#F2545B]/15 border-2 border-[#F2545B]/40 text-[#F2545B] hover:bg-[#F2545B]/25 text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
-              >
-                <Trash2 size={12} />
-                <span>Delete Key</span>
-              </button>
-
-              <div className="hidden sm:block h-5 w-px bg-[#365B43]/50 mx-0.5 shrink-0" />
-
-              <button
-                type="button"
-                onClick={handleSnapStartToIdle}
-                title="Set the 0% starting keyframe to the character's natural standing Idle pose"
-                className="px-2.5 py-1.5 rounded-xl bg-[#2BB673]/20 border-2 border-[#2BB673]/45 text-[#15803D] dark:text-[#6EE7B7] hover:bg-[#2BB673]/30 text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
-              >
-                <RotateCcw size={12} />
-                <span>Snap 0% to Idle</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handlePreviewWithIdleLeadIn}
-                title="Preview how standing Idle crossfades into your motion and smoothly blends back out"
-                className="px-2.5 py-1.5 rounded-xl bg-[#06B6D4]/15 border-2 border-[#06B6D4]/40 text-[#0891B2] dark:text-[#67E8F9] hover:bg-[#06B6D4]/25 text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
-              >
-                <Play size={11} className="fill-current" />
-                <span>Idle Lead-in</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleGrabLivePose(draft.slot)}
-                title="Capture the character's current live animation pose to start customizing"
-                className="px-2.5 py-1.5 rounded-xl bg-[#F3C454]/20 border-2 border-[#F3C454]/50 text-[#8B5E00] dark:text-[#F3C454] hover:bg-[#F3C454]/30 text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
-              >
-                <Sparkles size={12} />
-                <span>Grab {SLOT_OPTIONS.find((s) => s.slot === draft.slot)?.short} Pose</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setClipboardPose({
-                    bones: JSON.parse(JSON.stringify(workingBones)),
-                    hipsY: workingHipsY,
-                    handPoses: cloneHandPosesOpt(workingHandPoses),
-                  });
-                  flashToast('Pose copied');
-                }}
-                className="px-2.5 py-1.5 rounded-xl bg-[#D1E2CE] dark:bg-[#1B2F23] border-2 border-[#365B43] hover:bg-[#E4EFE2] dark:hover:bg-[#243C2E] text-[#17281E] dark:text-[#DCE8DC] text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
-              >
-                <Copy size={12} />
-                <span>Copy</span>
-              </button>
-
-              {clipboardPose && (
+              {!isPlaying && activeKeyframe && sortedKeyframes.length > 1 && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsPlaying(false);
-                    setWorkingBones({ ...clipboardPose.bones });
-                    setWorkingHipsY(clipboardPose.hipsY);
-                    setWorkingHandPoses(clipboardPose.handPoses ? { ...clipboardPose.handPoses } : {});
-                    setIsDirtyPose(true);
-                  }}
-                  className="px-2.5 py-1.5 rounded-xl bg-[#D1E2CE] dark:bg-[#1B2F23] border-2 border-[#365B43] hover:bg-[#E4EFE2] dark:hover:bg-[#243C2E] text-[#17281E] dark:text-[#DCE8DC] text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
+                  onClick={() => handleDeleteKeyframe(activeKeyframe.id)}
+                  title="Delete this pose pin"
+                  className="px-2.5 py-1.5 rounded-xl bg-[#F2545B]/15 border-2 border-[#F2545B]/40 text-[#F2545B] hover:bg-[#F2545B]/25 text-xs font-extrabold inline-flex items-center gap-1"
                 >
-                  Paste
+                  <Trash2 size={12} />
                 </button>
               )}
 
-              {/* Dedicated Mirror Pose Tool */}
-              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleApplyMirrorPose('flip')}
-                  title="Swap Left and Right sides across the body (great for walk/run alternate steps)"
-                  className="px-2 py-1 rounded-lg text-[11px] font-bold text-[#17281E] dark:text-[#DCE8DC] hover:bg-white/70 dark:hover:bg-[#243C2E] inline-flex items-center gap-1 whitespace-nowrap"
-                >
-                  <FlipHorizontal2 size={12} className="text-[#D97706] dark:text-[#F3C454]" />
-                  <span>Flip L↔R</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleApplyMirrorPose('leftToRight')}
-                  title="Copy Left limb pose mirrored onto Right side for symmetry"
-                  className="px-1.5 py-1 rounded-lg text-[11px] font-bold text-[#3C5C47] dark:text-[#A4BFA9] hover:bg-white/70 dark:hover:bg-[#243C2E] whitespace-nowrap"
-                >
-                  L→R
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleApplyMirrorPose('rightToLeft')}
-                  title="Copy Right limb pose mirrored onto Left side for symmetry"
-                  className="px-1.5 py-1 rounded-lg text-[11px] font-bold text-[#3C5C47] dark:text-[#A4BFA9] hover:bg-white/70 dark:hover:bg-[#243C2E] whitespace-nowrap"
-                >
-                  R→L
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLiveMirror((v) => !v)}
-                  title="Live Symmetry: rotating a left or right limb automatically mirrors the opposite limb in real time"
-                  className={`px-2 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors ${
-                    liveMirror
-                      ? 'bg-[#F3C454] text-[#171C18] border border-[#2F503B]'
-                      : 'text-[#3C5C47] dark:text-[#A4BFA9] hover:bg-white/70 dark:hover:bg-[#243C2E]'
-                  }`}
-                >
-                  {liveMirror ? 'Sym On' : 'Sym'}
-                </button>
-              </div>
-
-              {/* Pose-to-Pose Keyframe Stepper + Onion Skinning Strip */}
-              <div className="hidden sm:block h-5 w-px bg-[#365B43]/50 mx-0.5 shrink-0" />
-
-              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] shrink-0">
+              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
                 <button
                   type="button"
                   disabled={!prevKeyframe}
                   onClick={() => prevKeyframe && handleScrub(prevKeyframe.time)}
-                  title={
-                    prevKeyframe
-                      ? `Jump to previous keyframe (${Math.round(prevKeyframe.time * 100)}%)`
-                      : 'No previous keyframe'
-                  }
-                  className="px-1.5 py-1 rounded-lg text-[#17281E] dark:text-[#DCE8DC] hover:bg-white/70 dark:hover:bg-[#243C2E] disabled:opacity-35"
+                  title="Previous pose pin"
+                  className="px-2 py-1 rounded-lg text-[#17281E] dark:text-[#DCE8DC] hover:bg-white/70 dark:hover:bg-[#243C2E] disabled:opacity-35"
                 >
                   <ChevronLeft size={13} />
                 </button>
                 <button
                   type="button"
-                  onClick={() => setOnionEnabled((v) => !v)}
-                  title="Show ghostly 3D silhouettes of the previous and next keyframes"
-                  className={`px-2 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
-                    onionEnabled
-                      ? 'bg-[#FB7185] text-slate-950'
-                      : 'text-[#17281E] dark:text-[#DCE8DC] hover:bg-white/70 dark:hover:bg-[#243C2E]'
-                  }`}
-                >
-                  <Layers size={12} />
-                  <span>Onion</span>
-                </button>
-                <button
-                  type="button"
                   disabled={!nextKeyframe}
                   onClick={() => nextKeyframe && handleScrub(nextKeyframe.time)}
-                  title={
-                    nextKeyframe
-                      ? `Jump to next keyframe (${Math.round(nextKeyframe.time * 100)}%)`
-                      : 'No next keyframe'
-                  }
-                  className="px-1.5 py-1 rounded-lg text-[#17281E] dark:text-[#DCE8DC] hover:bg-white/70 dark:hover:bg-[#243C2E] disabled:opacity-35"
+                  title="Next pose pin"
+                  className="px-2 py-1 rounded-lg text-[#17281E] dark:text-[#DCE8DC] hover:bg-white/70 dark:hover:bg-[#243C2E] disabled:opacity-35"
                 >
                   <ChevronRight size={13} />
                 </button>
               </div>
 
-              {onionEnabled && (
-                <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] text-[11px] shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setOnionShowPrev((v) => !v)}
-                    title="Toggle Previous Keyframe ghost silhouette (Rose)"
-                    className={`min-w-[68px] inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded font-bold tabular-nums whitespace-nowrap transition-opacity ${
-                      onionShowPrev
-                        ? 'bg-[#FB7185]/20 text-[#E11D48] dark:text-[#FDA4AF]'
-                        : 'text-[#557761] dark:text-[#789681] opacity-60'
-                    }`}
-                  >
-                    <span className="w-2 h-2 rounded-full bg-[#FB7185] shrink-0" />
-                    <span>
-                      Prev{prevKeyframe ? ` ${Math.round(prevKeyframe.time * 100)}%` : ''}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setOnionShowNext((v) => !v)}
-                    title="Toggle Next Keyframe ghost silhouette (Green)"
-                    className={`min-w-[68px] inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded font-bold tabular-nums whitespace-nowrap transition-opacity ${
-                      onionShowNext
-                        ? 'bg-[#34D399]/20 text-[#059669] dark:text-[#6EE7B7]'
-                        : 'text-[#557761] dark:text-[#789681] opacity-60'
-                    }`}
-                  >
-                    <span className="w-2 h-2 rounded-full bg-[#34D399] shrink-0" />
-                    <span>
-                      Next{nextKeyframe ? ` ${Math.round(nextKeyframe.time * 100)}%` : ''}
-                    </span>
-                  </button>
-
-                  <label className="hidden md:inline-flex items-center gap-1 text-[10px] font-semibold text-[#3C5C47] dark:text-[#A4BFA9] pl-0.5 whitespace-nowrap">
-                    <span>Ghost</span>
-                    <input
-                      type="range"
-                      min={0.12}
-                      max={0.6}
-                      step={0.02}
-                      value={onionOpacity}
-                      onChange={(e) => setOnionOpacity(Number(e.target.value))}
-                      className="w-14 accent-[#FB7185]"
-                    />
-                  </label>
-                </div>
-              )}
-            </div>
-
-            {/* Right Timing & Easing Curve Controls */}
-            <div className="flex flex-nowrap items-center gap-2 text-xs shrink-0">
-              <label className="inline-flex items-center gap-1.5 font-bold text-[#3C5C47] dark:text-[#A4BFA9] whitespace-nowrap">
-                <span>Length</span>
-                <input
-                  type="number"
-                  min={0.3}
-                  max={6}
-                  step={0.1}
-                  value={draft.duration}
-                  onChange={(e) => {
-                    const v = Math.max(0.3, Math.min(6, Number(e.target.value) || 1.2));
-                    setDraft((prev) => ({ ...prev, duration: Math.round(v * 10) / 10 }));
-                  }}
-                  className="w-14 px-1.5 py-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] text-[#17281E] dark:text-[#EFE9DB] font-mono text-xs tabular-nums text-center focus:outline-none focus:border-[#F3C454]"
-                />
-                <span>s</span>
-              </label>
-
-              <label className="inline-flex items-center gap-1 font-bold text-[#3C5C47] dark:text-[#A4BFA9] whitespace-nowrap">
-                <span>Speed</span>
-                <select
-                  value={timelineSpeed}
-                  onChange={(e) => setTimelineSpeed(Number(e.target.value))}
-                  aria-label="Timeline playback speed"
-                  className="px-1.5 py-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] text-[#17281E] dark:text-[#EFE9DB] font-mono text-xs font-bold tabular-nums cursor-pointer focus:outline-none"
-                >
-                  {TIMELINE_SPEED_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value} className="bg-white dark:bg-[#15251B]">
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
               <button
                 type="button"
                 onClick={() => setDraft((prev) => ({ ...prev, loop: !prev.loop }))}
-                className={`px-2.5 py-1 rounded-xl text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 border-2 transition-colors ${
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 border-2 ${
                   draft.loop
-                    ? 'bg-[#06B6D4]/20 border-[#06B6D4]/50 text-[#0E7490] dark:text-[#67E8F9]'
+                    ? 'bg-[#2BB673]/20 border-[#2BB673] text-[#15803D] dark:text-[#6EE7B7]'
                     : 'bg-[#D1E2CE] dark:bg-[#1B2F23] border-[#365B43] text-[#3C5C47] dark:text-[#A4BFA9]'
                 }`}
               >
                 <Repeat size={12} />
-                <span>{draft.loop ? 'Loop On' : 'Play Once'}</span>
+                <span>{draft.loop ? 'Loop' : 'Once'}</span>
               </button>
 
-              {/* Keyframe Easing Function Dropdown */}
-              <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] shrink-0">
-                <EasingCurveIcon easing={draft.easing} />
-                <span className="text-[11px] font-bold text-[#3C5C47] dark:text-[#A4BFA9] hidden sm:inline">
-                  Easing
-                </span>
-                <select
-                  value={draft.easing}
-                  onChange={(e) => {
-                    const nextEasing = e.target.value as MotionEasing;
-                    setDraft((prev) => ({
-                      ...prev,
-                      easing: nextEasing,
-                      keyframes: prev.keyframes.map((kf) => ({ ...kf, easing: undefined })),
-                    }));
+              {/* Inline Automatic One-Click Safety Fix Pills Only When Needed */}
+              {fitReport.warnings.some((w) => w.code === 'tooLong' || w.code === 'tooShort') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = autoFitPresetTiming(draft);
+                    setDraft(next);
+                    flashToast(`Fitted duration to ${next.duration.toFixed(2)}s`);
                   }}
-                  aria-label="Easing function between keyframes"
-                  className="bg-transparent text-xs font-bold text-[#17281E] dark:text-[#EFE9DB] focus:outline-none cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl bg-[#F3C454]/25 border border-[#F3C454] text-[#8B5E00] dark:text-[#F3C454] text-[11px] font-extrabold inline-flex items-center gap-1"
                 >
-                  {EASING_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value} className="bg-white dark:bg-[#15251B]">
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  <Wand2 size={11} />
+                  <span>Auto-Fit Length</span>
+                </button>
+              )}
+              {fitReport.warnings.some((w) => w.code === 'extremeAngle' || w.code === 'floorClip') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = clampPresetToNaturalRange(draft, activeArchetype);
+                    setDraft(next);
+                    const sampled = sampleMotionPresetToPose(next, playhead);
+                    setWorkingBones(sampled.bones);
+                    setWorkingHipsY(sampled.hipsOffsetY);
+                    setWorkingHandPoses(sampled.handPoses ? { ...sampled.handPoses } : {});
+                    flashToast('Clamped angles to natural character range');
+                  }}
+                  className="px-2.5 py-1 rounded-xl bg-[#F59E0B]/20 border border-[#F59E0B] text-[#D97706] dark:text-[#F3C454] text-[11px] font-extrabold"
+                >
+                  Fix Range
+                </button>
+              )}
+            </div>
 
-              <span className="min-w-[132px] text-right font-mono text-[11px] tabular-nums text-[#3C5C47] dark:text-[#A4BFA9] pl-1 whitespace-nowrap shrink-0">
-                {(playhead * draft.duration).toFixed(2)}s / {draft.duration.toFixed(1)}s ·{' '}
-                {Math.round(playhead * 100)}%
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleCaptureSavedPose('')}
+                title="Snapshot current pose into Saved Poses"
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_DARK}`}
+              >
+                <Camera size={12} className="text-[#F3C454]" />
+                <span className="hidden sm:inline">Snapshot Pose</span>
+              </button>
+
+              <span className="font-mono text-xs font-extrabold tabular-nums text-[#3C5C47] dark:text-[#A4BFA9]">
+                {(playhead * draft.duration).toFixed(2)}s / {draft.duration.toFixed(1)}s
               </span>
+
+              <button
+                type="button"
+                onClick={() => setShowTimelineProTools((v) => !v)}
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 ${EMBOSSED_TAB_BASE} ${
+                  showTimelineProTools ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARK
+                }`}
+              >
+                <SlidersHorizontal size={12} />
+                <span>Pro Timing</span>
+                <ChevronDown
+                  size={11}
+                  className={`transition-transform ${showTimelineProTools ? 'rotate-180' : ''}`}
+                />
+              </button>
             </div>
           </div>
 
+          {/* Collapsible Pro Timing, Easing, Copy/Paste & Loop Seam Strip */}
+          {showTimelineProTools && (
+            <div className="p-2.5 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleGrabLivePose(draft.slot)}
+                  className="px-2.5 py-1 rounded-lg bg-[#F3C454]/20 border border-[#F3C454]/60 text-[#8B5E00] dark:text-[#F3C454] font-extrabold inline-flex items-center gap-1"
+                >
+                  <Sparkles size={11} />
+                  <span>Grab {SLOT_OPTIONS.find((s) => s.slot === draft.slot)?.short} Pose</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSnapStartToIdle}
+                  className="px-2.5 py-1 rounded-lg bg-[#2BB673]/20 border border-[#2BB673]/50 text-[#15803D] dark:text-[#6EE7B7] font-bold"
+                >
+                  0% → Idle
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePreviewWithIdleLeadIn}
+                  className="px-2.5 py-1 rounded-lg bg-[#06B6D4]/20 border border-[#06B6D4]/50 text-[#0891B2] dark:text-[#67E8F9] font-bold"
+                >
+                  Test Idle Lead-in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setClipboardPose({
+                      bones: JSON.parse(JSON.stringify(workingBones)),
+                      hipsY: workingHipsY,
+                      handPoses: cloneHandPosesOpt(workingHandPoses),
+                    });
+                    flashToast('Pose copied');
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43] font-bold inline-flex items-center gap-1"
+                >
+                  <Copy size={11} />
+                  <span>Copy</span>
+                </button>
+                {clipboardPose && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsPlaying(false);
+                      setWorkingBones({ ...clipboardPose.bones });
+                      setWorkingHipsY(clipboardPose.hipsY);
+                      setWorkingHandPoses(clipboardPose.handPoses ? { ...clipboardPose.handPoses } : {});
+                      setIsDirtyPose(true);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43] font-bold"
+                  >
+                    Paste
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-1 font-bold">
+                  <span>Length</span>
+                  <input
+                    type="number"
+                    min={0.3}
+                    max={6}
+                    step={0.1}
+                    value={draft.duration}
+                    onChange={(e) => {
+                      const v = Math.max(0.3, Math.min(6, Number(e.target.value) || 1.2));
+                      setDraft((prev) => ({ ...prev, duration: Math.round(v * 10) / 10 }));
+                    }}
+                    className="w-14 px-1.5 py-0.5 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43] font-mono text-center"
+                  />
+                  <span>s</span>
+                </label>
+
+                <label className="inline-flex items-center gap-1 font-bold">
+                  <span>Speed</span>
+                  <select
+                    value={timelineSpeed}
+                    onChange={(e) => setTimelineSpeed(Number(e.target.value))}
+                    className="px-1.5 py-0.5 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43] font-mono font-bold"
+                  >
+                    {TIMELINE_SPEED_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value} className="bg-white dark:bg-[#15251B]">
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43]">
+                  <EasingCurveIcon easing={draft.easing} />
+                  <select
+                    value={draft.easing}
+                    onChange={(e) => {
+                      const nextEasing = e.target.value as MotionEasing;
+                      setDraft((prev) => ({
+                        ...prev,
+                        easing: nextEasing,
+                        keyframes: prev.keyframes.map((kf) => ({ ...kf, easing: undefined })),
+                      }));
+                    }}
+                    className="bg-transparent font-bold focus:outline-none"
+                  >
+                    {EASING_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value} className="bg-white dark:bg-[#15251B]">
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {draft.loop && (
+                  <>
+                    <label className="inline-flex items-center gap-1 font-bold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={draft.autoCloseLoop !== false}
+                        onChange={(e) =>
+                          setDraft((prev) => ({ ...prev, autoCloseLoop: e.target.checked }))
+                        }
+                        className="accent-[#2BB673]"
+                      />
+                      <span>Auto-Close</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleMatchEndToStart}
+                      className="px-2 py-0.5 rounded-lg bg-[#2BB673]/20 border border-[#2BB673]/50 text-[#15803D] dark:text-[#6EE7B7] font-bold"
+                    >
+                      Match End=Start
+                    </button>
+                    {loopReport && !loopReport.isSeamless && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = autoBlendLoopSeam(draft);
+                          setDraft(next);
+                          flashToast('Blended loop seam cleanly');
+                        }}
+                        className="px-2 py-0.5 rounded-lg bg-[#06B6D4]/20 border border-[#06B6D4]/50 text-[#0E7490] dark:text-[#67E8F9] font-bold"
+                      >
+                        Blend Seam ({loopReport.maxDiffDeg}°)
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Row 2: Wide Scrubber Track */}
-          <div className="space-y-1">
+          <div>
             <div
               ref={trackRef}
               onPointerDown={(e) => {
@@ -6205,20 +5867,16 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
               }}
               className="relative h-12 rounded-xl bg-[#D1E2CE] dark:bg-[#0B1710] border-2 border-[#365B43] cursor-ew-resize select-none touch-none overflow-hidden"
             >
-              {/* 10% subtle grid lines */}
               {[10, 20, 30, 40, 50, 60, 70, 80, 90].map((pct) => (
                 <div
                   key={pct}
                   style={{ left: `${pct}%` }}
                   className={`absolute top-0 bottom-0 w-px pointer-events-none ${
-                    pct === 50
-                      ? 'bg-[#365B43]/60'
-                      : 'bg-[#365B43]/25'
+                    pct === 50 ? 'bg-[#365B43]/60' : 'bg-[#365B43]/25'
                   }`}
                 />
               ))}
 
-              {/* Onion Skin Pose-to-Pose Range Highlights on Timeline */}
               {onionEnabled && onionShowPrev && prevKeyframe && prevKeyframe.time < playhead && (
                 <div
                   style={{
@@ -6238,7 +5896,6 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                 />
               )}
 
-              {/* Auto-Close Loop Return Bridge */}
               {draft.loop &&
                 draft.autoCloseLoop !== false &&
                 sortedKeyframes.length >= 2 &&
@@ -6251,18 +5908,16 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                     className="absolute top-2 bottom-2 bg-[#06B6D4]/15 border-y border-dashed border-[#06B6D4]/55 pointer-events-none flex items-center justify-center"
                   >
                     <span className="text-[10px] font-bold text-[#0891B2] dark:text-[#67E8F9] truncate px-2">
-                      → Auto-Loop Blend to 0% Start
+                      → Auto-Loop Blend
                     </span>
                   </div>
                 )}
 
-              {/* Progress fill */}
               <div
                 style={{ width: `${playhead * 100}%` }}
                 className="absolute top-0 bottom-0 left-0 bg-[#F3C454]/20 pointer-events-none"
               />
 
-              {/* Keyframe diamonds (drag horizontally to move in time, click to jump playhead) */}
               {sortedKeyframes.map((kf, idx) => {
                 const isSelected = activeKeyframe?.id === kf.id;
                 const isDragging = draggingKeyframeId === kf.id;
@@ -6273,22 +5928,7 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                   <button
                     key={kf.id}
                     type="button"
-                    title={`Keyframe ${idx + 1} (${(kf.time * draft.duration).toFixed(2)}s · ${Math.round(kf.time * 100)}%)${
-                      kf.handPoses?.right || kf.handPoses?.left
-                        ? ` · Hand: ${[
-                            kf.handPoses?.right
-                              ? `R ${HAND_GESTURE_PRESETS.find((p) => p.id === kf.handPoses?.right?.preset)?.shortLabel ?? `${Math.round(kf.handPoses.right.fingerBend * 100)}%`}`
-                              : null,
-                            kf.handPoses?.left
-                              ? `L ${HAND_GESTURE_PRESETS.find((p) => p.id === kf.handPoses?.left?.preset)?.shortLabel ?? `${Math.round(kf.handPoses.left.fingerBend * 100)}%`}`
-                              : null,
-                          ]
-                            .filter(Boolean)
-                            .join(' / ')}`
-                        : ''
-                    } — Click to scrub or drag horizontally to move${
-                      isOnionPrev ? ' · Onion Skin Prev' : isOnionNext ? ' · Onion Skin Next' : ''
-                    }`}
+                    title={`Pose Pin ${idx + 1} (${(kf.time * draft.duration).toFixed(2)}s · ${Math.round(kf.time * 100)}%)`}
                     onPointerDown={(e) => {
                       e.stopPropagation();
                       e.currentTarget.setPointerCapture(e.pointerId);
@@ -6321,7 +5961,7 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                         if (!st.moved) {
                           handleScrub(kf.time);
                         } else {
-                          flashToast(`Moved Keyframe ${idx + 1} to ${Math.round(kf.time * 100)}%`);
+                          flashToast(`Moved Pose Pin ${idx + 1} to ${Math.round(kf.time * 100)}%`);
                         }
                       }
                     }}
@@ -6330,7 +5970,7 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                       setDraggingKeyframeId(null);
                     }}
                     style={{ left: `${kf.time * 100}%` }}
-                    className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center z-10 group ${
+                    className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center z-10 group ${
                       isDragging ? 'cursor-grabbing z-30' : 'cursor-grab'
                     }`}
                   >
@@ -6340,15 +5980,15 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                       </span>
                     )}
                     <span
-                      className={`w-4 h-4 rotate-45 rounded-[2px] border-2 transition-transform ${
+                      className={`w-4 h-4 rotate-45 rounded-[3px] border-2 transition-transform ${
                         isDragging
                           ? 'bg-[#F3C454] border-white scale-125 shadow-lg'
                           : isSelected
-                          ? 'bg-[#F3C454] border-white scale-110'
+                          ? 'bg-[#F3C454] border-white scale-115 shadow'
                           : isOnionPrev
-                          ? 'bg-[#FB7185] border-white ring-2 ring-[#FB7185]/60 group-hover:scale-110'
+                          ? 'bg-[#FB7185] border-white ring-2 ring-[#FB7185]/60'
                           : isOnionNext
-                          ? 'bg-[#34D399] border-white ring-2 ring-[#34D399]/60 group-hover:scale-110'
+                          ? 'bg-[#34D399] border-white ring-2 ring-[#34D399]/60'
                           : isStart
                           ? 'bg-[#06B6D4] border-white/95 group-hover:scale-110'
                           : 'bg-[#2BB673] border-white/90 group-hover:scale-110'
@@ -6358,7 +5998,6 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                 );
               })}
 
-              {/* Gameplay Event Markers (windup lock, impact hit, grounded) */}
               {(draft.events ?? []).map((ev) => (
                 <div
                   key={ev.id}
@@ -6372,122 +6011,12 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
                 </div>
               ))}
 
-              {/* Playhead needle */}
               <div
                 style={{ left: `${playhead * 100}%` }}
                 className="absolute top-0 bottom-0 w-0.5 bg-[#F3C454] -translate-x-1/2 pointer-events-none z-20"
               >
-                <div className="w-3 h-3 rounded-full bg-[#F3C454] border border-[#171C18] -translate-x-[5px] -translate-y-0.5" />
+                <div className="w-3.5 h-3.5 rounded-full bg-[#F3C454] border-2 border-[#171C18] -translate-x-[6px] -translate-y-0.5" />
               </div>
-            </div>
-
-            {/* Row 3: Fit-Check Guardrail Bar & Seamless Loop Guide */}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-0.5">
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <span
-                  className={`inline-flex items-center gap-1 font-bold ${
-                    fitReport.status === 'safe'
-                      ? 'text-[#16A34A] dark:text-[#6EE7B7]'
-                      : 'text-[#D97706] dark:text-[#F3C454]'
-                  }`}
-                >
-                  {fitReport.status === 'safe' ? (
-                    <CheckCircle2 size={12} />
-                  ) : (
-                    <AlertTriangle size={12} />
-                  )}
-                  <span>
-                    {fitReport.status === 'safe'
-                      ? `Safe to Assign · ${fitReport.matchedBoneCount}/${fitReport.totalPresetBones || boneNames.length} joints`
-                      : fitReport.warnings[0]?.message ?? 'Fit Caution'}
-                  </span>
-                </span>
-
-                {fitReport.warnings.some((w) => w.code === 'tooLong' || w.code === 'tooShort') && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = autoFitPresetTiming(draft);
-                      setDraft(next);
-                      flashToast(`Fitted duration to ${next.duration.toFixed(2)}s`);
-                    }}
-                    className="px-2 py-0.5 rounded-lg bg-[#F3C454]/20 border border-[#F3C454]/50 text-[#8B5E00] dark:text-[#F3C454] font-bold inline-flex items-center gap-1 whitespace-nowrap"
-                  >
-                    <Wand2 size={10} />
-                    <span>Auto-Fit Timing</span>
-                  </button>
-                )}
-
-                {fitReport.warnings.some((w) => w.code === 'extremeAngle' || w.code === 'floorClip') && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = clampPresetToNaturalRange(draft, activeArchetype);
-                      setDraft(next);
-                      const sampled = sampleMotionPresetToPose(next, playhead);
-                      setWorkingBones(sampled.bones);
-                      setWorkingHipsY(sampled.hipsOffsetY);
-                      setWorkingHandPoses(sampled.handPoses ? { ...sampled.handPoses } : {});
-                      flashToast('Clamped angles to natural character range');
-                    }}
-                    className="px-2 py-0.5 rounded-lg bg-[#F59E0B]/20 border border-[#F59E0B]/50 text-[#D97706] dark:text-[#F3C454] font-bold whitespace-nowrap"
-                  >
-                    Clamp Safe Range
-                  </button>
-                )}
-
-                {draft.loop && loopReport && !loopReport.isSeamless && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = autoBlendLoopSeam(draft);
-                      setDraft(next);
-                      flashToast('Blended loop seam cleanly');
-                    }}
-                    className="px-2 py-0.5 rounded-lg bg-[#06B6D4]/20 border border-[#06B6D4]/40 text-[#0E7490] dark:text-[#67E8F9] font-bold whitespace-nowrap"
-                  >
-                    Blend Seam ({loopReport.maxDiffDeg}° off)
-                  </button>
-                )}
-              </div>
-
-              {draft.loop && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex items-center gap-1.5 font-bold text-[#3C5C47] dark:text-[#A4BFA9] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={draft.autoCloseLoop !== false}
-                      onChange={(e) =>
-                        setDraft((prev) => ({ ...prev, autoCloseLoop: e.target.checked }))
-                      }
-                      className="accent-[#2BB673] w-3.5 h-3.5"
-                    />
-                    <span>Auto-Close Loop</span>
-                  </label>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowLoopGhost((v) => !v)}
-                    className={`px-2.5 py-1 rounded-xl font-bold inline-flex items-center gap-1 whitespace-nowrap border-2 transition-colors ${
-                      showLoopGhost
-                        ? 'bg-[#06B6D4] border-[#0E7490] text-slate-950'
-                        : 'bg-[#D1E2CE] dark:bg-[#1B2F23] border-[#365B43] text-[#17281E] dark:text-[#DCE8DC] hover:bg-[#E4EFE2] dark:hover:bg-[#243C2E]'
-                    }`}
-                  >
-                    <Ghost size={12} />
-                    <span>{showLoopGhost ? 'Start Ghost On' : 'Start Pose Ghost'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleMatchEndToStart}
-                    disabled={sortedKeyframes.length === 0}
-                    className="px-2.5 py-1 rounded-xl bg-[#2BB673]/20 border-2 border-[#2BB673]/45 text-[#15803D] dark:text-[#6EE7B7] hover:bg-[#2BB673]/30 font-bold whitespace-nowrap disabled:opacity-40 transition-colors"
-                  >
-                    Match End to Start
-                  </button>
-                </div>
-              )}
             </div>
           </div>
         </section>

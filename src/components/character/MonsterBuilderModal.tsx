@@ -3,13 +3,13 @@ import * as THREE from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
-  ChevronLeft,
-  ChevronRight,
+  Bone,
+  ChevronDown,
   Dices,
   Eye,
-  Flame,
   Layers,
   Paintbrush,
+  PawPrint,
   Pencil,
   Play,
   Plus,
@@ -18,9 +18,15 @@ import {
   Skull,
   Sparkles,
   Undo2,
-  Wand2,
   X,
 } from 'lucide-react';
+import {
+  EMBOSSED_PANEL_CLASS,
+  EMBOSSED_TAB_BASE,
+  EMBOSSED_TAB_DARKER,
+  EMBOSSED_TAB_GREEN,
+  EMBOSSED_TAB_YELLOW,
+} from '../world/DrawnWorldIcons';
 import { CreatureSketchModal } from './CreatureSketchModal';
 import { VertexPaintInspector } from '../world/VertexPaintInspector';
 import {
@@ -333,26 +339,26 @@ function ProfileCurvePreview({ profile }: { profile: Pick<MonsterSegmentProfile,
   const bot = `L 86 ${toY(profile.endRadius, 1).toFixed(1)} Q 50 ${(toY(profile.midRadius, 1) + bow).toFixed(1)} 14 ${toY(profile.startRadius, 1).toFixed(1)} Z`;
 
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] px-2.5 py-1.5">
+    <div className="flex items-center gap-3 rounded-xl border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] px-2.5 py-1.5">
       <svg viewBox="0 0 100 48" className="h-10 w-24 shrink-0">
-        <path d={`${top} ${bot}`} fill={profile.color || '#7C5CFF'} fillOpacity={0.32} stroke={profile.color || '#7C5CFF'} strokeWidth={1.6} />
+        <path d={`${top} ${bot}`} fill={profile.color || '#2BB673'} fillOpacity={0.32} stroke={profile.color || '#F3C454'} strokeWidth={1.6} />
         <line x1={14} y1={24} x2={86} y2={24} stroke="currentColor" strokeOpacity={0.22} strokeDasharray="3 2" />
-        <circle cx={14} cy={24} r={2.2} fill="#38BDF8" />
-        <circle cx={50} cy={24} r={2.2} fill="#FACC15" />
-        <circle cx={86} cy={24} r={2.2} fill="#F472B6" />
+        <circle cx={14} cy={24} r={2.2} fill="#2BB673" />
+        <circle cx={50} cy={24} r={2.2} fill="#F3C454" />
+        <circle cx={86} cy={24} r={2.2} fill="#4ADE80" />
       </svg>
-      <div className="flex flex-1 flex-col gap-0.5 text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+      <div className="flex flex-1 flex-col gap-0.5 text-[10px] text-[#3C5C47] dark:text-[#9CB8A5] tabular-nums">
         <div className="flex justify-between">
           <span>Start R</span>
-          <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">{profile.startRadius.toFixed(2)}m</span>
+          <span className="font-mono font-bold text-slate-900 dark:text-[#F7F3E9]">{profile.startRadius.toFixed(2)}m</span>
         </div>
         <div className="flex justify-between">
           <span>Mid R</span>
-          <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">{profile.midRadius.toFixed(2)}m</span>
+          <span className="font-mono font-bold text-slate-900 dark:text-[#F7F3E9]">{profile.midRadius.toFixed(2)}m</span>
         </div>
         <div className="flex justify-between">
           <span>End R</span>
-          <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">{profile.endRadius.toFixed(2)}m</span>
+          <span className="font-mono font-bold text-slate-900 dark:text-[#F7F3E9]">{profile.endRadius.toFixed(2)}m</span>
         </div>
       </div>
     </div>
@@ -385,9 +391,9 @@ const SliderRow: React.FC<SliderRowProps> = ({
   onDragEnd,
 }) => (
   <label className="block space-y-1">
-    <div className="flex items-center justify-between text-[11px]">
-      <span className="font-medium text-slate-600 dark:text-slate-300">{label}</span>
-      <span className="font-mono text-[10.5px] font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
+    <div className="flex items-center justify-between text-[11px] font-bold">
+      <span className="text-[#3C5C47] dark:text-[#CBE0D2]">{label}</span>
+      <span className="font-mono text-[10.5px] font-bold text-slate-900 dark:text-[#F7F3E9] tabular-nums">
         {value.toFixed(decimals)}
         {unit}
       </span>
@@ -403,7 +409,7 @@ const SliderRow: React.FC<SliderRowProps> = ({
       onPointerCancel={onDragEnd}
       onBlur={onDragEnd}
       onChange={(e) => onChange(parseFloat(e.target.value))}
-      className="w-full h-1.5 accent-[#7C5CFF] cursor-pointer"
+      className="w-full h-1.5 accent-[#F3C454] cursor-pointer"
     />
   </label>
 );
@@ -413,8 +419,8 @@ const ColorField: React.FC<{
   value: string;
   onChange: (hex: string) => void;
 }> = ({ label, value, onChange }) => (
-  <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#191E2B] px-2.5 py-1.5">
-    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">{label}</span>
+  <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] px-2.5 py-1.5">
+    <span className="text-[11px] font-bold text-[#3C5C47] dark:text-[#CBE0D2]">{label}</span>
     <div className="flex items-center gap-1.5">
       <div className="flex items-center gap-1">
         {COLOR_SWATCHES.slice(0, 6).map((sw) => (
@@ -425,8 +431,8 @@ const ColorField: React.FC<{
             title={sw}
             className={`w-3.5 h-3.5 rounded-full border transition-transform ${
               value.toLowerCase() === sw.toLowerCase()
-                ? 'border-white scale-110 ring-1 ring-[#7C5CFF]'
-                : 'border-black/20 hover:scale-110'
+                ? 'border-white scale-110 ring-2 ring-[#F3C454]'
+                : 'border-black/25 hover:scale-110'
             }`}
             style={{ backgroundColor: sw }}
           />
@@ -436,7 +442,7 @@ const ColorField: React.FC<{
         type="color"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-6 h-5 rounded border border-slate-300 dark:border-white/15 bg-transparent cursor-pointer"
+        className="w-6 h-5 rounded border border-[#365B43] bg-transparent cursor-pointer"
       />
     </div>
   </div>
@@ -464,6 +470,9 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
   const [showPartHighlights, setShowPartHighlights] = useState(true);
   const [crispResMode, setCrispResMode] = useState(true);
   const [showingSketchModal, setShowingSketchModal] = useState(false);
+  const [showActionsMenu, setShowActionsMenu] = useState(false);
+  const [showViewPopover, setShowViewPopover] = useState(false);
+  const [activeCameraPreset, setActiveCameraPreset] = useState<CameraPreset>('fullBody');
   const [isSliderActive, setIsSliderActive] = useState(false);
   const [contextLost, setContextLost] = useState(false);
   const [oneShotAttack, setOneShotAttack] = useState<{
@@ -697,14 +706,14 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#131722');
-    scene.fog = new THREE.FogExp2('#131722', 0.028);
+    scene.background = new THREE.Color('#0E1A14');
+    scene.fog = new THREE.FogExp2('#0E1A14', 0.026);
     let envTex: THREE.Texture | null = null;
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.06, 90);
     camera.position.set(2.7, 1.65, 3.1);
 
-    const hemi = new THREE.HemisphereLight('#D8E2FF', '#242938', 0.88);
+    const hemi = new THREE.HemisphereLight('#F4FBF4', '#1E3326', 0.92);
     scene.add(hemi);
 
     const keyLight = new THREE.DirectionalLight('#FFF6E5', 1.85);
@@ -720,13 +729,13 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
     keyLight.shadow.camera.bottom = -d;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight('#7DD3FC', 0.82);
+    const rimLight = new THREE.DirectionalLight('#A7F3D0', 0.72);
     rimLight.position.set(-4.2, 3.2, -4.4);
     scene.add(rimLight);
 
     const floorMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(2.4, 2.55, 0.1, 48),
-      new THREE.MeshStandardMaterial({ color: '#1B2130', roughness: 0.78, metalness: 0.1 })
+      new THREE.MeshStandardMaterial({ color: '#17291F', roughness: 0.78, metalness: 0.1 })
     );
     floorMesh.position.y = -0.05;
     floorMesh.receiveShadow = true;
@@ -734,13 +743,13 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
 
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(1.75, 0.016, 10, 64),
-      new THREE.MeshBasicMaterial({ color: '#7C5CFF', transparent: true, opacity: 0.42 })
+      new THREE.MeshBasicMaterial({ color: '#F3C454', transparent: true, opacity: 0.42 })
     );
     ring.rotation.x = Math.PI / 2;
     ring.position.y = 0.004;
     scene.add(ring);
 
-    const grid = new THREE.GridHelper(8, 16, '#2D344C', '#1D2234');
+    const grid = new THREE.GridHelper(8, 16, '#2B4B39', '#182C21');
     grid.position.y = -0.002;
     scene.add(grid);
 
@@ -1526,8 +1535,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
           <SliderRow label="Width Squash X" value={prof.squashX} min={0.5} max={1.8} step={0.02} onDragStart={() => setIsSliderActive(true)} onDragEnd={() => setIsSliderActive(false)} onChange={(v) => updateSegmentPart(key, { squashX: v })} />
           <SliderRow label="Depth Squash Z" value={prof.squashZ} min={0.5} max={1.8} step={0.02} onDragStart={() => setIsSliderActive(true)} onDragEnd={() => setIsSliderActive(false)} onChange={(v) => updateSegmentPart(key, { squashZ: v })} />
         </div>
-        <div className="pt-2 border-t border-slate-200 dark:border-white/10 space-y-2">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+        <div className="pt-2 border-t-2 border-[#365B43]/50 space-y-2">
+          <div className="text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5]">
             3D Placement Offsets
           </div>
           <div className="grid grid-cols-2 gap-x-3 gap-y-2">
@@ -1547,22 +1556,22 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
     const legCfg = bp[pairKey];
     if (pairKey === 'midLegs' && bp.legPairs === 2) {
       return (
-        <div className="rounded-xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-white/[0.03] p-4 text-center space-y-2.5">
-          <p className="text-xs text-slate-600 dark:text-slate-300">
+        <div className="rounded-xl border-2 border-dashed border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] p-4 text-center space-y-2.5">
+          <p className="text-xs text-[#3C5C47] dark:text-[#CBE0D2]">
             This creature currently has <strong>4 legs</strong> (2 pairs). Enable 6 or 8 legs to sculpt middle pairs.
           </p>
           <div className="flex justify-center gap-2">
             <button
               type="button"
               onClick={() => patchBp({ legPairs: 3 }, true)}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#7C5CFF] text-white whitespace-nowrap"
+              className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#F3C454] border-2 border-[#2F503B] text-[#171C18] whitespace-nowrap"
             >
               Switch to 6 Legs
             </button>
             <button
               type="button"
               onClick={() => patchBp({ legPairs: 4 }, true)}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-slate-100 whitespace-nowrap"
+              className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#E6F0E4] dark:bg-[#1B2F23] border-2 border-[#365B43] text-[#1E3B2A] dark:text-[#EFE9DB] hover:border-[#F3C454] whitespace-nowrap"
             >
               Switch to 8 Legs
             </button>
@@ -1573,7 +1582,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
 
     return (
       <div className="space-y-3">
-        <div className="grid grid-cols-4 gap-1 rounded-lg bg-slate-100 dark:bg-white/[0.05] p-1">
+        <div className="grid grid-cols-4 gap-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] p-1">
           {(
             [
               { id: 'placement', label: 'Placement' },
@@ -1586,10 +1595,10 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
               key={t.id}
               type="button"
               onClick={() => setLegSubTab(t.id)}
-              className={`py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap ${
+              className={`py-1 rounded-lg text-[11px] font-extrabold transition-colors whitespace-nowrap ${
                 legSubTab === t.id
-                  ? 'bg-white dark:bg-[#7C5CFF] text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+                  ? 'bg-[#F3C454] text-[#171C18] shadow-xs'
+                  : 'text-[#3C5C47] dark:text-[#CBE0D2] hover:bg-[#C3D8BF] dark:hover:bg-[#1B2F23]'
               }`}
             >
               {t.label}
@@ -1654,8 +1663,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                   onClick={() => updateLegPair(pairKey, { pawStyle: opt.id })}
                   className={`px-2 py-1.5 rounded-lg text-[11px] font-medium border transition-colors whitespace-nowrap ${
                     legCfg.pawStyle === opt.id
-                      ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
-                      : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                      ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                      : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                   }`}
                 >
                   {opt.label}
@@ -1704,21 +1713,21 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
       case 'belly':
         return (
           <div className="space-y-3">
-            <label className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3 py-2 cursor-pointer">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <label className="flex items-center justify-between rounded-lg border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] px-3 py-2 cursor-pointer">
+              <span className="text-xs font-semibold text-[#1E3B2A] dark:text-[#EFE9DB]">
                 Enable Belly Underplate
               </span>
               <input
                 type="checkbox"
                 checked={bp.belly.enabled}
                 onChange={(e) => updateSegmentPart('belly', { enabled: e.target.checked })}
-                className="w-4 h-4 accent-[#7C5CFF]"
+                className="w-4 h-4 accent-[#2BB673]"
               />
             </label>
             {bp.belly.enabled && (
               <>
                 <div>
-                  <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  <div className="text-[11px] font-medium text-[#3C5C47] dark:text-[#CBE0D2] mb-1">
                     Belly Patch Shape
                   </div>
                   <div className="grid grid-cols-3 gap-1.5">
@@ -1729,8 +1738,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                         onClick={() => updateSegmentPart('belly', { patchShape: opt.id })}
                         className={`px-2 py-1.5 rounded-lg text-[11px] font-medium border whitespace-nowrap ${
                           bp.belly.patchShape === opt.id
-                            ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
-                            : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                            ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                            : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                         }`}
                       >
                         {opt.label}
@@ -1755,7 +1764,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
               <SliderRow label="Head Spread Angle" value={bp.neck.spreadDeg} min={0} max={55} step={1} unit="°" decimals={0} onDragStart={() => setIsSliderActive(true)} onDragEnd={() => setIsSliderActive(false)} onChange={(v) => updateSegmentPart('neck', { spreadDeg: v })} />
             </div>
             <div>
-              <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+              <div className="text-[11px] font-medium text-[#3C5C47] dark:text-[#CBE0D2] mb-1">
                 Neck Segments
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -1766,8 +1775,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                     onClick={() => updateSegmentPart('neck', { segments: s })}
                     className={`py-1.5 rounded-lg text-xs font-semibold border ${
                       bp.neck.segments === s
-                        ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
-                        : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                        ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                        : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                     }`}
                   >
                     {s} Segments
@@ -1782,7 +1791,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
         return (
           <div className="space-y-3">
             <div>
-              <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+              <div className="text-[11px] font-medium text-[#3C5C47] dark:text-[#CBE0D2] mb-1">
                 Skull Silhouette Preset
               </div>
               <div className="grid grid-cols-3 gap-1.5">
@@ -1793,8 +1802,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                     onClick={() => patchBp({ headStyle: opt.id }, true)}
                     className={`px-2 py-1.5 rounded-lg text-[11px] font-medium border whitespace-nowrap ${
                       bp.headStyle === opt.id
-                        ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
-                        : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                        ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                        : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                     }`}
                   >
                     {opt.label}
@@ -1821,7 +1830,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
       case 'headCrown':
         return (
           <div className="space-y-3">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="text-[11px] text-[#3C5C47] dark:text-[#9CB8A5]">
               Sculpt upper cranium dome curvature, ridge slope, and blend into the forehead.
             </div>
             {renderSegmentSculptControls('headCrown', bp.headCrown, { maxLen: 0.55, maxRad: 0.32 })}
@@ -1830,7 +1839,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
       case 'headJaw':
         return (
           <div className="space-y-3">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="text-[11px] text-[#3C5C47] dark:text-[#9CB8A5]">
               Sculpt the articulated lower jaw bone length, chin taper, and squash width.
             </div>
             {renderSegmentSculptControls('headJaw', bp.headJaw, { maxLen: 0.65, maxRad: 0.25 })}
@@ -1840,21 +1849,21 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
         return (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <label className="flex flex-1 items-center justify-between rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3 py-2 cursor-pointer">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <label className="flex flex-1 items-center justify-between rounded-lg border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] px-3 py-2 cursor-pointer">
+                <span className="text-xs font-semibold text-[#1E3B2A] dark:text-[#EFE9DB]">
                   Enable Snout / Muzzle
                 </span>
                 <input
                   type="checkbox"
                   checked={bp.muzzle.enabled}
                   onChange={(e) => patchBp({ muzzle: { ...bp.muzzle, enabled: e.target.checked } }, true)}
-                  className="w-4 h-4 accent-[#7C5CFF]"
+                  className="w-4 h-4 accent-[#2BB673]"
                 />
               </label>
               <button
                 type="button"
                 onClick={() => setActivePart('nose')}
-                className="px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] hover:border-[#7C5CFF]/50 text-[11px] font-semibold text-[#7C5CFF] whitespace-nowrap"
+                className="px-3 py-2 rounded-lg border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] hover:border-[#F3C454] text-[11px] font-extrabold text-[#1E5C3B] dark:text-[#F3C454] whitespace-nowrap"
               >
                 Edit Nose &rarr;
               </button>
@@ -1876,7 +1885,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setActivePart('teeth')}
-                  className="w-full py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] hover:border-[#7C5CFF]/50 text-[11px] font-semibold text-[#7C5CFF]"
+                  className="w-full py-1.5 rounded-lg border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] hover:border-[#F3C454] text-[11px] font-extrabold text-[#1E5C3B] dark:text-[#F3C454]"
                 >
                   Customize Teeth &amp; Fangs &rarr;
                 </button>
@@ -1887,15 +1896,15 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
       case 'beak':
         return (
           <div className="space-y-3">
-            <label className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3 py-2 cursor-pointer">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <label className="flex items-center justify-between rounded-lg border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] px-3 py-2 cursor-pointer">
+              <span className="text-xs font-semibold text-[#1E3B2A] dark:text-[#EFE9DB]">
                 Enable Sculpted Beak
               </span>
               <input
                 type="checkbox"
                 checked={bp.beak.enabled}
                 onChange={(e) => patchBp({ beak: { ...bp.beak, enabled: e.target.checked } }, true)}
-                className="w-4 h-4 accent-[#7C5CFF]"
+                className="w-4 h-4 accent-[#2BB673]"
               />
             </label>
             {bp.beak.enabled && (
@@ -1908,8 +1917,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                       onClick={() => patchBp({ beak: { ...bp.beak, style: opt.id } }, true)}
                       className={`px-2 py-1.5 rounded-lg text-[11px] font-medium border whitespace-nowrap ${
                         bp.beak.style === opt.id
-                          ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
-                          : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                          ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                          : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                       }`}
                     >
                       {opt.label}
@@ -1937,7 +1946,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
         return (
           <div className="space-y-3">
             <div>
-              <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+              <div className="text-[11px] font-medium text-[#3C5C47] dark:text-[#CBE0D2] mb-1">
                 Eye Count
               </div>
               <div className="grid grid-cols-6 gap-1">
@@ -1948,8 +1957,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                     onClick={() => patchBp({ eyes: { ...bp.eyes, count: cnt } }, true)}
                     className={`py-1 rounded-lg text-xs font-semibold border ${
                       bp.eyes.count === cnt
-                        ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
-                        : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                        ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                        : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                     }`}
                   >
                     {cnt}
@@ -1958,7 +1967,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
               </div>
             </div>
             <div>
-              <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+              <div className="text-[11px] font-medium text-[#3C5C47] dark:text-[#CBE0D2] mb-1">
                 Pupil Style
               </div>
               <div className="grid grid-cols-3 gap-1.5">
@@ -1969,8 +1978,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                     onClick={() => patchBp({ eyes: { ...bp.eyes, pupilStyle: opt.id } }, true)}
                     className={`px-2 py-1.5 rounded-lg text-[11px] font-medium border whitespace-nowrap ${
                       bp.eyes.pupilStyle === opt.id
-                        ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
-                        : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                        ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                        : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                     }`}
                   >
                     {opt.label}
@@ -2002,15 +2011,15 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
       case 'nose':
         return (
           <div className="space-y-3">
-            <label className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3 py-2 cursor-pointer">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <label className="flex items-center justify-between rounded-lg border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] px-3 py-2 cursor-pointer">
+              <span className="text-xs font-semibold text-[#1E3B2A] dark:text-[#EFE9DB]">
                 Enable Nose &amp; Nostrils
               </span>
               <input
                 type="checkbox"
                 checked={bp.nose.enabled}
                 onChange={(e) => patchBp({ nose: { ...bp.nose, enabled: e.target.checked } }, true)}
-                className="w-4 h-4 accent-[#7C5CFF]"
+                className="w-4 h-4 accent-[#2BB673]"
               />
             </label>
             {bp.nose.enabled && (
@@ -2023,8 +2032,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                       onClick={() => patchBp({ nose: { ...bp.nose, style: opt.id } }, true)}
                       className={`px-2 py-1.5 rounded-lg text-[11px] font-medium border whitespace-nowrap ${
                         bp.nose.style === opt.id
-                          ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
-                          : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                          ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                          : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                       }`}
                     >
                       {opt.label}
@@ -2048,13 +2057,13 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                       )}
                     </div>
                     {bp.nose.style !== 'nostrilsOnly' && (
-                      <label className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3 py-2 cursor-pointer">
-                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Show Nostrils</span>
+                      <label className="flex items-center justify-between rounded-lg border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] px-3 py-2 cursor-pointer">
+                        <span className="text-xs font-semibold text-[#1E3B2A] dark:text-[#EFE9DB]">Show Nostrils</span>
                         <input
                           type="checkbox"
                           checked={bp.nose.showNostrils}
                           onChange={(e) => patchBp({ nose: { ...bp.nose, showNostrils: e.target.checked } }, true)}
-                          className="w-4 h-4 accent-[#7C5CFF]"
+                          className="w-4 h-4 accent-[#2BB673]"
                         />
                       </label>
                     )}
@@ -2077,13 +2086,13 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
           <div className="space-y-3">
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                <span className="text-[11px] font-medium text-[#3C5C47] dark:text-[#CBE0D2]">
                   Mouth Expression Mood
                 </span>
                 <button
                   type="button"
                   onClick={() => patchBp({ eyebrows: { ...bp.eyebrows, mood: bp.mouth.mood } }, true)}
-                  className="text-[10.5px] font-semibold text-[#7C5CFF] hover:underline whitespace-nowrap"
+                  className="text-[10.5px] font-extrabold text-[#1E5C3B] dark:text-[#F3C454] hover:underline whitespace-nowrap"
                 >
                   Sync to Eyebrows
                 </button>
@@ -2104,8 +2113,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                     }
                     className={`px-1.5 py-1.5 rounded-lg text-[11px] font-semibold border whitespace-nowrap ${
                       bp.mouth.mood === opt.id
-                        ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
-                        : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                        ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                        : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                     }`}
                   >
                     {opt.label}
@@ -2113,15 +2122,15 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                 ))}
               </div>
             </div>
-            <label className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3 py-2 cursor-pointer">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <label className="flex items-center justify-between rounded-lg border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] px-3 py-2 cursor-pointer">
+              <span className="text-xs font-semibold text-[#1E3B2A] dark:text-[#EFE9DB]">
                 Show Tongue Inside Mouth
               </span>
               <input
                 type="checkbox"
                 checked={bp.mouth.tongueVisible}
                 onChange={(e) => patchBp({ mouth: { ...bp.mouth, tongueVisible: e.target.checked } }, true)}
-                className="w-4 h-4 accent-[#7C5CFF]"
+                className="w-4 h-4 accent-[#2BB673]"
               />
             </label>
             <div className="grid grid-cols-2 gap-x-3 gap-y-2">
@@ -2152,8 +2161,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                   onClick={() => patchBp({ teeth: { ...bp.teeth, style: opt.id } }, true)}
                   className={`px-2 py-1.5 rounded-lg text-[11px] font-medium border whitespace-nowrap ${
                     bp.teeth.style === opt.id
-                      ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
-                      : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                      ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                      : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                   }`}
                 >
                   {opt.label}
@@ -2163,22 +2172,22 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
             {bp.teeth.style !== 'none' && (
               <>
                 <div className="grid grid-cols-2 gap-2">
-                  <label className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3 py-2 cursor-pointer">
-                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Top Teeth</span>
+                  <label className="flex items-center justify-between rounded-lg border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] px-3 py-2 cursor-pointer">
+                    <span className="text-xs font-semibold text-[#1E3B2A] dark:text-[#EFE9DB]">Top Teeth</span>
                     <input
                       type="checkbox"
                       checked={bp.teeth.showTop}
                       onChange={(e) => patchBp({ teeth: { ...bp.teeth, showTop: e.target.checked } }, true)}
-                      className="w-4 h-4 accent-[#7C5CFF]"
+                      className="w-4 h-4 accent-[#2BB673]"
                     />
                   </label>
-                  <label className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3 py-2 cursor-pointer">
-                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Bottom Teeth</span>
+                  <label className="flex items-center justify-between rounded-lg border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] px-3 py-2 cursor-pointer">
+                    <span className="text-xs font-semibold text-[#1E3B2A] dark:text-[#EFE9DB]">Bottom Teeth</span>
                     <input
                       type="checkbox"
                       checked={bp.teeth.showBottom}
                       onChange={(e) => patchBp({ teeth: { ...bp.teeth, showBottom: e.target.checked } }, true)}
-                      className="w-4 h-4 accent-[#7C5CFF]"
+                      className="w-4 h-4 accent-[#2BB673]"
                     />
                   </label>
                 </div>
@@ -2200,21 +2209,21 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
       case 'eyebrows':
         return (
           <div className="space-y-3">
-            <label className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3 py-2 cursor-pointer">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <label className="flex items-center justify-between rounded-lg border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] px-3 py-2 cursor-pointer">
+              <span className="text-xs font-semibold text-[#1E3B2A] dark:text-[#EFE9DB]">
                 Enable Sculpted Eyebrows
               </span>
               <input
                 type="checkbox"
                 checked={bp.eyebrows.enabled}
                 onChange={(e) => patchBp({ eyebrows: { ...bp.eyebrows, enabled: e.target.checked } }, true)}
-                className="w-4 h-4 accent-[#7C5CFF]"
+                className="w-4 h-4 accent-[#2BB673]"
               />
             </label>
             {bp.eyebrows.enabled && (
               <>
                 <div>
-                  <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  <div className="text-[11px] font-medium text-[#3C5C47] dark:text-[#CBE0D2] mb-1">
                     Eyebrow Mood Expression
                   </div>
                   <div className="grid grid-cols-5 gap-1">
@@ -2225,8 +2234,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                         onClick={() => patchBp({ eyebrows: { ...bp.eyebrows, mood: opt.id } }, true)}
                         className={`px-1.5 py-1.5 rounded-lg text-[11px] font-semibold border whitespace-nowrap ${
                           bp.eyebrows.mood === opt.id
-                            ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
-                            : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                            ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                            : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                         }`}
                       >
                         {opt.label}
@@ -2250,15 +2259,15 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
       case 'browRidge':
         return (
           <div className="space-y-3">
-            <label className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3 py-2 cursor-pointer">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <label className="flex items-center justify-between rounded-lg border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] px-3 py-2 cursor-pointer">
+              <span className="text-xs font-semibold text-[#1E3B2A] dark:text-[#EFE9DB]">
                 Enable Supraorbital Brow Ridge
               </span>
               <input
                 type="checkbox"
                 checked={bp.browRidge.enabled}
                 onChange={(e) => patchBp({ browRidge: { ...bp.browRidge, enabled: e.target.checked } }, true)}
-                className="w-4 h-4 accent-[#7C5CFF]"
+                className="w-4 h-4 accent-[#2BB673]"
               />
             </label>
             {bp.browRidge.enabled && (
@@ -2292,8 +2301,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                   onClick={() => patchBp({ ears: { ...bp.ears, style: opt.id } }, true)}
                   className={`px-2 py-1.5 rounded-lg text-[11px] font-medium border whitespace-nowrap ${
                     bp.ears.style === opt.id
-                      ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
-                      : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                      ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                      : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                   }`}
                 >
                   {opt.label}
@@ -2335,8 +2344,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                   onClick={() => patchBp({ hornStyle: opt.id }, true)}
                   className={`px-2 py-1.5 rounded-lg text-[11px] font-medium border whitespace-nowrap ${
                     bp.hornStyle === opt.id
-                      ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
-                      : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                      ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                      : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                   }`}
                 >
                   {opt.label}
@@ -2376,8 +2385,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                   onClick={() => patchBp({ wingStyle: opt.id, canFly: opt.id !== 'none' ? bp.canFly : false }, true)}
                   className={`px-2 py-1.5 rounded-lg text-[11px] font-medium border whitespace-nowrap ${
                     bp.wingStyle === opt.id
-                      ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
-                      : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                      ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                      : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                   }`}
                 >
                   {opt.label}
@@ -2430,8 +2439,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                   onClick={() => patchBp({ tailStyle: opt.id }, true)}
                   className={`px-2 py-1.5 rounded-lg text-[11px] font-medium border whitespace-nowrap ${
                     bp.tailStyle === opt.id
-                      ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
-                      : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                      ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                      : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                   }`}
                 >
                   {opt.label}
@@ -2457,15 +2466,15 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
       case 'spikes':
         return (
           <div className="space-y-3">
-            <label className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3 py-2 cursor-pointer">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <label className="flex items-center justify-between rounded-lg border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] px-3 py-2 cursor-pointer">
+              <span className="text-xs font-semibold text-[#1E3B2A] dark:text-[#EFE9DB]">
                 Enable Dorsal Spikes / Armor
               </span>
               <input
                 type="checkbox"
                 checked={bp.spikes.enabled}
                 onChange={(e) => patchBp({ spikes: { ...bp.spikes, enabled: e.target.checked }, spineSpikes: e.target.checked }, true)}
-                className="w-4 h-4 accent-[#7C5CFF]"
+                className="w-4 h-4 accent-[#2BB673]"
               />
             </label>
             {bp.spikes.enabled && (
@@ -2478,8 +2487,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                       onClick={() => patchBp({ spikes: { ...bp.spikes, style: opt.id } }, true)}
                       className={`px-2 py-1.5 rounded-lg text-[11px] font-medium border whitespace-nowrap ${
                         bp.spikes.style === opt.id
-                          ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white'
-                          : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                          ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                          : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                       }`}
                     >
                       {opt.label}
@@ -2516,8 +2525,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                   onClick={() => patchBp({ surfaceCoat: { ...bp.surfaceCoat, mode: opt.id } }, true)}
                   className={`px-2 py-1.5 rounded-lg text-[11px] font-medium border whitespace-nowrap transition-colors ${
                     bp.surfaceCoat.mode === opt.id
-                      ? 'bg-[#7C5CFF] border-[#7C5CFF] text-white shadow-sm'
-                      : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-[#7C5CFF]/40'
+                      ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18] shadow-sm'
+                      : 'bg-[#D1E2CE] dark:bg-[#0F1C14] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                   }`}
                 >
                   {opt.label}
@@ -2526,7 +2535,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
             </div>
             {bp.surfaceCoat.mode !== 'none' && (
               <>
-                <div className="pt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="pt-1 text-[10px] font-semibold uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5]">
                   {isFeathers ? 'Avian Plumage Controls' : isFur ? 'Physical 3D Fur Dynamics' : 'Scale Pattern Controls'}
                 </div>
                 <div className="grid grid-cols-2 gap-x-3 gap-y-2">
@@ -2621,8 +2630,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                 </div>
 
                 {is3DTufts && (
-                  <div className="pt-2 border-t border-slate-200 dark:border-white/10 space-y-2">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  <div className="pt-2 border-t-2 border-[#365B43]/50 space-y-2">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5]">
                       Regional Proportions
                     </div>
                     <div className="grid grid-cols-2 gap-x-3 gap-y-2">
@@ -2710,7 +2719,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                              <div className="text-[10px] text-[#3C5C47] dark:text-[#9CB8A5]">
                                 Paint over body to thicken coat or expose bare skin
                               </div>
                             </div>
@@ -2723,7 +2732,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                               className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition-colors shrink-0 ${
                                 densityPaintActive
                                   ? 'bg-emerald-500 text-white shadow-xs'
-                                  : 'bg-white dark:bg-[#191E2B] border border-slate-200 dark:border-white/10 hover:border-emerald-400 text-slate-700 dark:text-slate-200'
+                                  : 'bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43] hover:border-emerald-400 text-[#1E3B2A] dark:text-[#EFE9DB]'
                               }`}
                             >
                               {densityPaintActive ? 'Brushing Active' : 'Paint Map'}
@@ -2742,7 +2751,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                                   className={`py-1 px-2 rounded-lg text-[10.5px] font-bold border ${
                                     densityPaintTool === 'paint' && densityBrush.mode === 'add'
                                       ? 'bg-emerald-500 text-white border-emerald-500'
-                                      : 'bg-white dark:bg-[#191E2B] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200'
+                                      : 'bg-[#E6F0E4] dark:bg-[#15251B] border-[#365B43] text-[#1E3B2A] dark:text-[#EFE9DB] hover:border-[#F3C454]'
                                   }`}
                                 >
                                   + Add Fur (Fill Gaps)
@@ -2756,7 +2765,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                                   className={`py-1 px-2 rounded-lg text-[10.5px] font-bold border ${
                                     densityPaintTool === 'paint' && densityBrush.mode === 'remove'
                                       ? 'bg-amber-500 text-white border-amber-500'
-                                      : 'bg-white dark:bg-[#191E2B] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200'
+                                      : 'bg-[#E6F0E4] dark:bg-[#15251B] border-[#365B43] text-[#1E3B2A] dark:text-[#EFE9DB] hover:border-[#F3C454]'
                                   }`}
                                 >
                                   - Thin / Bare Skin
@@ -2772,12 +2781,12 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                                   className={`py-1 px-2 rounded-lg text-[10px] font-bold border ${
                                     densityPaintTool === 'orbit'
                                       ? 'bg-[#F3C454] text-[#171C18] border-[#2F503B]'
-                                      : 'bg-white dark:bg-[#191E2B] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200'
+                                      : 'bg-[#E6F0E4] dark:bg-[#15251B] border-[#365B43] text-[#1E3B2A] dark:text-[#EFE9DB] hover:border-[#F3C454]'
                                   }`}
                                 >
                                   {densityPaintTool === 'orbit' ? 'Orbiting (Click to Brush)' : 'Rotate View / Orbit'}
                                 </button>
-                                <label className="flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg bg-white dark:bg-[#191E2B] border border-slate-200 dark:border-white/10 text-[10px] font-bold cursor-pointer text-slate-700 dark:text-slate-200">
+                                <label className="flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43] text-[10px] font-bold cursor-pointer text-[#1E3B2A] dark:text-[#EFE9DB]">
                                   <input
                                     type="checkbox"
                                     checked={densityHeatmapVisible}
@@ -2807,7 +2816,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                               />
 
                               <div className="flex items-center justify-between gap-1.5 pt-0.5">
-                                <label className="flex items-center gap-1.5 text-[10.5px] font-bold cursor-pointer text-slate-700 dark:text-slate-200">
+                                <label className="flex items-center gap-1.5 text-[10.5px] font-bold cursor-pointer text-[#1E3B2A] dark:text-[#EFE9DB]">
                                   <input
                                     type="checkbox"
                                     checked={densityBrush.mirrorX}
@@ -2836,7 +2845,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                                         true
                                       );
                                     }}
-                                    className="px-2 py-1 rounded-lg bg-white dark:bg-[#191E2B] border border-slate-200 dark:border-white/10 text-[10px] font-bold disabled:opacity-40"
+                                    className="px-2 py-1 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43] text-[10px] font-bold disabled:opacity-40"
                                   >
                                     Undo
                                   </button>
@@ -2857,7 +2866,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                                         true
                                       );
                                     }}
-                                    className="px-2 py-1 rounded-lg bg-white dark:bg-[#191E2B] border border-slate-200 dark:border-white/10 text-[10px] font-bold disabled:opacity-40"
+                                    className="px-2 py-1 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43] text-[10px] font-bold disabled:opacity-40"
                                   >
                                     Redo
                                   </button>
@@ -2876,7 +2885,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                                         true
                                       );
                                     }}
-                                    className="px-2 py-1 rounded-lg bg-white dark:bg-[#191E2B] border border-slate-200 dark:border-white/10 text-[10px] font-bold text-red-500 disabled:opacity-40"
+                                    className="px-2 py-1 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43] text-[10px] font-bold text-red-500 disabled:opacity-40"
                                   >
                                     Clear
                                   </button>
@@ -2890,8 +2899,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                   </div>
                 )}
 
-                <div className="pt-2 border-t border-slate-200 dark:border-white/10 space-y-2">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="pt-2 border-t-2 border-[#365B43]/50 space-y-2">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5]">
                     Coat Coloring
                   </div>
                   <ColorField
@@ -2899,8 +2908,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                     value={bp.surfaceCoat.tipColor}
                     onChange={(c) => patchBp({ surfaceCoat: { ...bp.surfaceCoat, tipColor: c } })}
                   />
-                  <label className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3 py-2 cursor-pointer">
-                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <label className="flex items-center justify-between rounded-lg border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] px-3 py-2 cursor-pointer">
+                    <span className="text-xs font-semibold text-[#1E3B2A] dark:text-[#EFE9DB]">
                       Custom Undercoat Base Color
                     </span>
                     <input
@@ -2918,7 +2927,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                           true
                         )
                       }
-                      className="w-4 h-4 accent-[#7C5CFF]"
+                      className="w-4 h-4 accent-[#2BB673]"
                     />
                   </label>
                   {(bp.surfaceCoat.useCustomBaseColor || bp.surfaceCoat.customBaseColorEnabled) && (
@@ -2931,8 +2940,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                 </div>
               </>
             )}
-            <div className="pt-2 border-t border-slate-200 dark:border-white/10 space-y-2">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="pt-2 border-t-2 border-[#365B43]/50 space-y-2">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5]">
                 Global Body Scale &amp; Proportions
               </div>
               <div className="grid grid-cols-2 gap-x-3 gap-y-2">
@@ -2985,7 +2994,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                 setPaintRedoStack([]);
               }
             }}
-            accentColor="#7C5CFF"
+            accentColor="#2BB673"
           />
         );
       }
@@ -2996,16 +3005,16 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
         return (
           <div className="space-y-3.5">
             {/* Primary Special Move */}
-            <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] p-3 space-y-2">
+            <div className="rounded-xl border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <div className="text-xs font-bold text-slate-800 dark:text-white">Primary Signature Move</div>
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400">{primMeta.element} &middot; {primMeta.description}</div>
+                  <div className="text-xs font-bold text-slate-900 dark:text-[#F7F3E9]">Primary Signature Move</div>
+                  <div className="text-[10px] text-[#3C5C47] dark:text-[#9CB8A5]">{primMeta.element} &middot; {primMeta.description}</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => triggerTestAttack('primary')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#7C5CFF] hover:bg-[#6A48F5] text-white text-[11px] font-semibold whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#2BB673] hover:bg-[#35C982] border-2 border-[#264733] text-white text-[11px] font-extrabold whitespace-nowrap shrink-0"
                 >
                   <Play className="w-3 h-3" />
                   Test Move
@@ -3024,8 +3033,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                     }}
                     className={`flex items-center justify-between px-2 py-1.5 rounded-lg text-[11px] font-medium border text-left transition-colors ${
                       bp.primaryAttack === m.id
-                        ? 'bg-[#7C5CFF]/15 border-[#7C5CFF] text-slate-900 dark:text-white'
-                        : 'bg-white dark:bg-[#191E2B] border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-[#7C5CFF]/50'
+                        ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18] font-bold'
+                        : 'bg-[#E6F0E4] dark:bg-[#15251B] border-[#365B43] text-[#1E3B2A] dark:text-[#DCE8DC] hover:border-[#F3C454]'
                     }`}
                   >
                     <span className="truncate">{m.label}</span>
@@ -3039,16 +3048,16 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
             </div>
 
             {/* Secondary Move */}
-            <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] p-3 space-y-2">
+            <div className="rounded-xl border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <div className="text-xs font-bold text-slate-800 dark:text-white">Secondary Move</div>
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400">{secMeta.element} &middot; Alternates during battle</div>
+                  <div className="text-xs font-bold text-slate-900 dark:text-[#F7F3E9]">Secondary Move</div>
+                  <div className="text-[10px] text-[#3C5C47] dark:text-[#9CB8A5]">{secMeta.element} &middot; Alternates during battle</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => triggerTestAttack('secondary')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/15 text-slate-800 dark:text-white text-[11px] font-semibold whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#E6F0E4] dark:bg-[#1B2F23] hover:border-[#F3C454] border-2 border-[#365B43] text-[#1E3B2A] dark:text-[#EFE9DB] text-[11px] font-extrabold whitespace-nowrap shrink-0"
                 >
                   <Play className="w-3 h-3" />
                   Test 2nd
@@ -3057,7 +3066,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
               <select
                 value={bp.secondaryAttack}
                 onChange={(e) => patchBp({ secondaryAttack: e.target.value as MonsterAttackType }, true)}
-                className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#191E2B] text-xs font-medium text-slate-800 dark:text-slate-100"
+                className="w-full h-8 px-2.5 rounded-lg border-2 border-[#365B43] bg-[#E6F0E4] dark:bg-[#15251B] text-xs font-medium text-slate-900 dark:text-[#F7F3E9]"
               >
                 {MONSTER_ATTACK_CATALOG.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -3068,17 +3077,17 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
             </div>
 
             {/* Pokemon-Style Passive Ability */}
-            <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] p-3 space-y-2">
+            <div className="rounded-xl border-2 border-[#365B43] bg-[#D1E2CE] dark:bg-[#0F1C14] p-3 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-800 dark:text-white">Special Passive Ability</span>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7C5CFF]">
+                <span className="text-xs font-bold text-slate-900 dark:text-[#F7F3E9]">Special Passive Ability</span>
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#1E5C3B] dark:text-[#F3C454]">
                   {abilityMeta.tag}
                 </span>
               </div>
               <select
                 value={bp.specialAbility}
                 onChange={(e) => patchBp({ specialAbility: e.target.value as MonsterAbilityId }, true)}
-                className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#191E2B] text-xs font-semibold text-slate-800 dark:text-slate-100"
+                className="w-full h-8 px-2.5 rounded-lg border-2 border-[#365B43] bg-[#E6F0E4] dark:bg-[#15251B] text-xs font-semibold text-slate-900 dark:text-[#F7F3E9]"
               >
                 {MONSTER_ABILITY_CATALOG.map((ab) => (
                   <option key={ab.id} value={ab.id}>
@@ -3086,7 +3095,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                   </option>
                 ))}
               </select>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              <p className="text-[11px] text-[#3C5C47] dark:text-[#9CB8A5] leading-relaxed">
                 {abilityMeta.description}
               </p>
             </div>
@@ -3157,7 +3166,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
 
             <div className="space-y-2">
               <div>
-                <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                <div className="text-[11px] font-medium text-[#3C5C47] dark:text-[#CBE0D2] mb-1">
                   Pre-Attack Windup Clue
                 </div>
                 <select
@@ -3181,7 +3190,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                       },
                     })
                   }
-                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#191E2B] text-xs font-medium text-slate-800 dark:text-slate-100"
+                  className="w-full h-8 px-2.5 rounded-lg border-2 border-[#365B43] bg-[#E6F0E4] dark:bg-[#15251B] text-xs font-medium text-slate-900 dark:text-[#F7F3E9]"
                 >
                   {WINDUP_CLUE_OPTIONS.map((o) => (
                     <option key={o.id} value={o.id}>
@@ -3228,7 +3237,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
               )}
             </div>
             <div>
-              <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+              <div className="text-[11px] font-medium text-[#3C5C47] dark:text-[#CBE0D2] mb-1">
                 Battle Cry / Dialogue
               </div>
               <input
@@ -3236,7 +3245,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                 value={bp.dialogue ?? ''}
                 onChange={(e) => patchBp({ dialogue: e.target.value })}
                 placeholder="Grrrr! Look out!"
-                className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#191E2B] text-xs text-slate-800 dark:text-slate-100"
+                className="w-full h-8 px-2.5 rounded-lg border-2 border-[#365B43] bg-[#E6F0E4] dark:bg-[#15251B] text-xs text-slate-900 dark:text-[#F7F3E9]"
               />
             </div>
           </div>
@@ -3245,476 +3254,628 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
     }
   };
 
+  const activePartLabel =
+    BODY_PART_GROUPS.flatMap((g) => g.items).find((i) => i.key === activePart)?.label ??
+    String(activePart);
+
+  const isSculptPart =
+    activePart !== 'coat' && activePart !== 'paint' && activePart !== 'combat';
+
+  const openTextureStudioForActivePart = () => {
+    const activeColor =
+      activePart === 'wings'
+        ? wingSubPart === 'bone'
+          ? bp.wings.boneColor
+          : wingSubPart === 'tip'
+            ? bp.wings.tipColor
+            : bp.wingColor
+        : bp.bodyColor;
+    setTextureSettings((prev) => ({ ...prev, color: activeColor || bp.bodyColor }));
+    setTextureModalOpen(true);
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-4">
-      <div className="flex flex-col w-full h-full max-w-[1440px] max-h-[920px] rounded-2xl overflow-hidden border border-slate-200 dark:border-white/12 bg-white dark:bg-[#131722] shadow-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161B28] shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-[#7C5CFF]/15 border border-[#7C5CFF]/30 flex items-center justify-center text-[#7C5CFF] shrink-0">
-              <Sparkles className="w-4 h-4" />
+    <div className="fixed inset-0 z-50 flex flex-col bg-[#C8DAC5] dark:bg-[#0A130D] text-slate-900 dark:text-[#EFE9DB] overflow-hidden">
+      {/* CLEAN FLOATING TOP STUDIO BAR (MATCHING MOTION MAKER & CHARACTER MAKER) */}
+      <header
+        className={`shrink-0 mx-2.5 mt-2.5 px-3.5 py-2 rounded-2xl ${EMBOSSED_PANEL_CLASS} flex flex-wrap items-center justify-between gap-2 relative z-30`}
+      >
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          {/* Studio Brand */}
+          <div className="flex items-center gap-2 pr-2.5 border-r-2 border-[#365B43]/60 shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-[#F3C454] border-2 border-[#2F503B] text-[#171C18] flex items-center justify-center shadow-xs shrink-0">
+              <PawPrint size={16} strokeWidth={2.5} />
             </div>
-            <div className="min-w-0">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">
+            <div className="leading-tight hidden sm:block">
+              <div className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-[#F7F3E9]">
                 Creature Maker
-              </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                Organic SDF Clay Sculpt &middot; Multi-Limb Rig &middot; Expressions &amp; Attacks
-              </p>
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap">
+          {/* Recessed Hardware Archetype Switch: Two-Footed / Multi-Footed */}
+          <div
+            role="group"
+            aria-label="Studio Archetype"
+            className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]"
+          >
             <button
               type="button"
               onClick={() => {
                 onClose();
                 store.openCharacterMaker();
               }}
-              className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black inline-flex items-center gap-1.5 shadow-sm"
-              title="Switch to Character Maker"
+              className="px-2.5 py-1 rounded-lg text-xs font-extrabold text-slate-800 dark:text-[#DCE8DC] hover:bg-[#C3D8BF] dark:hover:bg-[#1B2F23] transition-colors whitespace-nowrap"
+              title="Switch to Character Maker for two-footed characters"
             >
-              <span>🧍 Character Maker</span>
+              Two-Footed
             </button>
             <button
               type="button"
-              onClick={() => requestOpenContextualAiModal('creature')}
-              title="AI Creature Designer"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#EC4899]/40 bg-[#EC4899]/15 text-[#EC4899] dark:text-[#F472B6] hover:bg-[#EC4899]/25 text-xs font-bold whitespace-nowrap shrink-0"
+              className="px-2.5 py-1 rounded-lg text-xs font-black bg-[#F3C454] text-[#171C18] border border-[#2F503B] shadow-sm whitespace-nowrap"
             >
-              <Wand2 className="w-3.5 h-3.5" />
-              <span>AI</span>
+              Multi-Footed
             </button>
+          </div>
+
+          {/* Focused Studio Mode Tabs */}
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
+            {(
+              [
+                { id: 'sculpt', label: 'Sculpt', active: isSculptPart, onClick: () => { if (!isSculptPart) setActivePart('head'); } },
+                { id: 'coat', label: 'Coat', active: activePart === 'coat', onClick: () => setActivePart('coat') },
+                {
+                  id: 'paint',
+                  label: paintStrokes.length > 0 ? `Paint (${paintStrokes.length})` : 'Paint',
+                  active: activePart === 'paint',
+                  onClick: () => setActivePart('paint'),
+                },
+                { id: 'combat', label: 'Moves & AI', active: activePart === 'combat', onClick: () => setActivePart('combat') },
+              ] as const
+            ).map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={mode.onClick}
+                className={`px-2.5 py-1 rounded-lg text-xs font-black transition-colors whitespace-nowrap ${
+                  mode.active
+                    ? 'bg-[#F3C454] text-[#171C18] border border-[#2F503B] shadow-sm'
+                    : 'text-slate-800 dark:text-[#DCE8DC] hover:bg-[#C3D8BF] dark:hover:bg-[#1B2F23]'
+                }`}
+              >
+                {mode.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Right Controls: Undo/Redo, AI, Contextual Actions Popover, Primary Save CTA, Close */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div className="inline-flex items-center gap-1">
             <button
               type="button"
               disabled={undoStack.length === 0}
               onClick={handleUndo}
               title="Undo"
-              className="p-2 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.05] text-slate-700 dark:text-slate-200 disabled:opacity-40"
+              className="h-8 w-8 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] text-slate-900 dark:text-[#EFE9DB] flex items-center justify-center disabled:opacity-35 hover:border-[#F3C454]"
             >
-              <Undo2 className="w-3.5 h-3.5" />
+              <Undo2 size={14} />
             </button>
             <button
               type="button"
               disabled={redoStack.length === 0}
               onClick={handleRedo}
               title="Redo"
-              className="p-2 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.05] text-slate-700 dark:text-slate-200 disabled:opacity-40"
+              className="h-8 w-8 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] text-slate-900 dark:text-[#EFE9DB] flex items-center justify-center disabled:opacity-35 hover:border-[#F3C454]"
             >
-              <Redo2 className="w-3.5 h-3.5" />
+              <Redo2 size={14} />
             </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => requestOpenContextualAiModal('creature')}
+            title="AI Creature Designer"
+            className={`${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW} px-3 py-1.5 text-xs inline-flex items-center gap-1 whitespace-nowrap`}
+          >
+            <Sparkles size={13} />
+            <span>AI</span>
+          </button>
+
+          {/* Contextual Actions Popover */}
+          <div className="relative">
             <button
               type="button"
               onClick={() => {
-                setUndoStack((u) => [...u.slice(-24), bp]);
-                const randBp = resolveMonsterBlueprint(createRandomMonsterBlueprint());
-                setBp(randBp);
-                setPaintStrokes(randBp.vertexPaintStrokes ?? []);
-                setPaintRedoStack([]);
+                setShowActionsMenu((v) => !v);
+                setShowViewPopover(false);
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.05] hover:bg-slate-100 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0"
+              className={`${EMBOSSED_TAB_BASE} ${
+                showActionsMenu ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
+              } px-3 py-1.5 text-xs inline-flex items-center gap-1 whitespace-nowrap`}
             >
-              <Dices className="w-3.5 h-3.5 text-amber-500" />
-              Randomize
+              <span>Actions</span>
+              <ChevronDown size={12} />
             </button>
-            <button
-              type="button"
-              onClick={() => setShowPartHighlights((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 ${
-                showPartHighlights
-                  ? 'bg-[#7C5CFF]/15 border-[#7C5CFF]/50 text-[#7C5CFF] dark:text-[#C4B5FD]'
-                  : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.05] text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              Guides
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowSkeleton((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 ${
-                showSkeleton
-                  ? 'bg-sky-500/15 border-sky-500/50 text-sky-600 dark:text-sky-300'
-                  : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.05] text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              <Eye className="w-3.5 h-3.5" />
-              Bones
-            </button>
-            <button
-              type="button"
-              onClick={() => setCrispResMode((v) => !v)}
-              className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 ${
-                crispResMode
-                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
-                  : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.05] text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              {crispResMode ? 'Hi-Res Clay' : 'Draft SDF'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowingSketchModal(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#7C5CFF]/40 bg-[#7C5CFF]/15 text-[#7C5CFF] dark:text-[#C4B5FD] text-xs font-bold whitespace-nowrap shrink-0 hover:bg-[#7C5CFF]/25"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-              3D Sculpt &amp; Stamp
-            </button>
+            {showActionsMenu && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setShowActionsMenu(false)} />
+                <div
+                  className={`absolute right-0 top-10 z-40 w-60 rounded-2xl ${EMBOSSED_PANEL_CLASS} p-2 space-y-1.5`}
+                >
+                  <div className="text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5] px-2 pt-0.5">
+                    Save Options
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowActionsMenu(false);
+                      handleSaveAndPlace(false);
+                    }}
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] hover:bg-[#F3C454] hover:text-[#171C18] border border-[#365B43] text-xs font-extrabold text-left inline-flex items-center gap-2 transition-colors"
+                  >
+                    <Save size={13} />
+                    <span>Save to Library Only</span>
+                  </button>
 
-            <div className="h-5 w-px bg-slate-200 dark:bg-white/10 mx-1 hidden sm:block" />
-
-            <button
-              type="button"
-              onClick={() => handleSaveAndPlace(false)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/[0.06] hover:bg-slate-100 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-100 whitespace-nowrap shrink-0"
-            >
-              <Save className="w-3.5 h-3.5" />
-              Save Only
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSaveAndPlace(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#7C5CFF] hover:bg-[#6A48F5] text-xs font-semibold text-white shadow-sm whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              {editingEntityId ? 'Update in Level' : 'Save & Place in Level'}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close Creature Maker"
-              className="p-2 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10"
-            >
-              <X className="w-4 h-4" />
-            </button>
+                  <div className="pt-1.5 border-t border-[#365B43]/50 text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5] px-2">
+                    Studio Tools
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowActionsMenu(false);
+                      setShowingSketchModal(true);
+                    }}
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] hover:bg-[#F3C454] hover:text-[#171C18] border border-[#365B43] text-xs font-extrabold text-left inline-flex items-center gap-2 transition-colors"
+                  >
+                    <Pencil size={13} />
+                    <span>3D Sculpt &amp; Stamp</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowActionsMenu(false);
+                      setUndoStack((u) => [...u.slice(-24), bp]);
+                      const randBp = resolveMonsterBlueprint(createRandomMonsterBlueprint());
+                      setBp(randBp);
+                      setPaintStrokes(randBp.vertexPaintStrokes ?? []);
+                      setPaintRedoStack([]);
+                    }}
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] hover:bg-[#F3C454] hover:text-[#171C18] border border-[#365B43] text-xs font-extrabold text-left inline-flex items-center gap-2 transition-colors"
+                  >
+                    <Dices size={13} />
+                    <span>Randomize Creature</span>
+                  </button>
+                </div>
+              </>
+            )}
           </div>
-        </div>
 
-        {/* Workspace: 3-Column Layout (LEFT: Name/Behavior/Body Parts | CENTER: 3D Creature | RIGHT: Part Shaper & Texture) */}
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
-          {/* LEFT PANEL: NAME, BEHAVIOR & VISUAL BODY PARTS SELECTOR */}
-          <aside className="w-full lg:w-[275px] xl:w-[295px] shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C29] overflow-y-auto p-3.5 space-y-3.5 max-h-60 lg:max-h-none">
-            {/* 1. NAME */}
-            <div className="space-y-1">
-              <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider inline-block shadow-sm">
-                NAME
-              </span>
+          <button
+            type="button"
+            onClick={() => handleSaveAndPlace(true)}
+            className={`${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN} px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5 whitespace-nowrap`}
+          >
+            <Plus size={13} />
+            <span>{editingEntityId ? 'Update in Level' : 'Save & Place'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Creature Maker"
+            className="h-8 w-8 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] text-slate-900 dark:text-[#EFE9DB] flex items-center justify-center hover:bg-rose-500 hover:border-rose-600 hover:text-white transition-colors"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      </header>
+
+      {/* MAIN 3-COLUMN FLOATING STUDIO BODY */}
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+        {/* LEFT DOCK: CREATURE + BODY PARTS (Motion Maker Folder-Tab Style) */}
+        <aside
+          className={`w-full lg:w-[272px] xl:w-[288px] shrink-0 lg:my-3 lg:ml-3 rounded-2xl ${EMBOSSED_PANEL_CLASS} p-3 lg:overflow-y-auto maker-scroll space-y-3.5`}
+        >
+          {/* FOLDER TAB 1: CREATURE */}
+          <div>
+            <div className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+              Creature
+            </div>
+            <div className="rounded-b-2xl rounded-tr-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] p-2.5 space-y-2.5">
+              {/* Name */}
               <input
                 type="text"
                 value={bp.name}
                 onChange={(e) => patchBp({ name: e.target.value })}
-                placeholder="Creature Name..."
-                className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#1E2434] text-xs font-bold text-slate-900 dark:text-white"
+                placeholder="Creature name…"
+                aria-label="Creature name"
+                className="w-full h-8 px-2.5 rounded-xl bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-[#F7F3E9] focus:outline-none focus:border-[#F3C454]"
               />
-            </div>
 
-            {/* 2. PRESETS (Right below NAME, matching Character Maker!) */}
-            <div className="space-y-1">
-              <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider inline-block shadow-sm">
-                PRESETS
-              </span>
-              <select
-                aria-label="Creature species preset"
-                value={
-                  savedMonsters.some((sm) => sm.id === bp.id)
-                    ? `saved:${bp.id}`
-                    : `preset:${bp.presetId ?? MONSTER_PRESETS[0].id}`
-                }
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setUndoStack((u) => [...u.slice(-24), bp]);
-                  if (val.startsWith('saved:')) {
-                    const id = val.slice(6);
-                    const found = savedMonsters.find((m) => m.id === id);
-                    if (found) {
-                      const nextSaved = resolveMonsterBlueprint({ ...found });
-                      setBp(nextSaved);
-                      setPaintStrokes(nextSaved.vertexPaintStrokes ?? []);
-                      setPaintRedoStack([]);
-                    }
-                  } else if (val.startsWith('preset:')) {
-                    const pid = val.slice(7);
-                    const nextPresetBp = resolveMonsterBlueprint(createDefaultMonsterBlueprint(pid));
-                    setBp(nextPresetBp);
-                    setPaintStrokes(nextPresetBp.vertexPaintStrokes ?? []);
-                    setPaintRedoStack([]);
-                    setPreviewAction(nextPresetBp.canFly ? 'fly' : 'idle');
+              {/* Species Preset & Saved Creatures */}
+              <div className="space-y-1">
+                <div className="text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5] px-0.5">
+                  Species &amp; Library
+                </div>
+                <select
+                  aria-label="Creature species preset"
+                  value={
+                    savedMonsters.some((sm) => sm.id === bp.id)
+                      ? `saved:${bp.id}`
+                      : `preset:${bp.presetId ?? MONSTER_PRESETS[0].id}`
                   }
-                }}
-                className="w-full h-8 px-2.5 rounded-lg border-2 border-[#F3C454]/70 bg-slate-50 dark:bg-[#1E2434] text-xs font-bold text-slate-900 dark:text-white"
-              >
-                <optgroup label="Starter Species">
-                  {MONSTER_PRESETS.map((preset) => (
-                    <option key={preset.id} value={`preset:${preset.id}`}>
-                      {preset.label}
-                    </option>
-                  ))}
-                </optgroup>
-                {savedMonsters.length > 0 && (
-                  <optgroup label="Your Saved Creatures">
-                    {savedMonsters.map((sm) => (
-                      <option key={sm.id} value={`saved:${sm.id}`}>
-                        ★ {sm.name}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setUndoStack((u) => [...u.slice(-24), bp]);
+                    if (val.startsWith('saved:')) {
+                      const id = val.slice(6);
+                      const found = savedMonsters.find((m) => m.id === id);
+                      if (found) {
+                        const nextSaved = resolveMonsterBlueprint({ ...found });
+                        setBp(nextSaved);
+                        setPaintStrokes(nextSaved.vertexPaintStrokes ?? []);
+                        setPaintRedoStack([]);
+                      }
+                    } else if (val.startsWith('preset:')) {
+                      const pid = val.slice(7);
+                      const nextPresetBp = resolveMonsterBlueprint(createDefaultMonsterBlueprint(pid));
+                      setBp(nextPresetBp);
+                      setPaintStrokes(nextPresetBp.vertexPaintStrokes ?? []);
+                      setPaintRedoStack([]);
+                      setPreviewAction(nextPresetBp.canFly ? 'fly' : 'idle');
+                    }
+                  }}
+                  className="w-full h-9 px-2.5 rounded-xl bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-[#F7F3E9] focus:outline-none focus:border-[#F3C454] dark:[color-scheme:dark]"
+                >
+                  <optgroup label="Starter Species">
+                    {MONSTER_PRESETS.map((preset) => (
+                      <option key={preset.id} value={`preset:${preset.id}`}>
+                        {preset.label}
                       </option>
                     ))}
                   </optgroup>
-                )}
-              </select>
-            </div>
-
-            {/* 2. BEHAVIOR (Dropdown + Boss Toggle) */}
-            <div className="space-y-1">
-              <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider inline-block shadow-sm">
-                BEHAVIOR
-              </span>
-              <div className="flex items-center gap-1.5">
-                <select
-                  aria-label="Creature behavior role"
-                  value={bp.role}
-                  onChange={(e) => patchBp({ role: e.target.value as MonsterRole }, true)}
-                  className="flex-1 h-8 px-2 rounded-lg border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#1E2434] text-xs font-bold text-slate-900 dark:text-white"
-                >
-                  <option value="baddie">Foe / Baddie</option>
-                  <option value="buddy">Companion / Buddy</option>
-                  <option value="npc">Friendly NPC</option>
+                  {savedMonsters.length > 0 && (
+                    <optgroup label="Your Saved Creatures">
+                      {savedMonsters.map((sm) => (
+                        <option key={sm.id} value={`saved:${sm.id}`}>
+                          ★ {sm.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                 </select>
-                <button
-                  type="button"
-                  onClick={() => patchBp({ isBoss: !bp.isBoss }, true)}
-                  className={`inline-flex items-center gap-1 h-8 px-2 rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 ${
-                    bp.isBoss
-                      ? 'bg-amber-400 border-amber-500 text-slate-950 shadow-sm'
-                      : 'border-slate-200 dark:border-white/15 text-slate-500 dark:text-slate-300'
-                  }`}
-                >
-                  <Skull className="w-3.5 h-3.5" />
-                  Boss
-                </button>
               </div>
-            </div>
 
-            {/* 3. BODY PARTS (Large Visual Silhouette + 4 Yellow Category Tabs) */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider shadow-sm">
-                  BODY PARTS
-                </span>
-                <div className="flex items-center gap-2">
+              {/* Behavior Role + Boss Toggle */}
+              <div className="space-y-1">
+                <div className="text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5] px-0.5">
+                  Behavior Role
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <select
+                    aria-label="Creature behavior role"
+                    value={bp.role}
+                    onChange={(e) => patchBp({ role: e.target.value as MonsterRole }, true)}
+                    className="flex-1 min-w-0 h-8 px-2 rounded-xl bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-[#F7F3E9] focus:outline-none focus:border-[#F3C454] dark:[color-scheme:dark]"
+                  >
+                    <option value="baddie">Foe / Baddie</option>
+                    <option value="buddy">Companion / Buddy</option>
+                    <option value="npc">Friendly NPC</option>
+                  </select>
                   <button
                     type="button"
-                    onClick={() => setActivePart('paint')}
-                    className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-300 hover:underline whitespace-nowrap"
+                    onClick={() => patchBp({ isBoss: !bp.isBoss }, true)}
+                    className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-xl border-2 text-xs font-black whitespace-nowrap shrink-0 transition-colors ${
+                      bp.isBoss
+                        ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18] shadow-sm'
+                        : 'bg-[#E6F0E4] dark:bg-[#15251B] border-[#365B43] text-slate-800 dark:text-[#CBE0D2] hover:border-[#F3C454]'
+                    }`}
                   >
-                    <Paintbrush className="w-3 h-3" />
-                    Paint
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActivePart('combat')}
-                    className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-amber-600 dark:text-amber-300 hover:underline whitespace-nowrap"
-                  >
-                    <Flame className="w-3 h-3" />
-                    Moves
+                    <Skull size={13} />
+                    <span>Boss</span>
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* FOLDER TAB 2: BODY PARTS */}
+          <div>
+            <div className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+              Body Parts
+            </div>
+            <div className="rounded-b-2xl rounded-tr-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] p-2.5">
               <CreatureSilhouettePicker
                 activePart={activePart}
                 onSelectPart={(p) => setActivePart(p)}
               />
             </div>
-          </aside>
+          </div>
+        </aside>
 
-          {/* CENTER: 3D SDF Turntable + Preset Shelf */}
-          <div className="relative flex-1 min-h-[320px] flex flex-col bg-[#131722] overflow-hidden">
-            {/* Top viewport bar: Camera Views & Animation Tester */}
-            <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#161B28]/90 border-b border-white/10 z-10 flex-wrap">
-              <div className="flex items-center gap-1">
-                {(
-                  [
-                    { id: 'fullBody', label: 'Full Body' },
-                    { id: 'head', label: 'Head' },
-                    { id: 'side', label: 'Side' },
-                    { id: 'back', label: 'Tail' },
-                  ] as const
-                ).map((cam) => (
-                  <button
-                    key={cam.id}
-                    type="button"
-                    onClick={() => setCameraView(cam.id)}
-                    className="px-2 py-1 rounded-md text-[11px] font-medium bg-white/[0.06] hover:bg-white/12 text-slate-300 hover:text-white whitespace-nowrap shrink-0"
-                  >
-                    {cam.label}
-                  </button>
-                ))}
-              </div>
+        {/* CENTER FULL-BLEED 3D STAGE (MOTION MAKER FRAMED VIEWPORT & FLOATING PILLS) */}
+        <main className="flex-1 min-w-0 h-[360px] sm:h-[440px] lg:h-auto lg:min-h-0 lg:my-3 lg:mx-3 rounded-2xl overflow-hidden border-[3px] border-[#E0A82C] dark:border-[#F3C454] shadow-[0_5px_0_rgba(10,20,14,0.45)] relative flex flex-col bg-[#0E1A14]">
+          <div ref={canvasHostRef} className="w-full h-full flex-1" />
 
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="px-2.5 py-1 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider shadow-sm shrink-0">
-                  POSE
-                </span>
-                {(
-                  [
-                    { id: 'idle', label: 'Alive Idle' },
-                    { id: 'walk', label: 'Walk' },
-                    { id: 'run', label: 'Run' },
-                    ...(bp.canFly && bp.wingStyle !== 'none' ? ([{ id: 'fly', label: 'Fly' }] as const) : []),
-                    { id: 'primaryAttack', label: MONSTER_ATTACK_BY_ID[bp.primaryAttack].label },
-                    { id: 'secondaryAttack', label: MONSTER_ATTACK_BY_ID[bp.secondaryAttack].label },
-                    { id: 'celebrate', label: 'Cheer' },
-                  ] as { id: PreviewAction; label: string }[]
-                ).map((act) => (
-                  <button
-                    key={act.id}
-                    type="button"
-                    onClick={() => {
-                      setPreviewAction(act.id);
-                      if (act.id === 'primaryAttack' || act.id === 'secondaryAttack') {
-                        const mv = act.id === 'primaryAttack' ? bp.primaryAttack : bp.secondaryAttack;
-                        playMoveSound(mv);
-                        setOneShotAttack({ attack: mv, startedAt: performance.now() });
-                      }
-                    }}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                      previewAction === act.id
-                        ? 'bg-[#7C5CFF] text-white'
-                        : 'bg-white/[0.06] text-slate-300 hover:bg-white/12'
-                    }`}
-                  >
-                    {act.label}
-                  </button>
-                ))}
-              </div>
+          {contextLost && (
+            <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#0E1A14]/90 text-xs font-bold text-[#DCE8DC]">
+              Restoring 3D viewport…
             </div>
+          )}
 
-            <div className="relative flex-1 min-h-0">
-              <div ref={canvasHostRef} className="w-full h-full" />
-              {contextLost && (
-                <div className="absolute inset-0 flex items-center justify-center bg-[#131722]/90 text-xs text-slate-300">
-                  Restoring 3D viewport...
-                </div>
-              )}
-              <div className="pointer-events-none absolute bottom-2.5 left-3 text-[11px] text-slate-400 tabular-nums">
-                Drag to orbit &middot; Scroll to zoom &middot; {bp.legPairs * 2} legs &middot; {bp.headCount} {bp.headCount === 1 ? 'head' : 'heads'}
-              </div>
-            </div>
+          {/* TOP-LEFT FLOATING PILL: POSE & ATTACK TESTER */}
+          <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1 p-1.5 rounded-2xl bg-[#15251B]/95 border-2 border-[#365B43] shadow-lg max-w-[calc(100%-1.5rem)]">
+            <span className="px-2.5 py-1 rounded-xl bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider shrink-0">
+              Pose
+            </span>
+            {(
+              [
+                { id: 'idle', label: 'Idle' },
+                { id: 'walk', label: 'Walk' },
+                { id: 'run', label: 'Run' },
+                ...(bp.canFly && bp.wingStyle !== 'none' ? ([{ id: 'fly', label: 'Fly' }] as const) : []),
+                { id: 'primaryAttack', label: MONSTER_ATTACK_BY_ID[bp.primaryAttack].label },
+                { id: 'secondaryAttack', label: MONSTER_ATTACK_BY_ID[bp.secondaryAttack].label },
+                { id: 'celebrate', label: 'Cheer' },
+              ] as { id: PreviewAction; label: string }[]
+            ).map((act) => (
+              <button
+                key={act.id}
+                type="button"
+                onClick={() => {
+                  setPreviewAction(act.id);
+                  if (act.id === 'primaryAttack' || act.id === 'secondaryAttack') {
+                    const mv = act.id === 'primaryAttack' ? bp.primaryAttack : bp.secondaryAttack;
+                    playMoveSound(mv);
+                    setOneShotAttack({ attack: mv, startedAt: performance.now() });
+                  }
+                }}
+                className={`px-2 py-1 rounded-lg text-[11px] font-extrabold transition-colors whitespace-nowrap shrink-0 ${
+                  previewAction === act.id
+                    ? 'bg-[#2BB673] text-white'
+                    : 'text-[#DCE8DC] hover:text-white hover:bg-[#243C2E]'
+                }`}
+              >
+                {act.label}
+              </button>
+            ))}
           </div>
 
-          {/* RIGHT PANEL: PART SHAPER + TEXTURE (Plenty of room, zero cutoff!) */}
-          <div className="w-full lg:w-[355px] xl:w-[385px] shrink-0 flex flex-col border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C29] min-h-0">
-            {/* Scrollable Part Shaper Controls */}
-            <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3">
-              <div>
-                <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider inline-block shadow-sm">
-                  PART SHAPER · {String(activePart).toUpperCase()}
-                </span>
-              </div>
+          {/* TOP-RIGHT FLOATING PILL: CAMERA ANGLES + CONTEXTUAL VIEW POPOVER */}
+          <div className="absolute top-3 right-3 z-20 flex flex-col items-end gap-2">
+            <div className="flex items-center gap-1 p-1.5 rounded-2xl bg-[#15251B]/95 border-2 border-[#365B43] shadow-lg">
+              {(
+                [
+                  { id: 'fullBody', label: 'Full' },
+                  { id: 'head', label: 'Head' },
+                  { id: 'side', label: 'Side' },
+                  { id: 'back', label: 'Tail' },
+                ] as const
+              ).map((cam) => (
+                <button
+                  key={cam.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveCameraPreset(cam.id);
+                    setCameraView(cam.id);
+                  }}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-extrabold whitespace-nowrap transition-colors ${
+                    activeCameraPreset === cam.id
+                      ? 'bg-[#F3C454] text-[#171C18]'
+                      : 'text-[#DCE8DC] hover:text-white hover:bg-[#243C2E]'
+                  }`}
+                >
+                  {cam.label}
+                </button>
+              ))}
 
-              {/* Contextual Part-Specific Count / Sub-Part Selector */}
-              {activePart === 'head' && (
-                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1E2434] border border-slate-200 dark:border-white/10">
-                  <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200">
-                    Number of Heads
-                  </span>
-                  <select
-                    aria-label="Head count"
-                    value={bp.headCount}
-                    onChange={(e) => patchBp({ headCount: Number(e.target.value) as 1 | 2 | 3 }, true)}
-                    className="h-7 px-2 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#141926] text-xs font-bold text-slate-900 dark:text-white"
-                  >
-                    <option value={1}>1 Head</option>
-                    <option value={2}>2 Heads</option>
-                    <option value={3}>3 Heads</option>
-                  </select>
-                </div>
-              )}
-              {(activePart === 'frontLegs' || activePart === 'rearLegs' || activePart === 'midLegs') && (
-                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1E2434] border border-slate-200 dark:border-white/10">
-                  <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200">
-                    Number of Legs
-                  </span>
-                  <select
-                    aria-label="Leg count"
-                    value={bp.legPairs}
-                    onChange={(e) => patchBp({ legPairs: Number(e.target.value) as 2 | 3 | 4 }, true)}
-                    className="h-7 px-2 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#141926] text-xs font-bold text-slate-900 dark:text-white"
-                  >
-                    <option value={2}>4 Legs (2 Pairs)</option>
-                    <option value={3}>6 Legs (3 Pairs)</option>
-                    <option value={4}>8 Legs (4 Pairs)</option>
-                  </select>
-                </div>
-              )}
-              {activePart === 'wings' && (
-                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1E2434] border border-slate-200 dark:border-white/10">
-                  <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200">
-                    Wing Part
-                  </span>
-                  <div className="flex gap-1">
-                    {(
-                      [
-                        ['membrane', 'Membrane'],
-                        ['bone', 'Wing Bone'],
-                        ['tip', 'Wing Tip'],
-                      ] as const
-                    ).map(([id, lbl]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => setWingSubPart(id)}
-                        className={`px-2 py-1 rounded-lg text-[10px] font-extrabold ${
-                          wingSubPart === id
-                            ? 'bg-[#F3C454] text-[#171C18]'
-                            : 'bg-white/60 dark:bg-white/10 text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        {lbl}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <div className="w-px h-4 bg-[#365B43] mx-0.5" />
 
-              {renderContextualInspector()}
-            </div>
-
-            {/* Bottom Docked TEXTURE Section (Right below Part Shaper!) */}
-            <div className="shrink-0 p-3 border-t-2 border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#141926] space-y-2">
-              <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider inline-block shadow-sm">
-                TEXTURE
-              </span>
               <button
                 type="button"
                 onClick={() => {
-                  const activeColor =
-                    activePart === 'wings'
-                      ? wingSubPart === 'bone'
-                        ? bp.wings.boneColor
-                        : wingSubPart === 'tip'
-                          ? bp.wings.tipColor
-                          : bp.wingColor
-                      : bp.bodyColor;
-                  setTextureSettings((prev) => ({ ...prev, color: activeColor || bp.bodyColor }));
-                  setTextureModalOpen(true);
+                  setShowViewPopover((v) => !v);
+                  setShowActionsMenu(false);
                 }}
-                className="w-full h-9 px-3 rounded-xl bg-[#1E2434] hover:bg-[#283148] border-2 border-[#F3C454] text-xs font-extrabold text-white inline-flex items-center justify-between gap-2 shadow-sm"
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap ${
+                  showViewPopover || showSkeleton
+                    ? 'bg-[#F3C454] text-[#171C18]'
+                    : 'text-[#DCE8DC] hover:text-white hover:bg-[#243C2E]'
+                }`}
               >
-                <span className="inline-flex items-center gap-2 truncate">
-                  <span
-                    className="w-4 h-4 rounded-md border border-white/40 shrink-0"
-                    style={{ backgroundColor: textureSettings.color }}
-                  />
-                  <span className="truncate">
-                    {textureSettings.bumpPreset === 'smooth'
-                      ? 'Open Texture Studio (Color, Gloss, Bump)'
-                      : `Surface: ${textureSettings.bumpPreset}`}
-                  </span>
-                </span>
-                <span className="text-[10px] font-black text-[#F3C454] uppercase">Open</span>
+                <Eye size={12} />
+                <span>View</span>
+                <ChevronDown size={11} />
               </button>
             </div>
+
+            {showViewPopover && (
+              <div className="w-56 p-2.5 rounded-2xl bg-[#15251B]/98 border-2 border-[#F3C454] shadow-2xl space-y-1.5 text-white">
+                <div className="text-[10px] font-black uppercase tracking-wider text-[#F3C454] px-1">
+                  3D Viewport Helpers
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPartHighlights((v) => !v)}
+                  className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center justify-between ${
+                    showPartHighlights ? 'bg-[#F3C454] text-[#171C18]' : 'bg-[#0F1C14] text-[#DCE8DC]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Layers size={12} />
+                    <span>Segment Guides</span>
+                  </span>
+                  <span>{showPartHighlights ? 'ON' : 'OFF'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSkeleton((v) => !v)}
+                  className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center justify-between ${
+                    showSkeleton ? 'bg-[#2BB673] text-white' : 'bg-[#0F1C14] text-[#DCE8DC]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Bone size={12} />
+                    <span>Rig Bones</span>
+                  </span>
+                  <span>{showSkeleton ? 'ON' : 'OFF'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCrispResMode((v) => !v)}
+                  className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center justify-between ${
+                    crispResMode ? 'bg-[#2BB673] text-white' : 'bg-[#0F1C14] text-[#DCE8DC]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Sparkles size={12} />
+                    <span>Hi-Res Clay</span>
+                  </span>
+                  <span>{crispResMode ? 'ON' : 'DRAFT'}</span>
+                </button>
+              </div>
+            )}
           </div>
-        </div>
+
+          {/* BOTTOM FLOATING CONTEXTUAL PART & TEXTURE PILL */}
+          <div className="absolute bottom-3 left-3 right-3 z-20 pointer-events-none flex items-center justify-between gap-2">
+            <div className="pointer-events-auto inline-flex items-center gap-1.5 p-1.5 rounded-2xl bg-[#15251B]/95 border-2 border-[#365B43] shadow-lg">
+              <span className="px-2.5 py-1 rounded-xl bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider">
+                {activePartLabel}
+              </span>
+              <button
+                type="button"
+                onClick={openTextureStudioForActivePart}
+                className="px-2.5 py-1 rounded-xl text-[11px] font-extrabold text-[#DCE8DC] hover:text-white hover:bg-[#243C2E] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              >
+                <span
+                  className="w-3 h-3 rounded-sm border border-white/50 shrink-0"
+                  style={{ backgroundColor: textureSettings.color }}
+                />
+                <span>
+                  {textureSettings.bumpPreset === 'smooth'
+                    ? 'Texture & Surface'
+                    : `Surface: ${textureSettings.bumpPreset}`}
+                </span>
+              </button>
+            </div>
+            <div className="hidden md:block px-2.5 py-1 rounded-xl bg-[#15251B]/85 border border-[#365B43]/70 text-[10.5px] font-bold text-[#9CB8A5]">
+              Drag to orbit · Scroll to zoom
+            </div>
+          </div>
+        </main>
+
+        {/* RIGHT CONTEXTUAL INSPECTOR (MOTION MAKER FOLDER-TAB STYLE) */}
+        <aside
+          className={`w-full lg:w-[348px] xl:w-[376px] shrink-0 lg:my-3 lg:mr-3 rounded-2xl ${EMBOSSED_PANEL_CLASS} flex flex-col min-h-0 overflow-hidden`}
+        >
+          <div className="shrink-0 px-3 pt-3 pb-2 border-b-2 border-[#365B43]/60 flex items-center justify-between gap-2">
+            <span className="inline-block px-3 py-1 rounded-xl bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider border-2 border-[#2F503B] truncate">
+              {activePart === 'coat'
+                ? 'COAT, FUR & SCALES'
+                : activePart === 'paint'
+                  ? '3D SURFACE PAINT'
+                  : activePart === 'combat'
+                    ? 'SPECIAL MOVES & AI'
+                    : `PART SHAPER · ${activePartLabel.toUpperCase()}`}
+            </span>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3 maker-scroll">
+            {/* Contextual Part-Specific Count / Sub-Part Selector */}
+            {activePart === 'head' && (
+              <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
+                <span className="text-[11px] font-extrabold text-slate-900 dark:text-[#EFE9DB]">
+                  Number of Heads
+                </span>
+                <select
+                  aria-label="Head count"
+                  value={bp.headCount}
+                  onChange={(e) => patchBp({ headCount: Number(e.target.value) as 1 | 2 | 3 }, true)}
+                  className="h-7 px-2 rounded-lg border-2 border-[#365B43] bg-[#E6F0E4] dark:bg-[#15251B] text-xs font-extrabold text-slate-900 dark:text-[#F7F3E9]"
+                >
+                  <option value={1}>1 Head</option>
+                  <option value={2}>2 Heads</option>
+                  <option value={3}>3 Heads</option>
+                </select>
+              </div>
+            )}
+            {(activePart === 'frontLegs' || activePart === 'rearLegs' || activePart === 'midLegs') && (
+              <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
+                <span className="text-[11px] font-extrabold text-slate-900 dark:text-[#EFE9DB]">
+                  Number of Legs
+                </span>
+                <select
+                  aria-label="Leg count"
+                  value={bp.legPairs}
+                  onChange={(e) => patchBp({ legPairs: Number(e.target.value) as 2 | 3 | 4 }, true)}
+                  className="h-7 px-2 rounded-lg border-2 border-[#365B43] bg-[#E6F0E4] dark:bg-[#15251B] text-xs font-extrabold text-slate-900 dark:text-[#F7F3E9]"
+                >
+                  <option value={2}>4 Legs (2 Pairs)</option>
+                  <option value={3}>6 Legs (3 Pairs)</option>
+                  <option value={4}>8 Legs (4 Pairs)</option>
+                </select>
+              </div>
+            )}
+            {activePart === 'wings' && (
+              <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
+                <span className="text-[11px] font-extrabold text-slate-900 dark:text-[#EFE9DB]">
+                  Wing Part
+                </span>
+                <div className="flex gap-1">
+                  {(
+                    [
+                      ['membrane', 'Membrane'],
+                      ['bone', 'Bone'],
+                      ['tip', 'Tip'],
+                    ] as const
+                  ).map(([id, lbl]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setWingSubPart(id)}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-black border transition-colors ${
+                        wingSubPart === id
+                          ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                          : 'bg-[#E6F0E4] dark:bg-[#15251B] border-[#365B43] text-slate-800 dark:text-[#CBE0D2]'
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {renderContextualInspector()}
+          </div>
+
+          {/* Docked Texture Studio Bar (Identical to Character Maker) */}
+          <div className="shrink-0 p-2.5 border-t-2 border-[#365B43]/60 bg-[#D1E2CE] dark:bg-[#0F1C14]">
+            <button
+              type="button"
+              onClick={openTextureStudioForActivePart}
+              className="w-full h-9 px-3 rounded-xl bg-[#E6F0E4] dark:bg-[#15251B] hover:border-[#F3C454] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-[#EFE9DB] inline-flex items-center justify-between gap-2 transition-colors"
+            >
+              <span className="inline-flex items-center gap-2 truncate">
+                <span
+                  className="w-4 h-4 rounded-md border border-[#365B43] shrink-0"
+                  style={{ backgroundColor: textureSettings.color }}
+                />
+                <span className="truncate">
+                  {textureSettings.bumpPreset === 'smooth'
+                    ? 'Texture Studio (Color, Gloss, Bump)'
+                    : `Surface: ${textureSettings.bumpPreset}`}
+                </span>
+              </span>
+              <span className="px-2 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[10px] font-black uppercase shrink-0">
+                Open
+              </span>
+            </button>
+          </div>
+        </aside>
       </div>
 
       {showingSketchModal && (

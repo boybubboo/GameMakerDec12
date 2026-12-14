@@ -144,7 +144,7 @@ export const VertexPaintInspector: React.FC<VertexPaintInspectorProps> = ({
               onClick={onRedoStroke}
               disabled={!canRedo}
               title="Redo paint stroke"
-              className="p-1.5 rounded-lg bg-white dark:bg-[#12151E] border border-slate-200/80 dark:border-white/[0.08] text-[#3C5C47] dark:text-[#CBE0D2] disabled:opacity-35 hover:border-[#7C5CFF]"
+              className="p-1.5 rounded-lg bg-[#E6F0E4] dark:bg-[#1B2F23] border-2 border-[#365B43] text-slate-900 dark:text-[#EFE9DB] disabled:opacity-35 hover:border-[#F3C454]"
             >
               <Redo2 size={12} />
             </button>
@@ -302,11 +302,11 @@ export const VertexPaintInspector: React.FC<VertexPaintInspectorProps> = ({
 
       {/* Color & Swatches when painting/hue-shifting */}
       {brush.mode !== 'erase' && brush.mode !== 'degrade' && (
-        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#191E2A] border border-slate-200/80 dark:border-white/[0.08] space-y-2.5">
+        <div className="p-2.5 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2.5">
           {brush.mode !== 'hueShift' && (
             <>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200">
+                <span className="text-[11px] font-extrabold text-slate-900 dark:text-[#EFE9DB]">
                   Brush Color
                 </span>
                 <div className="flex items-center gap-2">
@@ -356,8 +356,8 @@ export const VertexPaintInspector: React.FC<VertexPaintInspectorProps> = ({
           {/* Hue Shift Slider */}
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[11px] font-bold">
-              <span className="text-slate-700 dark:text-slate-200">Hue Shift</span>
-              <span className="tabular-nums font-mono text-[10px] text-slate-500">
+              <span className="text-slate-900 dark:text-[#EFE9DB]">Hue Shift</span>
+              <span className="tabular-nums font-mono text-[10px] text-[#3C5C47] dark:text-[#9CB0A3]">
                 {brush.hueShift > 0 ? `+${brush.hueShift}°` : `${brush.hueShift}°`}
               </span>
             </div>
@@ -382,8 +382,8 @@ export const VertexPaintInspector: React.FC<VertexPaintInspectorProps> = ({
           <div className="grid grid-cols-2 gap-2">
             <label className="space-y-1">
               <div className="flex items-center justify-between text-[10px] font-bold">
-                <span className="text-slate-600 dark:text-slate-300">Saturation</span>
-                <span className="tabular-nums text-slate-500">
+                <span className="text-[#3C5C47] dark:text-[#CBE0D2]">Saturation</span>
+                <span className="tabular-nums text-[#3C5C47] dark:text-[#9CB0A3]">
                   {brush.saturationShift >= 0 ? '+' : ''}
                   {Math.round(brush.saturationShift * 100)}%
                 </span>
@@ -397,13 +397,13 @@ export const VertexPaintInspector: React.FC<VertexPaintInspectorProps> = ({
                 onChange={(e) =>
                   onChangeBrush((b) => ({ ...b, saturationShift: Number(e.target.value) }))
                 }
-                className="w-full h-1.5 accent-[#EC4899] cursor-pointer"
+                className="w-full h-1.5 accent-[#F3C454] cursor-pointer"
               />
             </label>
             <label className="space-y-1">
               <div className="flex items-center justify-between text-[10px] font-bold">
-                <span className="text-slate-600 dark:text-slate-300">Brightness</span>
-                <span className="tabular-nums text-slate-500">
+                <span className="text-[#3C5C47] dark:text-[#CBE0D2]">Brightness</span>
+                <span className="tabular-nums text-[#3C5C47] dark:text-[#9CB0A3]">
                   {brush.valueShift >= 0 ? '+' : ''}
                   {Math.round(brush.valueShift * 100)}%
                 </span>
@@ -417,15 +417,15 @@ export const VertexPaintInspector: React.FC<VertexPaintInspectorProps> = ({
                 onChange={(e) =>
                   onChangeBrush((b) => ({ ...b, valueShift: Number(e.target.value) }))
                 }
-                className="w-full h-1.5 accent-[#EC4899] cursor-pointer"
+                className="w-full h-1.5 accent-[#F3C454] cursor-pointer"
               />
             </label>
           </div>
 
           <label className="block space-y-1">
             <div className="flex items-center justify-between text-[11px] font-bold">
-              <span className="text-slate-700 dark:text-slate-200">Organic Scatter</span>
-              <span className="tabular-nums text-[10px] text-slate-500">{brush.hueJitter}°</span>
+              <span className="text-slate-900 dark:text-[#EFE9DB]">Organic Scatter</span>
+              <span className="tabular-nums text-[10px] text-[#3C5C47] dark:text-[#9CB0A3]">{brush.hueJitter}°</span>
             </div>
             <input
               type="range"
@@ -441,11 +441,11 @@ export const VertexPaintInspector: React.FC<VertexPaintInspectorProps> = ({
       )}
 
       {/* Brush Size, Opacity & Falloff */}
-      <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#191E2A] border border-slate-200/80 dark:border-white/[0.08] space-y-2">
+      <div className="p-2.5 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2">
         <label className="block space-y-1">
           <div className="flex items-center justify-between text-[11px] font-bold">
-            <span className="text-slate-700 dark:text-slate-200">Brush Size</span>
-            <span className="tabular-nums font-mono text-[10px] text-slate-500">
+            <span className="text-slate-900 dark:text-[#EFE9DB]">Brush Size</span>
+            <span className="tabular-nums font-mono text-[10px] text-[#3C5C47] dark:text-[#9CB0A3]">
               {brush.radius.toFixed(2)}m
             </span>
           </div>

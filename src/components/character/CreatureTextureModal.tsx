@@ -533,7 +533,7 @@ export const CreatureTextureModal: React.FC<CreatureTextureModalProps> = ({
 
             <div className="grid grid-cols-2 gap-3 pt-1">
               <label className="block space-y-1">
-                <div className="flex justify-between text-[11px] font-bold text-slate-300">
+                <div className="flex justify-between text-[11px] font-bold text-[#CBE0D2]">
                   <span>Metallic</span>
                   <span>{Math.round(settings.metalness * 100)}%</span>
                 </div>
@@ -544,11 +544,11 @@ export const CreatureTextureModal: React.FC<CreatureTextureModalProps> = ({
                   step={0.05}
                   value={settings.metalness}
                   onChange={(e) => onChange({ ...settings, metalness: Number(e.target.value) })}
-                  className="w-full accent-emerald-400"
+                  className="w-full accent-[#F3C454]"
                 />
               </label>
               <label className="block space-y-1">
-                <div className="flex justify-between text-[11px] font-bold text-slate-300">
+                <div className="flex justify-between text-[11px] font-bold text-[#CBE0D2]">
                   <span>Glow (Emissive)</span>
                   <span>{Math.round(settings.emissiveGlow * 100)}%</span>
                 </div>
@@ -559,7 +559,7 @@ export const CreatureTextureModal: React.FC<CreatureTextureModalProps> = ({
                   step={0.05}
                   value={settings.emissiveGlow}
                   onChange={(e) => onChange({ ...settings, emissiveGlow: Number(e.target.value) })}
-                  className="w-full accent-cyan-400"
+                  className="w-full accent-[#F3C454]"
                 />
               </label>
             </div>
@@ -571,7 +571,7 @@ export const CreatureTextureModal: React.FC<CreatureTextureModalProps> = ({
               <span className="text-[11px] font-black uppercase tracking-wider text-[#F3C454]">
                 3. Seamless Bump / Surface Texture
               </span>
-              <span className="text-[10px] font-bold text-slate-300">
+              <span className="text-[10px] font-bold text-[#CBE0D2]">
                 Depth: {Math.round((settings.bumpDepth / 0.08) * 100)}%
               </span>
             </div>
@@ -594,7 +594,7 @@ export const CreatureTextureModal: React.FC<CreatureTextureModalProps> = ({
                     className={`p-1.5 rounded-xl border-2 flex flex-col items-center gap-1 transition ${
                       active
                         ? 'border-[#F3C454] bg-[#F3C454]/20 scale-[1.03]'
-                        : 'border-[#365B43]/60 bg-black/20 hover:border-emerald-400/70'
+                        : 'border-[#365B43]/60 bg-black/20 hover:border-[#F3C454]/70'
                     }`}
                     title={item.blurb}
                   >
@@ -666,7 +666,7 @@ export const CreatureTextureModal: React.FC<CreatureTextureModalProps> = ({
               onApplyToAllParts(settings);
               onClose();
             }}
-            className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 shadow"
+            className="px-4 py-2 rounded-xl bg-[#2BB673] hover:bg-[#35C982] border-2 border-[#264733] text-white text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 shadow"
           >
             <Sparkles size={14} />
             <span>Apply to All Parts</span>

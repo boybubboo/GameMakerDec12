@@ -19,7 +19,6 @@ import {
   Hand,
   Layers,
   Paintbrush,
-  Play,
   Plus,
   Redo2,
   Save,
@@ -28,7 +27,6 @@ import {
   Undo2,
   Upload,
   User,
-  Wand2,
   X,
   Pencil,
 } from 'lucide-react';
@@ -234,10 +232,12 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
   const initialCamAppliedRef = useRef(false);
   const pendingFocusPartRef = useRef<CharacterBodyPartKey | null>(null);
   const [showLoadMenu, setShowLoadMenu] = useState(false);
+  const [showActionsMenu, setShowActionsMenu] = useState(false);
+  const [showViewPopover, setShowViewPopover] = useState(false);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [meshStats, setMeshStats] = useState<{ verts: number; tris: number; bones: number }>({
+  const [, setMeshStats] = useState<{ verts: number; tris: number; bones: number }>({
     verts: 0,
     tris: 0,
     bones: 0,
@@ -500,27 +500,27 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#131622');
+    scene.background = new THREE.Color('#0E1A14');
     let envTex: THREE.Texture | null = null;
 
     const camera = new THREE.PerspectiveCamera(40, width / Math.max(1, height), 0.05, 120);
     camera.position.set(1.65, 1.35, 2.75);
 
-    const hemi = new THREE.HemisphereLight('#F4F6FF', '#27293D', 0.95);
+    const hemi = new THREE.HemisphereLight('#F6FBF4', '#1E3326', 0.98);
     const key = new THREE.DirectionalLight('#FFF7E8', 1.85);
     key.position.set(4.5, 7.5, 5.5);
     key.castShadow = !isSoftwareGl;
     key.shadow.mapSize.set(1024, 1024);
     key.shadow.camera.near = 0.5;
     key.shadow.camera.far = 20;
-    const rim = new THREE.DirectionalLight('#93C5FD', 0.72);
+    const rim = new THREE.DirectionalLight('#A7F3D0', 0.68);
     rim.position.set(-4, 3.5, -4);
     scene.add(hemi, key, rim);
 
     // Sculpting turntable pedestal
     const plinth = new THREE.Mesh(
       new THREE.CylinderGeometry(0.95, 1.05, 0.08, 48),
-      new THREE.MeshStandardMaterial({ color: '#1D2233', roughness: 0.78, metalness: 0.08 })
+      new THREE.MeshStandardMaterial({ color: '#17291F', roughness: 0.78, metalness: 0.08 })
     );
     plinth.position.y = -0.04;
     plinth.receiveShadow = true;
@@ -528,13 +528,13 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
 
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(0.96, 0.012, 10, 64),
-      new THREE.MeshBasicMaterial({ color: '#7C5CFF', transparent: true, opacity: 0.48 })
+      new THREE.MeshBasicMaterial({ color: '#F3C454', transparent: true, opacity: 0.42 })
     );
     ring.rotation.x = Math.PI * 0.5;
     ring.position.y = 0.002;
     scene.add(ring);
 
-    const grid = new THREE.GridHelper(6, 12, '#31374F', '#202537');
+    const grid = new THREE.GridHelper(6, 12, '#2B4B39', '#182C21');
     grid.position.y = -0.002;
     scene.add(grid);
 
@@ -1670,168 +1670,137 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
     />
   );
 
+  const activePartLabel =
+    inspectorTab === 'limbs' && selectedExtremity
+      ? selectedExtremity === 'hands'
+        ? 'Hands & Grip'
+        : 'Feet & Paws'
+      : BODY_PART_ITEMS.find((b) => b.key === activePart)?.label ?? String(activePart);
+
+  const isSculptMode =
+    inspectorTab === 'body' || inspectorTab === 'limbs' || inspectorTab === 'extras';
+
+  const inspectorTabHeading =
+    inspectorTab === 'body'
+      ? `PART SHAPER · ${activePartLabel.toUpperCase()}`
+      : inspectorTab === 'limbs'
+        ? 'HANDS, FEET & EXTRA LIMBS'
+        : inspectorTab === 'extras'
+          ? 'EARS, TAIL, HORNS & WINGS'
+          : inspectorTab === 'eyes'
+            ? 'FACE, EYES & VOICE'
+            : inspectorTab === 'coat'
+              ? 'HAIR, FUR & GEAR'
+              : '3D SURFACE PAINT';
+
+  const openTextureStudioForActivePart = () => {
+    const partCol =
+      activePart === 'muzzle'
+        ? ext.muzzle.color
+        : getLimbProfile(doc, activePart).color;
+    setTextureSettings((prev) => ({ ...prev, color: partCol || doc.head.color }));
+    setTextureModalOpen(true);
+  };
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-3">
-      <div className={`w-full h-full max-w-[1680px] rounded-2xl ${EMBOSSED_PANEL_CLASS} flex flex-col overflow-hidden`}>
-        {/* TOP HEADER */}
-        <header className="shrink-0 min-h-14 py-1.5 px-3 sm:px-4 border-b-[3px] border-[#365B43] bg-[#D3E3D0] dark:bg-[#111F16] flex flex-wrap items-center justify-between gap-2 relative z-30">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,.makerchar.json,application/json"
-            onChange={(e) => void handleImportCharacterFile(e)}
-            className="hidden"
-          />
-          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+    <div className="fixed inset-0 z-50 flex flex-col bg-[#C8DAC5] dark:bg-[#0A130D] text-slate-900 dark:text-[#EFE9DB] overflow-hidden">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json,.makerchar.json,application/json"
+        onChange={(e) => void handleImportCharacterFile(e)}
+        className="hidden"
+      />
+
+      {/* CLEAN FLOATING TOP STUDIO BAR (MATCHING MOTION MAKER) */}
+      <header
+        className={`shrink-0 mx-2.5 mt-2.5 px-3.5 py-2 rounded-2xl ${EMBOSSED_PANEL_CLASS} flex flex-wrap items-center justify-between gap-2 relative z-30`}
+      >
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          {/* Studio Brand */}
+          <div className="flex items-center gap-2 pr-2.5 border-r-2 border-[#365B43]/60 shrink-0">
             <div className="w-8 h-8 rounded-xl bg-[#F3C454] border-2 border-[#2F503B] text-[#171C18] flex items-center justify-center shadow-xs shrink-0">
-              <User size={16} strokeWidth={2.4} />
+              <User size={16} strokeWidth={2.5} />
             </div>
             <div className="leading-tight hidden sm:block">
-              <div className="text-xs font-black tracking-tight text-slate-900 dark:text-[#F7F3E9]">
+              <div className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-[#F7F3E9]">
                 Character Maker
               </div>
-              <div className="text-[10px] font-bold text-[#3C5C47] dark:text-[#9CB0A3]">
-                Organic SDF Clay &amp; Full Rig
-              </div>
             </div>
+          </div>
+
+          {/* Recessed Hardware Archetype Switch: Two-Footed / Multi-Footed */}
+          <div
+            role="group"
+            aria-label="Studio Archetype"
+            className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]"
+          >
+            <button
+              type="button"
+              className="px-2.5 py-1 rounded-lg text-xs font-black bg-[#F3C454] text-[#171C18] border border-[#2F503B] shadow-sm whitespace-nowrap"
+            >
+              Two-Footed
+            </button>
             <button
               type="button"
               onClick={() => {
                 onClose();
                 store.openMonsterMaker();
               }}
-              className="h-8 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap"
-              title="Switch to Creature Maker"
+              className="px-2.5 py-1 rounded-lg text-xs font-extrabold text-slate-800 dark:text-[#DCE8DC] hover:bg-[#C3D8BF] dark:hover:bg-[#1B2F23] transition-colors whitespace-nowrap"
+              title="Switch to Creature Maker for multi-footed creatures"
             >
-              <span>🐾 Creature Maker</span>
+              Multi-Footed
             </button>
-            <input
-              type="text"
-              value={charName}
-              onChange={(e) => setCharName(e.target.value)}
-              placeholder="Character name…"
-              className="w-36 sm:w-44 h-8 px-2.5 rounded-xl bg-[#E6F0E4] dark:bg-[#0F1C14] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-[#F7F3E9] focus:outline-none focus:border-[#F3C454]"
-            />
+          </div>
 
-            {/* Load / Edit Saved Character + Portable File Export/Import */}
-            <div className="relative">
+          {/* Focused Studio Mode Tabs */}
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
+            {(
+              [
+                { id: 'sculpt', label: 'Sculpt', active: isSculptMode, onClick: () => setInspectorTab('body') },
+                { id: 'eyes', label: 'Face', active: inspectorTab === 'eyes', onClick: () => setInspectorTab('eyes') },
+                { id: 'coat', label: 'Hair & Coat', active: inspectorTab === 'coat', onClick: () => setInspectorTab('coat') },
+                {
+                  id: 'paint',
+                  label: paintStrokes.length > 0 ? `Paint (${paintStrokes.length})` : 'Paint',
+                  active: inspectorTab === 'paint',
+                  onClick: () => setInspectorTab('paint'),
+                },
+              ] as const
+            ).map((mode) => (
               <button
+                key={mode.id}
                 type="button"
-                onClick={() => setShowLoadMenu((v) => !v)}
-                className="h-8 px-2.5 rounded-xl bg-[#E6F0E4] dark:bg-[#1B2F23] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-[#EFE9DB] inline-flex items-center gap-1.5 hover:border-[#F3C454] whitespace-nowrap"
+                onClick={mode.onClick}
+                className={`px-2.5 py-1 rounded-lg text-xs font-black transition-colors whitespace-nowrap ${
+                  mode.active
+                    ? 'bg-[#F3C454] text-[#171C18] border border-[#2F503B] shadow-sm'
+                    : 'text-slate-800 dark:text-[#DCE8DC] hover:bg-[#C3D8BF] dark:hover:bg-[#1B2F23]'
+                }`}
               >
-                <FolderOpen size={13} className="text-[#D99B26] dark:text-[#F3C454]" />
-                <span>Saved ({savedCharacters.length})</span>
-                <ChevronDown size={12} />
+                {mode.label}
               </button>
-              {showLoadMenu && (
-                <>
-                  <div className="fixed inset-0 z-30" onClick={() => setShowLoadMenu(false)} />
-                  <div className={`absolute left-0 top-10 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-2xl ${EMBOSSED_PANEL_CLASS} p-2.5 space-y-2`}>
-                    <div className="flex items-center justify-between px-1">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB0A3]">
-                        Saved Characters ({savedCharacters.length})
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingAssetId(null);
-                          setCharName('Custom Character');
-                          setPaintStrokes([]);
-                          setPaintRedoStack([]);
-                          updateDoc(() => createDefaultCharacterDoc(), true);
-                          setShowLoadMenu(false);
-                          flashToast('Started fresh blank character');
-                        }}
-                        className="text-[11px] font-black text-[#26734D] dark:text-[#F3C454] hover:underline"
-                      >
-                        + New Blank
-                      </button>
-                    </div>
+            ))}
+          </div>
+        </div>
 
-                    <div className="space-y-1 max-h-60 overflow-y-auto maker-scroll pr-0.5">
-                      {savedCharacters.length === 0 ? (
-                        <div className="text-xs text-[#3C5C47] dark:text-[#9CB0A3] p-2">
-                          No saved characters yet. Click &ldquo;Save to Chars&rdquo; to save this character!
-                        </div>
-                      ) : (
-                        savedCharacters.map((a) => {
-                          const isCurrent = editingAssetId === a.id;
-                          return (
-                            <button
-                              key={a.id}
-                              type="button"
-                              onClick={() => loadExistingCharacter(a)}
-                              className={`w-full flex items-center gap-2 p-1.5 rounded-xl text-left border-2 transition-colors ${
-                                isCurrent
-                                  ? 'bg-[#F3C454]/20 border-[#F3C454]'
-                                  : 'border-transparent hover:bg-[#D1E2CE] dark:hover:bg-[#1B2F23]'
-                              }`}
-                            >
-                              <AssetThumbnail customAsset={a} size={34} rounded="rounded-lg" />
-                              <div className="min-w-0 flex-1">
-                                <div className="text-xs font-extrabold truncate text-slate-900 dark:text-[#F7F3E9]">{a.name}</div>
-                                <div className="text-[10px] text-[#3C5C47] dark:text-[#9CB0A3]">
-                                  {a.characterRecipe ? 'Character Maker Rig' : 'Imported GLB'}
-                                </div>
-                              </div>
-                              {isCurrent && (
-                                <span className="px-1.5 py-0.5 rounded-md bg-[#F3C454] text-[#171C18] text-[9px] font-black shrink-0">
-                                  Editing
-                                </span>
-                              )}
-                            </button>
-                          );
-                        })
-                      )}
-                    </div>
+        {/* Right Controls: Undo/Redo, AI, Contextual Actions Popover, Primary Save CTA, Close */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {toast && (
+            <span className="hidden xl:inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#2BB673]/20 border border-[#2BB673] text-[#166E43] dark:text-[#4ADE80] text-[11px] font-extrabold max-w-[220px] truncate">
+              <Check size={12} className="shrink-0" />
+              <span className="truncate">{toast}</span>
+            </span>
+          )}
 
-                    <div className="pt-2 border-t-2 border-[#365B43]/60 space-y-1.5">
-                      <div className="text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB0A3] px-1">
-                        Portable Backup &amp; Export
-                      </div>
-                      <div className="grid grid-cols-3 gap-1">
-                        <button
-                          type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          className="h-8 px-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] hover:border-[#F3C454] text-[11px] font-extrabold text-slate-900 dark:text-[#EFE9DB] inline-flex items-center justify-center gap-1 whitespace-nowrap"
-                          title="Load a .makerchar.json character file from disk"
-                        >
-                          <Upload size={12} />
-                          <span>Import</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleExportCharacterJson}
-                          className="h-8 px-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] hover:border-[#F3C454] text-[11px] font-extrabold text-slate-900 dark:text-[#EFE9DB] inline-flex items-center justify-center gap-1 whitespace-nowrap"
-                          title="Save editable .makerchar.json file to computer"
-                        >
-                          <Download size={12} />
-                          <span>.JSON</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={saving}
-                          onClick={() => void handleExportCharacterGlb()}
-                          className="h-8 px-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] hover:border-[#F3C454] text-[11px] font-extrabold text-slate-900 dark:text-[#EFE9DB] inline-flex items-center justify-center gap-1 whitespace-nowrap disabled:opacity-50"
-                          title="Download rigged 3D .glb model"
-                        >
-                          <Download size={12} />
-                          <span>.GLB</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
+          <div className="inline-flex items-center gap-1">
             <button
               type="button"
               onClick={handleUndo}
               disabled={undoStack.length === 0}
               title="Undo"
-              className="h-8 w-8 rounded-xl bg-[#E6F0E4] dark:bg-[#1B2F23] border-2 border-[#365B43] text-slate-900 dark:text-[#EFE9DB] flex items-center justify-center disabled:opacity-35 hover:border-[#F3C454]"
+              className="h-8 w-8 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] text-slate-900 dark:text-[#EFE9DB] flex items-center justify-center disabled:opacity-35 hover:border-[#F3C454]"
             >
               <Undo2 size={14} />
             </button>
@@ -1840,227 +1809,356 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
               onClick={handleRedo}
               disabled={redoStack.length === 0}
               title="Redo"
-              className="h-8 w-8 rounded-xl bg-[#E6F0E4] dark:bg-[#1B2F23] border-2 border-[#365B43] text-slate-900 dark:text-[#EFE9DB] flex items-center justify-center disabled:opacity-35 hover:border-[#F3C454]"
+              className="h-8 w-8 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] text-slate-900 dark:text-[#EFE9DB] flex items-center justify-center disabled:opacity-35 hover:border-[#F3C454]"
             >
               <Redo2 size={14} />
             </button>
-            <button
-              type="button"
-              onClick={() => requestOpenContextualAiModal('character')}
-              title="AI Character Designer"
-              className={`h-8 px-2.5 rounded-xl text-xs inline-flex items-center gap-1 whitespace-nowrap ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
-            >
-              <Wand2 size={13} />
-              <Sparkles size={11} />
-              <span>AI</span>
-            </button>
-            <button
-              type="button"
-              onClick={randomizeCharacter}
-              title="Mutate / Randomize Character"
-              className="h-8 px-2.5 rounded-xl bg-[#E6F0E4] dark:bg-[#1B2F23] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-[#EFE9DB] inline-flex items-center gap-1 hover:border-[#F3C454] whitespace-nowrap"
-            >
-              <Dices size={13} />
-              <span className="hidden md:inline">Mutate</span>
-            </button>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void handleOpenAttributesModal()}
-              title="Set default NPC Role, Attitude, Ability & Dialogue preset"
-              className="h-8 px-2.5 rounded-xl bg-[#E6F0E4] dark:bg-[#1B2F23] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-[#EFE9DB] inline-flex items-center gap-1.5 hover:border-[#F3C454] whitespace-nowrap disabled:opacity-50"
-            >
-              <SlidersHorizontal size={13} className="text-[#D99B26] dark:text-[#F3C454]" />
-              <span className="hidden lg:inline">Attributes &amp; Role</span>
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void handleSaveCharacter({ setAsHero: true })}
-              className={`h-8 px-2.5 rounded-xl text-xs inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-50 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN}`}
-            >
-              <Check size={13} />
-              <span>Set as Hero</span>
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void handleSaveCharacter({ placeNow: true })}
-              className="h-8 px-2.5 rounded-xl bg-[#E6F0E4] dark:bg-[#1B2F23] border-2 border-[#365B43] text-slate-900 dark:text-[#EFE9DB] text-xs font-black inline-flex items-center gap-1 hover:border-[#F3C454] transition-colors whitespace-nowrap disabled:opacity-50"
-            >
-              <Plus size={13} className="text-[#2BB673]" />
-              <span>Drop in Level</span>
-            </button>
-            {editingAssetId && (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void handleSaveCharacter({ asCopy: true })}
-                className="h-8 px-2.5 rounded-xl bg-[#E6F0E4] dark:bg-[#1B2F23] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-[#EFE9DB] whitespace-nowrap disabled:opacity-50"
-              >
-                Save Copy
-              </button>
-            )}
+          <button
+            type="button"
+            onClick={() => requestOpenContextualAiModal('character')}
+            title="AI Character Designer"
+            className={`${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW} px-3 py-1.5 text-xs inline-flex items-center gap-1 whitespace-nowrap`}
+          >
+            <Sparkles size={13} />
+            <span>AI</span>
+          </button>
 
+          {/* Contextual Actions Popover (keeps header clean & uncluttered) */}
+          <div className="relative">
             <button
               type="button"
-              onClick={() => setShowingSketchModal(true)}
-              className="h-8 px-2.5 rounded-xl border-2 border-[#365B43] bg-[#E6F0E4] dark:bg-[#1B2F23] text-slate-900 dark:text-[#F3C454] text-xs font-black whitespace-nowrap inline-flex items-center gap-1.5 hover:border-[#F3C454]"
+              onClick={() => {
+                setShowActionsMenu((v) => !v);
+                setShowViewPopover(false);
+              }}
+              className={`${EMBOSSED_TAB_BASE} ${
+                showActionsMenu ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
+              } px-3 py-1.5 text-xs inline-flex items-center gap-1 whitespace-nowrap`}
             >
-              <Pencil size={13} />
-              <span>3D Sculpt &amp; Stamp</span>
+              <span>Actions</span>
+              <ChevronDown size={12} />
             </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void handleSaveCharacter()}
-              className={`h-8 px-3 rounded-xl text-xs inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 ${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_YELLOW}`}
-            >
-              <Save size={13} />
-              <span>{saving ? 'Rigging…' : editingAssetId ? 'Save Rig' : 'Save to Chars'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close Character Maker"
-              className="h-8 w-8 rounded-xl bg-[#E6F0E4] dark:bg-[#1B2F23] border-2 border-[#365B43] text-slate-900 dark:text-[#EFE9DB] flex items-center justify-center hover:bg-rose-500 hover:border-rose-600 hover:text-white transition-colors"
-            >
-              <X size={15} />
-            </button>
-          </div>
-        </header>
-
-        {/* BODY: LEFT ANATOMY DOCK + CENTER 3D STUDIO + RIGHT INSPECTOR */}
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-          {/* LEFT DOCK */}
-          <aside className="w-full lg:w-[244px] xl:w-[260px] shrink-0 border-b-[3px] lg:border-b-0 lg:border-r-[3px] border-[#365B43] bg-[#D3E3D0] dark:bg-[#111F16] p-2.5 overflow-y-auto maker-scroll space-y-3 max-h-48 lg:max-h-none">
-            {/* 1. NAME */}
-            <div className="space-y-1">
-              <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider inline-block shadow-sm">
-                NAME
-              </span>
-              <input
-                type="text"
-                value={charName}
-                onChange={(e) => setCharName(e.target.value)}
-                placeholder="Character name…"
-                className="w-full h-8 px-2.5 rounded-xl bg-[#E6F0E4] dark:bg-[#0F1C14] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-[#F7F3E9] focus:outline-none focus:border-[#F3C454]"
-              />
-            </div>
-
-            {/* 2. PRESETS (Right below NAME!) */}
-            <div className="space-y-2.5" data-species-ver={speciesDefaultsVersion}>
-              <div>
-                <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider inline-block shadow-sm">
-                  PRESETS
-                </span>
-              </div>
-              {(
-                [
-                  { category: 'humans', label: 'Humans' },
-                  { category: 'animals', label: 'Animals' },
-                  { category: 'creatures', label: 'Creatures' },
-                ] as const
-              ).map(({ category, label }) => {
-                const items = CHARACTER_PRESETS.filter((p) => p.category === category);
-                const activeItem = items.find((p) => p.id === doc.presetId);
-                return (
-                  <label key={category} className="block space-y-1">
-                    <div className="flex items-center justify-between px-1">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB0A3]">
-                        {label}
-                      </span>
-                      {activeItem && (
-                        <span
-                          className="w-2 h-2 rounded-full"
-                          style={{ backgroundColor: activeItem.accentHex }}
-                        />
-                      )}
-                    </div>
-                    <select
-                      value={activeItem ? activeItem.id : ''}
-                      onChange={(e) => {
-                        if (e.target.value) {
-                          applyPreset(e.target.value as CharacterPresetId);
-                        }
+            {showActionsMenu && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setShowActionsMenu(false)} />
+                <div
+                  className={`absolute right-0 top-10 z-40 w-64 rounded-2xl ${EMBOSSED_PANEL_CLASS} p-2 space-y-1.5`}
+                >
+                  <div className="text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5] px-2 pt-0.5">
+                    Use &amp; Place
+                  </div>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => {
+                      setShowActionsMenu(false);
+                      void handleSaveCharacter({ setAsHero: true });
+                    }}
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] hover:bg-[#F3C454] hover:text-[#171C18] border border-[#365B43] text-xs font-extrabold text-left inline-flex items-center gap-2 transition-colors disabled:opacity-50"
+                  >
+                    <Check size={13} className="text-[#2BB673]" />
+                    <span>Save &amp; Set as Hero</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => {
+                      setShowActionsMenu(false);
+                      void handleSaveCharacter({ placeNow: true });
+                    }}
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] hover:bg-[#F3C454] hover:text-[#171C18] border border-[#365B43] text-xs font-extrabold text-left inline-flex items-center gap-2 transition-colors disabled:opacity-50"
+                  >
+                    <Plus size={13} className="text-[#2BB673]" />
+                    <span>Save &amp; Drop in Level</span>
+                  </button>
+                  {editingAssetId && (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => {
+                        setShowActionsMenu(false);
+                        void handleSaveCharacter({ asCopy: true });
                       }}
-                      className={`w-full px-2.5 py-2 rounded-xl border-2 text-[11px] font-bold transition-colors focus:outline-none dark:[color-scheme:dark] ${
-                        activeItem
-                          ? 'bg-[#F3C454]/20 dark:bg-[#1B2F23] border-[#F3C454] text-slate-900 dark:text-[#F7F3E9]'
-                          : 'bg-[#E6F0E4] dark:bg-[#0F1C14] border-[#365B43] text-slate-800 dark:text-[#CBE0D2] hover:border-[#F3C454]/60'
-                      }`}
+                      className="w-full px-2.5 py-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] hover:bg-[#F3C454] hover:text-[#171C18] border border-[#365B43] text-xs font-extrabold text-left inline-flex items-center gap-2 transition-colors disabled:opacity-50"
                     >
-                      {!activeItem && (
-                        <option
-                          value=""
-                          disabled
-                          className="bg-[#E6F0E4] text-slate-500 dark:bg-[#0F1C14] dark:text-[#9CB0A3]"
-                        >
-                          Select {label.toLowerCase()}…
-                        </option>
-                      )}
-                      {items.map((p) => {
-                        const isSavedCustom = hasSavedCharacterSpeciesDefault(p.id);
-                        return (
-                          <option
-                            key={p.id}
-                            value={p.id}
-                            className="bg-[#E6F0E4] text-slate-900 dark:bg-[#0F1C14] dark:text-[#F7F3E9]"
-                          >
-                            {isSavedCustom ? '★ ' : ''}
-                            {p.name} — {p.subtitle}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </label>
-                );
-              })}
+                      <Save size={13} />
+                      <span>Save as New Copy</span>
+                    </button>
+                  )}
 
-              {/* Save / Reset Edited Character as Species Default */}
-              <div className="pt-1 space-y-1.5">
+                  <div className="pt-1.5 border-t border-[#365B43]/50 text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5] px-2">
+                    Studio Tools
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowActionsMenu(false);
+                      setShowingSketchModal(true);
+                    }}
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] hover:bg-[#F3C454] hover:text-[#171C18] border border-[#365B43] text-xs font-extrabold text-left inline-flex items-center gap-2 transition-colors"
+                  >
+                    <Pencil size={13} />
+                    <span>3D Sculpt &amp; Stamp</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => {
+                      setShowActionsMenu(false);
+                      void handleOpenAttributesModal();
+                    }}
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] hover:bg-[#F3C454] hover:text-[#171C18] border border-[#365B43] text-xs font-extrabold text-left inline-flex items-center gap-2 transition-colors disabled:opacity-50"
+                  >
+                    <SlidersHorizontal size={13} />
+                    <span>Attributes &amp; NPC Role</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowActionsMenu(false);
+                      randomizeCharacter();
+                    }}
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] hover:bg-[#F3C454] hover:text-[#171C18] border border-[#365B43] text-xs font-extrabold text-left inline-flex items-center gap-2 transition-colors"
+                  >
+                    <Dices size={13} />
+                    <span>Mutate / Randomize</span>
+                  </button>
+
+                  <div className="pt-1.5 border-t border-[#365B43]/50 space-y-1.5">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5] px-2">
+                      Backup &amp; Export
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowActionsMenu(false);
+                          fileInputRef.current?.click();
+                        }}
+                        className="h-8 px-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border border-[#365B43] hover:border-[#F3C454] text-[11px] font-extrabold inline-flex items-center justify-center gap-1"
+                        title="Import .makerchar.json"
+                      >
+                        <Upload size={11} />
+                        <span>Import</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowActionsMenu(false);
+                          handleExportCharacterJson();
+                        }}
+                        className="h-8 px-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border border-[#365B43] hover:border-[#F3C454] text-[11px] font-extrabold inline-flex items-center justify-center gap-1"
+                        title="Download editable .JSON"
+                      >
+                        <Download size={11} />
+                        <span>.JSON</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => {
+                          setShowActionsMenu(false);
+                          void handleExportCharacterGlb();
+                        }}
+                        className="h-8 px-2 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border border-[#365B43] hover:border-[#F3C454] text-[11px] font-extrabold inline-flex items-center justify-center gap-1 disabled:opacity-50"
+                        title="Export rigged .GLB"
+                      >
+                        <Download size={11} />
+                        <span>.GLB</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Primary Save CTA */}
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void handleSaveCharacter()}
+            className={`${EMBOSSED_TAB_BASE} ${EMBOSSED_TAB_GREEN} px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50`}
+          >
+            <Save size={13} />
+            <span>{saving ? 'Rigging…' : editingAssetId ? 'Save Rig' : 'Save Character'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Character Maker"
+            className="h-8 w-8 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] text-slate-900 dark:text-[#EFE9DB] flex items-center justify-center hover:bg-rose-500 hover:border-rose-600 hover:text-white transition-colors"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      </header>
+
+      {/* MAIN 3-COLUMN FLOATING STUDIO BODY */}
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+        {/* LEFT DOCK: CHARACTER + BODY PARTS (Motion Maker Folder-Tab Style) */}
+        <aside
+          className={`w-full lg:w-[272px] xl:w-[288px] shrink-0 lg:my-3 lg:ml-3 rounded-2xl ${EMBOSSED_PANEL_CLASS} p-3 lg:overflow-y-auto maker-scroll space-y-3.5`}
+        >
+          {/* FOLDER TAB 1: CHARACTER */}
+          <div>
+            <div className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+              Character
+            </div>
+            <div
+              className="rounded-b-2xl rounded-tr-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] p-2.5 space-y-2.5"
+              data-species-ver={speciesDefaultsVersion}
+            >
+              {/* Name + Saved Library Toggle */}
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={charName}
+                  onChange={(e) => setCharName(e.target.value)}
+                  placeholder="Character name…"
+                  aria-label="Character name"
+                  className="flex-1 min-w-0 h-8 px-2.5 rounded-xl bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-[#F7F3E9] focus:outline-none focus:border-[#F3C454]"
+                />
                 <button
                   type="button"
-                  onClick={handleSaveAsSpeciesDefault}
-                  title={`Overwrite "${activeSpeciesInfo.name}" in the dropdown with your current edits`}
-                  className="w-full py-1.5 px-2.5 rounded-xl bg-[#E6F0E4] dark:bg-[#1B2F23] hover:bg-[#F3C454] text-slate-900 dark:text-[#F3C454] hover:text-[#171C18] border-2 border-[#365B43] text-[10.5px] font-black transition-colors flex items-center justify-center gap-1.5"
+                  onClick={() => setShowLoadMenu((v) => !v)}
+                  className={`h-8 px-2 rounded-xl border-2 text-[11px] font-black inline-flex items-center gap-1 shrink-0 transition-colors ${
+                    showLoadMenu
+                      ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
+                      : 'bg-[#E6F0E4] dark:bg-[#15251B] border-[#365B43] text-slate-900 dark:text-[#EFE9DB] hover:border-[#F3C454]'
+                  }`}
+                  title="Saved characters library"
                 >
-                  <Save size={11} />
-                  <span className="truncate">Set as {activeSpeciesInfo.name} Default</span>
+                  <FolderOpen size={12} />
+                  <span>{savedCharacters.length}</span>
                 </button>
+              </div>
+
+              {/* Inline Contextual Saved Library Accordion (just like Motion Maker's Import / Library) */}
+              {showLoadMenu && (
+                <div className="p-2 rounded-xl bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#F3C454]/70 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5]">
+                      Saved Characters
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingAssetId(null);
+                        setCharName('Custom Character');
+                        setPaintStrokes([]);
+                        setPaintRedoStack([]);
+                        updateDoc(() => createDefaultCharacterDoc(), true);
+                        setShowLoadMenu(false);
+                        flashToast('Started fresh blank character');
+                      }}
+                      className="text-[10.5px] font-black text-[#1D8A52] dark:text-[#F3C454] hover:underline"
+                    >
+                      + New Blank
+                    </button>
+                  </div>
+                  <div className="space-y-1 max-h-40 overflow-y-auto maker-scroll pr-0.5">
+                    {savedCharacters.length === 0 ? (
+                      <div className="text-[11px] text-[#3C5C47] dark:text-[#9CB8A5] py-1">
+                        No saved characters yet.
+                      </div>
+                    ) : (
+                      savedCharacters.map((a) => {
+                        const isCurrent = editingAssetId === a.id;
+                        return (
+                          <button
+                            key={a.id}
+                            type="button"
+                            onClick={() => loadExistingCharacter(a)}
+                            className={`w-full flex items-center gap-2 p-1.5 rounded-xl text-left border transition-colors ${
+                              isCurrent
+                                ? 'bg-[#F3C454]/20 border-[#F3C454]'
+                                : 'border-transparent hover:bg-[#D1E2CE] dark:hover:bg-[#0F1C14]'
+                            }`}
+                          >
+                            <AssetThumbnail customAsset={a} size={28} rounded="rounded-lg" />
+                            <div className="min-w-0 flex-1">
+                              <div className="text-[11px] font-extrabold truncate text-slate-900 dark:text-[#F7F3E9]">
+                                {a.name}
+                              </div>
+                            </div>
+                            {isCurrent && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-[#F3C454] text-[#171C18] text-[9px] font-black shrink-0">
+                                Active
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Unified Species Preset Selector (Humans / Animals / Creatures) */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB8A5]">
+                    Species Preset
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSaveAsSpeciesDefault}
+                    title={`Save current edits as the default for "${activeSpeciesInfo.name}"`}
+                    className="text-[10px] font-extrabold text-[#1D8A52] dark:text-[#F3C454] hover:underline"
+                  >
+                    Set Default
+                  </button>
+                </div>
+                <select
+                  aria-label="Species preset"
+                  value={doc.presetId}
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      applyPreset(e.target.value as CharacterPresetId);
+                    }
+                  }}
+                  className="w-full h-9 px-2.5 rounded-xl bg-[#E6F0E4] dark:bg-[#15251B] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-[#F7F3E9] focus:outline-none focus:border-[#F3C454] dark:[color-scheme:dark]"
+                >
+                  {(
+                    [
+                      { category: 'humans', label: 'Humans' },
+                      { category: 'animals', label: 'Animals' },
+                      { category: 'creatures', label: 'Creatures' },
+                    ] as const
+                  ).map(({ category, label }) => (
+                    <optgroup key={category} label={label}>
+                      {CHARACTER_PRESETS.filter((p) => p.category === category).map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {hasSavedCharacterSpeciesDefault(p.id) ? '★ ' : ''}
+                          {p.name} — {p.subtitle}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
                 {hasCustomSpeciesDefault && (
                   <button
                     type="button"
                     onClick={handleResetSpeciesDefault}
-                    className="w-full py-1 px-2 rounded-lg bg-[#D1E2CE] dark:bg-[#0F1C14] border border-[#365B43] hover:bg-rose-500/15 text-[#3C5C47] dark:text-[#9CB0A3] hover:text-rose-400 text-[10px] font-bold transition-colors"
+                    className="w-full py-1 px-2 rounded-lg bg-[#E6F0E4] dark:bg-[#15251B] border border-[#365B43] text-[#3C5C47] dark:text-[#9CB8A5] hover:text-rose-500 text-[10px] font-bold transition-colors"
                   >
                     Reset {activeSpeciesInfo.name} to Factory
                   </button>
                 )}
               </div>
             </div>
+          </div>
 
-            <div className="space-y-2 pt-2 border-t-2 border-[#365B43]/60">
-              <div className="flex items-center justify-between gap-2">
-                <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider shadow-sm">
-                  BODY PARTS
-                </span>
-                <label
-                  className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-800 dark:text-[#CBE0D2] cursor-pointer select-none"
-                  title="Show or hide yellow body-part highlight and faint segment lines"
-                >
-                  <input
-                    type="checkbox"
-                    checked={showPartHighlights}
-                    onChange={(e) => setShowPartHighlights(e.target.checked)}
-                    className="w-3 h-3 accent-[#F3C454] rounded cursor-pointer"
-                  />
-                  <span>Guides</span>
-                </label>
-              </div>
+          {/* FOLDER TAB 2: BODY PARTS */}
+          <div>
+            <div className="inline-block px-3 py-1 rounded-t-xl bg-[#F3C454] text-[#171C18] text-xs font-black uppercase tracking-wider border-2 border-b-0 border-[#2F503B]">
+              Body Parts
+            </div>
+            <div className="rounded-b-2xl rounded-tr-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] p-2.5">
               <HumanoidSilhouettePicker
                 activePart={activePart}
                 activeExtremity={inspectorTab === 'limbs' ? selectedExtremity : null}
@@ -2075,343 +2173,381 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
                 }}
               />
             </div>
-          </aside>
+          </div>
+        </aside>
 
-          {/* CENTER 3D CHARACTER VIEWPORT */}
-          <main className="flex-1 min-w-0 min-h-[280px] relative flex flex-col bg-[#0C1610]">
-            <div ref={viewportRef} className="w-full h-full flex-1" />
+        {/* CENTER FULL-BLEED 3D STAGE (MOTION MAKER FRAMED VIEWPORT & FLOATING PILLS) */}
+        <main className="flex-1 min-w-0 h-[360px] sm:h-[440px] lg:h-auto lg:min-h-0 lg:my-3 lg:mx-3 rounded-2xl overflow-hidden border-[3px] border-[#E0A82C] dark:border-[#F3C454] shadow-[0_5px_0_rgba(10,20,14,0.45)] relative flex flex-col bg-[#0E1A14]">
+          <div ref={viewportRef} className="w-full h-full flex-1" />
 
-            {/* Top Floating Viewport Controls: Animation Test + Blink + Skeleton + Camera */}
-            <div className="absolute top-3 left-3 right-3 pointer-events-none flex flex-wrap items-center justify-between gap-2">
-              <div className="pointer-events-auto flex flex-wrap items-center gap-1 p-1 rounded-2xl bg-[#111F16]/90 backdrop-blur-md border-2 border-[#365B43] shadow-lg">
-                <span className="px-2.5 py-1 rounded-xl bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider shadow-sm">
-                  POSE
-                </span>
-                {ANIM_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setAnimMode(opt.id)}
-                    className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold transition-colors whitespace-nowrap ${
-                      animMode === opt.id
-                        ? 'bg-[#F3C454] text-[#171C18]'
-                        : 'text-[#CBE0D2] hover:bg-[#1B2F23]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+          {/* TOP-LEFT FLOATING PILL: POSE TESTER */}
+          <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1 p-1.5 rounded-2xl bg-[#15251B]/95 border-2 border-[#365B43] shadow-lg max-w-[calc(100%-1.5rem)]">
+            <span className="px-2.5 py-1 rounded-xl bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider">
+              Pose
+            </span>
+            {ANIM_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setAnimMode(opt.id)}
+                className={`px-2 py-1 rounded-lg text-[11px] font-extrabold transition-colors whitespace-nowrap ${
+                  animMode === opt.id
+                    ? 'bg-[#2BB673] text-white'
+                    : 'text-[#DCE8DC] hover:text-white hover:bg-[#243C2E]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={triggerManualBlink}
+              title="Test eyelid blink"
+              className="px-2 py-1 rounded-lg text-[11px] font-extrabold text-[#F3C454] hover:bg-[#243C2E] transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <Eye size={11} />
+              <span>Blink</span>
+            </button>
+          </div>
+
+          {/* TOP-RIGHT FLOATING PILL: CAMERA ANGLES + CONTEXTUAL VIEW POPOVER */}
+          <div className="absolute top-3 right-3 z-20 flex flex-col items-end gap-2">
+            <div className="flex items-center gap-1 p-1.5 rounded-2xl bg-[#15251B]/95 border-2 border-[#365B43] shadow-lg">
+              {(
+                [
+                  { id: 'fullBody', label: 'Full' },
+                  { id: 'face', label: 'Face' },
+                  { id: 'side', label: 'Side' },
+                  { id: 'back', label: 'Back' },
+                ] as const
+              ).map((cam) => (
                 <button
+                  key={cam.id}
                   type="button"
-                  onClick={triggerManualBlink}
-                  className="px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-[#2BB673]/25 text-[#6EE7B7] hover:bg-[#2BB673] hover:text-white transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+                  onClick={() => {
+                    setCameraPreset(cam.id);
+                    setCameraNonce((n) => n + 1);
+                  }}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-extrabold whitespace-nowrap transition-colors ${
+                    cameraPreset === cam.id
+                      ? 'bg-[#F3C454] text-[#171C18]'
+                      : 'text-[#DCE8DC] hover:text-white hover:bg-[#243C2E]'
+                  }`}
                 >
-                  <Eye size={11} /> Blink
+                  {cam.label}
                 </button>
-              </div>
+              ))}
 
-              <div className="pointer-events-auto flex items-center gap-1 p-1 rounded-2xl bg-[#111F16]/90 backdrop-blur-md border-2 border-[#365B43] shadow-lg">
+              <div className="w-px h-4 bg-[#365B43] mx-0.5" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowViewPopover((v) => !v);
+                  setShowActionsMenu(false);
+                }}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap ${
+                  showViewPopover || showSkeleton
+                    ? 'bg-[#F3C454] text-[#171C18]'
+                    : 'text-[#DCE8DC] hover:text-white hover:bg-[#243C2E]'
+                }`}
+              >
+                <Eye size={12} />
+                <span>View</span>
+                <ChevronDown size={11} />
+              </button>
+            </div>
+
+            {showViewPopover && (
+              <div className="w-56 p-2.5 rounded-2xl bg-[#15251B]/98 border-2 border-[#F3C454] shadow-2xl space-y-1.5 text-white">
+                <div className="text-[10px] font-black uppercase tracking-wider text-[#F3C454] px-1">
+                  3D Viewport Helpers
+                </div>
                 <button
                   type="button"
                   onClick={() => setShowPartHighlights((v) => !v)}
-                  className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
-                    showPartHighlights
-                      ? 'bg-[#F3C454]/20 text-[#F3C454] border border-[#F3C454]/50'
-                      : 'text-[#CBE0D2] hover:bg-[#1B2F23] border border-transparent'
+                  className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center justify-between ${
+                    showPartHighlights ? 'bg-[#F3C454] text-[#171C18]' : 'bg-[#0F1C14] text-[#DCE8DC]'
                   }`}
-                  title="Show or hide yellow part highlight glow and faint segment boundary lines"
                 >
-                  <span
-                    className={`w-3.5 h-3.5 rounded-[4px] border inline-flex items-center justify-center transition-colors ${
-                      showPartHighlights
-                        ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18]'
-                        : 'border-[#9CB0A3]/60 bg-transparent'
-                    }`}
-                  >
-                    {showPartHighlights && <Check size={10} strokeWidth={3} />}
+                  <span className="inline-flex items-center gap-1.5">
+                    <Layers size={12} />
+                    <span>Segment Guides</span>
                   </span>
-                  Segment Guides
+                  <span>{showPartHighlights ? 'ON' : 'OFF'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowSkeleton((s) => !s)}
-                  className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap ${
-                    showSkeleton ? 'bg-[#F3C454] text-[#171C18]' : 'text-[#CBE0D2] hover:bg-[#1B2F23]'
+                  className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center justify-between ${
+                    showSkeleton ? 'bg-[#2BB673] text-white' : 'bg-[#0F1C14] text-[#DCE8DC]'
                   }`}
                 >
-                  <Bone size={11} /> Rig Bones
+                  <span className="inline-flex items-center gap-1.5">
+                    <Bone size={12} />
+                    <span>Rig Bones</span>
+                  </span>
+                  <span>{showSkeleton ? 'ON' : 'OFF'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setCrispResMode((v) => !v)}
-                  className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap ${
-                    crispResMode ? 'bg-[#2BB673]/30 text-[#F7F3E9]' : 'text-[#CBE0D2] hover:bg-[#1B2F23]'
+                  className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center justify-between ${
+                    crispResMode ? 'bg-[#2BB673] text-white' : 'bg-[#0F1C14] text-[#DCE8DC]'
                   }`}
-                  title="Switch between Fast Draft and High-Resolution Clay Mesh"
                 >
-                  <Sparkles size={11} /> {crispResMode ? 'Hi-Res Clay' : 'Draft Grid'}
+                  <span className="inline-flex items-center gap-1.5">
+                    <Sparkles size={12} />
+                    <span>Hi-Res Clay</span>
+                  </span>
+                  <span>{crispResMode ? 'ON' : 'DRAFT'}</span>
                 </button>
               </div>
+            )}
+          </div>
+
+          {/* BOTTOM FLOATING CONTEXTUAL PART & TEXTURE PILL */}
+          <div className="absolute bottom-3 left-3 right-3 z-20 pointer-events-none flex items-center justify-between gap-2">
+            <div className="pointer-events-auto inline-flex items-center gap-1.5 p-1.5 rounded-2xl bg-[#15251B]/95 border-2 border-[#365B43] shadow-lg">
+              <span className="px-2.5 py-1 rounded-xl bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider">
+                {activePartLabel}
+              </span>
+              <button
+                type="button"
+                onClick={openTextureStudioForActivePart}
+                className="px-2.5 py-1 rounded-xl text-[11px] font-extrabold text-[#DCE8DC] hover:text-white hover:bg-[#243C2E] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              >
+                <span
+                  className="w-3 h-3 rounded-sm border border-white/50 shrink-0"
+                  style={{ backgroundColor: textureSettings.color }}
+                />
+                <span>
+                  {textureSettings.bumpPreset === 'smooth'
+                    ? 'Texture & Surface'
+                    : `Surface: ${textureSettings.bumpPreset}`}
+                </span>
+              </button>
+            </div>
+            <div className="hidden md:block px-2.5 py-1 rounded-xl bg-[#15251B]/85 border border-[#365B43]/70 text-[10.5px] font-bold text-[#9CB8A5]">
+              Drag to orbit · Scroll to zoom
+            </div>
+          </div>
+
+          {inspectorTab === 'coat' && isFurCoatMode && densityPaintActive && (
+            <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20 pointer-events-none px-3.5 py-1.5 rounded-xl bg-[#15251B]/95 border-2 border-[#2BB673] text-emerald-100 text-[11px] font-bold shadow-lg flex items-center gap-2 whitespace-nowrap">
+              <Paintbrush size={12} className="text-[#2BB673]" />
+              <span>
+                {spaceOrbiting
+                  ? 'Orbiting camera (release Space to brush)'
+                  : densityBrush.mode === 'add'
+                    ? 'Fur Density Brush (+ Add) · Hold Space to orbit · [ / ] size'
+                    : 'Fur Density Brush (- Thin) · Hold Space to orbit · [ / ] size'}
+              </span>
+            </div>
+          )}
+
+          {toast && (
+            <div className="xl:hidden absolute top-16 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-2xl bg-[#F3C454] border-2 border-[#2F503B] text-[#171C18] text-xs font-black shadow-xl whitespace-nowrap">
+              {toast}
+            </div>
+          )}
+        </main>
+
+        {/* RIGHT CONTEXTUAL INSPECTOR (MOTION MAKER FOLDER-TAB STYLE) */}
+        <aside
+          className={`w-full lg:w-[348px] xl:w-[376px] shrink-0 lg:my-3 lg:mr-3 rounded-2xl ${EMBOSSED_PANEL_CLASS} flex flex-col min-h-0 overflow-hidden`}
+        >
+          <div className="shrink-0 px-3 pt-3 pb-2 space-y-2 border-b-2 border-[#365B43]/60">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-block px-3 py-1 rounded-xl bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider border-2 border-[#2F503B] truncate">
+                {inspectorTabHeading}
+              </span>
             </div>
 
-            {/* Bottom Camera View Strip & Mesh Summary */}
-            <div className="absolute bottom-3 left-3 right-3 pointer-events-none flex flex-wrap items-center justify-between gap-2">
-              <div className="pointer-events-auto flex items-center gap-1 p-1 rounded-2xl bg-[#111F16]/90 backdrop-blur-md border-2 border-[#365B43]">
-                <Camera size={12} className="text-[#9CB0A3] mx-1.5" />
+            {/* Contextual Sub-Tabs when Sculpting (Clean 3-pill strip instead of cramped 6-col bar) */}
+            {isSculptMode && (
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43]">
                 {(
                   [
-                    { id: 'fullBody', label: 'Full Body' },
-                    { id: 'face', label: 'Face & Eyes' },
-                    { id: 'side', label: 'Side Silhouette' },
-                    { id: 'back', label: 'Back & Tail' },
+                    { id: 'body', label: 'Segments' },
+                    { id: 'limbs', label: 'Hands & Feet' },
+                    { id: 'extras', label: 'Ears & Tail' },
                   ] as const
-                ).map((cam) => (
+                ).map((sub) => (
                   <button
-                    key={cam.id}
+                    key={sub.id}
                     type="button"
-                    onClick={() => {
-                      setCameraPreset(cam.id);
-                      setCameraNonce((n) => n + 1);
-                    }}
-                    className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold whitespace-nowrap ${
-                      cameraPreset === cam.id
-                        ? 'bg-[#F3C454] text-[#171C18]'
-                        : 'text-[#CBE0D2] hover:bg-[#1B2F23]'
+                    onClick={() => setInspectorTab(sub.id)}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-black transition-colors whitespace-nowrap ${
+                      inspectorTab === sub.id
+                        ? 'bg-[#F3C454] text-[#171C18] border border-[#2F503B] shadow-sm'
+                        : 'text-slate-800 dark:text-[#DCE8DC] hover:bg-[#C3D8BF] dark:hover:bg-[#1B2F23]'
                     }`}
                   >
-                    {cam.label}
+                    {sub.label}
                   </button>
                 ))}
               </div>
-
-              <div className="px-3 py-1 rounded-xl bg-[#111F16]/90 text-[11px] font-bold text-[#CBE0D2] border-2 border-[#365B43] tabular-nums">
-                {meshStats.bones} Bones · {meshStats.tris.toLocaleString()} Tris · Seamless SDF
-              </div>
-            </div>
-
-            {inspectorTab === 'coat' && isFurCoatMode && densityPaintActive && (
-              <div className="absolute top-14 left-1/2 -translate-x-1/2 pointer-events-none px-3.5 py-1.5 rounded-xl bg-[#111F16]/95 border-2 border-[#2BB673] text-emerald-100 text-[11px] font-bold shadow-lg flex items-center gap-2 whitespace-nowrap">
-                <Paintbrush size={12} className="text-[#2BB673]" />
-                <span>
-                  {spaceOrbiting
-                    ? 'Orbiting camera (release Space to brush)'
-                    : densityBrush.mode === 'add'
-                      ? 'Fur Density Brush (+ Add Coverage) • Hold Space to orbit • [ / ] size'
-                      : 'Fur Density Brush (- Thin / Bare) • Hold Space to orbit • [ / ] size'}
-                </span>
-              </div>
             )}
+          </div>
 
-            {toast && (
-              <div className="absolute top-16 left-1/2 -translate-x-1/2 px-4 py-2 rounded-2xl bg-[#F3C454] border-2 border-[#2F503B] text-[#171C18] text-xs font-black shadow-xl">
-                {toast}
-              </div>
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3.5 maker-scroll">
+            {inspectorTab === 'body' && (
+              <BodyTab
+                doc={doc}
+                ext={ext}
+                activePart={activePart}
+                activeProfile={activeProfile}
+                selectBodyPart={selectBodyPart}
+                updateDoc={updateDoc}
+                applyMuzzleUpdate={applyMuzzleUpdate}
+                renderSliderRow={renderSliderRow}
+                renderColorRow={renderColorRow}
+                renderBrowRidgeToolSection={renderBrowRidgeToolSection}
+              />
             )}
-          </main>
-
-          {/* RIGHT CONTEXTUAL INSPECTOR */}
-          <aside className="w-full lg:w-[325px] xl:w-[355px] shrink-0 border-t-[3px] lg:border-t-0 lg:border-l-[3px] border-[#365B43] bg-[#E6F0E4] dark:bg-[#15251B] flex flex-col min-h-0 max-h-80 lg:max-h-none">
-            <div className="shrink-0 p-1.5 border-b-[3px] border-[#365B43] space-y-1.5 bg-[#D3E3D0] dark:bg-[#111F16]">
-              <div className="flex items-center justify-between gap-2 px-1">
-                <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider shadow-sm">
-                  PART SHAPER
-                </span>
-              </div>
-              <div className="grid grid-cols-6 gap-1">
-              {(
-                [
-                  { id: 'body', label: 'Body', Icon: Layers },
-                  { id: 'limbs', label: 'Limbs', Icon: Hand },
-                  { id: 'coat', label: 'Hair/Coat', Icon: Sparkles },
-                  { id: 'extras', label: 'Extras', Icon: Wand2 },
-                  { id: 'eyes', label: 'Face', Icon: Eye },
-                  { id: 'paint', label: paintStrokes.length > 0 ? `Paint(${paintStrokes.length})` : 'Paint', Icon: Paintbrush },
-                ] as const
-              ).map(({ id, label, Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setInspectorTab(id)}
-                  className={`py-2 px-0.5 rounded-xl text-[9.5px] font-black flex flex-col items-center justify-center gap-0.5 border-2 transition-colors whitespace-nowrap ${
-                    inspectorTab === id
-                      ? `${EMBOSSED_TAB_YELLOW}`
-                      : `border-transparent ${EMBOSSED_TAB_DARKER} !border-transparent !shadow-none`
-                  }`}
-                >
-                  <Icon size={13} />
-                  <span>{label}</span>
-                </button>
-              ))}
-              </div>
-            </div>
-
-            <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-4 maker-scroll">
-              {inspectorTab === 'body' && (
-                <>
-                  <BodyTab
-                    doc={doc}
-                    ext={ext}
-                    activePart={activePart}
-                    activeProfile={activeProfile}
-                    selectBodyPart={selectBodyPart}
-                    updateDoc={updateDoc}
-                    applyMuzzleUpdate={applyMuzzleUpdate}
-                    renderSliderRow={renderSliderRow}
-                    renderColorRow={renderColorRow}
-                    renderBrowRidgeToolSection={renderBrowRidgeToolSection}
-                  />
-                  {/* TEXTURE Section Placed Cleanly Below Part Shaper Controls */}
-                  <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-2">
-                    <span className="px-2.5 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider inline-block shadow-sm">
-                      TEXTURE
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const partCol =
-                          activePart === 'muzzle'
-                            ? ext.muzzle.color
-                            : getLimbProfile(doc, activePart).color;
-                        setTextureSettings((prev) => ({ ...prev, color: partCol || doc.head.color }));
-                        setTextureModalOpen(true);
-                      }}
-                      className="w-full h-9 px-3 rounded-xl bg-[#162D1F] hover:bg-[#1E3B29] border-2 border-[#F3C454] text-xs font-extrabold text-white inline-flex items-center justify-between gap-2 shadow-sm"
-                    >
-                      <span className="inline-flex items-center gap-2 truncate">
-                        <span
-                          className="w-4 h-4 rounded-md border border-white/40 shrink-0"
-                          style={{ backgroundColor: textureSettings.color }}
-                        />
-                        <span className="truncate">
-                          {textureSettings.bumpPreset === 'smooth'
-                            ? 'Open Texture Studio (Color, Gloss, Bump)'
-                            : `Surface: ${textureSettings.bumpPreset}`}
-                        </span>
-                      </span>
-                      <span className="text-[10px] font-black text-[#F3C454] uppercase">Open</span>
-                    </button>
-                  </div>
-                </>
-              )}
-              {inspectorTab === 'limbs' && (
-                <LimbsTab
-                  doc={doc}
-                  ext={ext}
-                  updateDoc={updateDoc}
-                  renderSliderRow={renderSliderRow}
-                  renderColorRow={renderColorRow}
-                  previewHeldObject={previewHeldObject}
-                  onTogglePreviewHeldObject={() => setPreviewHeldObject((v) => !v)}
-                />
-              )}
-              {inspectorTab === 'extras' && (
-                <ExtrasTab
-                  doc={doc}
-                  ext={ext}
-                  updateDoc={updateDoc}
-                  setInspectorTab={setInspectorTab}
-                  renderSliderRow={renderSliderRow}
-                  renderColorRow={renderColorRow}
-                />
-              )}
-              {inspectorTab === 'coat' && (
-                <CoatTab
-                  doc={doc}
-                  ext={ext}
-                  updateDoc={updateDoc}
-                  applyMuzzleUpdate={applyMuzzleUpdate}
-                  renderSliderRow={renderSliderRow}
-                  renderColorRow={renderColorRow}
-                  flashToast={flashToast}
-                  customHairPresets={customHairPresets}
-                  customHairName={customHairName}
-                  setCustomHairName={setCustomHairName}
-                  saveHairOpen={saveHairOpen}
-                  setSaveHairOpen={setSaveHairOpen}
-                  hairEditSide={hairEditSide}
-                  setHairEditSide={setHairEditSide}
-                  facialHairSubTab={facialHairSubTab}
-                  setFacialHairSubTab={setFacialHairSubTab}
-                  mustacheEditSide={mustacheEditSide}
-                  setMustacheEditSide={setMustacheEditSide}
-                  densityPaintActive={densityPaintActive}
-                  setDensityPaintActive={setDensityPaintActive}
-                  densityPaintTool={densityPaintTool}
-                  setDensityPaintTool={setDensityPaintTool}
-                  densityHeatmapVisible={densityHeatmapVisible}
-                  setDensityHeatmapVisible={setDensityHeatmapVisible}
-                  densityBrush={densityBrush}
-                  setDensityBrush={setDensityBrush}
-                  densityRedoStack={densityRedoStack}
-                  setDensityRedoStack={setDensityRedoStack}
-                />
-              )}
-              {inspectorTab === 'eyes' && (
-                <EyesFaceTab
-                  doc={doc}
-                  ext={ext}
-                  updateDoc={updateDoc}
-                  renderSliderRow={renderSliderRow}
-                  renderColorRow={renderColorRow}
-                  renderBrowRidgeToolSection={renderBrowRidgeToolSection}
-                  eyeEditSide={eyeEditSide}
-                  setEyeEditSide={setEyeEditSide}
-                  eyebrowEditSide={eyebrowEditSide}
-                  setEyebrowEditSide={setEyebrowEditSide}
-                  mouthEditSide={mouthEditSide}
-                  setMouthEditSide={setMouthEditSide}
-                  triggerManualBlink={triggerManualBlink}
-                />
-              )}
-              {inspectorTab === 'paint' && (
-                <VertexPaintInspector
-                  brush={paintBrush}
-                  onChangeBrush={setPaintBrush}
-                  interactionTool={paintTool}
-                  onChangeInteractionTool={setPaintTool}
-                  strokeCount={paintStrokes.length}
-                  canRedo={paintRedoStack.length > 0}
-                  accentColor="#A855F7"
-                  onUndoStroke={() => {
-                    setPaintStrokes((prev) => {
-                      if (prev.length === 0) return prev;
-                      const popped = prev[prev.length - 1];
-                      setPaintRedoStack((r) => [...r, popped]);
-                      return prev.slice(0, -1);
-                    });
-                  }}
-                  onRedoStroke={() => {
-                    setPaintRedoStack((stack) => {
-                      if (stack.length === 0) return stack;
-                      const restored = stack[stack.length - 1];
-                      setPaintStrokes((prev) => [...prev, restored]);
-                      return stack.slice(0, -1);
-                    });
-                  }}
-                  onClearAllPaint={() => {
-                    setPaintStrokes([]);
+            {inspectorTab === 'limbs' && (
+              <LimbsTab
+                doc={doc}
+                ext={ext}
+                updateDoc={updateDoc}
+                renderSliderRow={renderSliderRow}
+                renderColorRow={renderColorRow}
+                previewHeldObject={previewHeldObject}
+                onTogglePreviewHeldObject={() => setPreviewHeldObject((v) => !v)}
+              />
+            )}
+            {inspectorTab === 'extras' && (
+              <ExtrasTab
+                doc={doc}
+                ext={ext}
+                updateDoc={updateDoc}
+                setInspectorTab={setInspectorTab}
+                renderSliderRow={renderSliderRow}
+                renderColorRow={renderColorRow}
+              />
+            )}
+            {inspectorTab === 'coat' && (
+              <CoatTab
+                doc={doc}
+                ext={ext}
+                updateDoc={updateDoc}
+                applyMuzzleUpdate={applyMuzzleUpdate}
+                renderSliderRow={renderSliderRow}
+                renderColorRow={renderColorRow}
+                flashToast={flashToast}
+                customHairPresets={customHairPresets}
+                customHairName={customHairName}
+                setCustomHairName={setCustomHairName}
+                saveHairOpen={saveHairOpen}
+                setSaveHairOpen={setSaveHairOpen}
+                hairEditSide={hairEditSide}
+                setHairEditSide={setHairEditSide}
+                facialHairSubTab={facialHairSubTab}
+                setFacialHairSubTab={setFacialHairSubTab}
+                mustacheEditSide={mustacheEditSide}
+                setMustacheEditSide={setMustacheEditSide}
+                densityPaintActive={densityPaintActive}
+                setDensityPaintActive={setDensityPaintActive}
+                densityPaintTool={densityPaintTool}
+                setDensityPaintTool={setDensityPaintTool}
+                densityHeatmapVisible={densityHeatmapVisible}
+                setDensityHeatmapVisible={setDensityHeatmapVisible}
+                densityBrush={densityBrush}
+                setDensityBrush={setDensityBrush}
+                densityRedoStack={densityRedoStack}
+                setDensityRedoStack={setDensityRedoStack}
+              />
+            )}
+            {inspectorTab === 'eyes' && (
+              <EyesFaceTab
+                doc={doc}
+                ext={ext}
+                updateDoc={updateDoc}
+                renderSliderRow={renderSliderRow}
+                renderColorRow={renderColorRow}
+                renderBrowRidgeToolSection={renderBrowRidgeToolSection}
+                eyeEditSide={eyeEditSide}
+                setEyeEditSide={setEyeEditSide}
+                eyebrowEditSide={eyebrowEditSide}
+                setEyebrowEditSide={setEyebrowEditSide}
+                mouthEditSide={mouthEditSide}
+                setMouthEditSide={setMouthEditSide}
+                triggerManualBlink={triggerManualBlink}
+              />
+            )}
+            {inspectorTab === 'paint' && (
+              <VertexPaintInspector
+                brush={paintBrush}
+                onChangeBrush={setPaintBrush}
+                interactionTool={paintTool}
+                onChangeInteractionTool={setPaintTool}
+                strokeCount={paintStrokes.length}
+                canRedo={paintRedoStack.length > 0}
+                accentColor="#2BB673"
+                onUndoStroke={() => {
+                  setPaintStrokes((prev) => {
+                    if (prev.length === 0) return prev;
+                    const popped = prev[prev.length - 1];
+                    setPaintRedoStack((r) => [...r, popped]);
+                    return prev.slice(0, -1);
+                  });
+                }}
+                onRedoStroke={() => {
+                  setPaintRedoStack((stack) => {
+                    if (stack.length === 0) return stack;
+                    const restored = stack[stack.length - 1];
+                    setPaintStrokes((prev) => [...prev, restored]);
+                    return stack.slice(0, -1);
+                  });
+                }}
+                onClearAllPaint={() => {
+                  setPaintStrokes([]);
+                  setPaintRedoStack([]);
+                  flashToast('Cleared vertex paint');
+                }}
+                onAutoDapple={() => {
+                  const root = studioRef.current?.built?.root;
+                  if (!root) return;
+                  const stroke = generateOrganicDappleStroke(
+                    root,
+                    paintBrush,
+                    Math.floor(Math.random() * 900000) + 100
+                  );
+                  if (stroke) {
+                    setPaintStrokes((prev) => [...prev, stroke]);
                     setPaintRedoStack([]);
-                    flashToast('Cleared vertex paint');
-                  }}
-                  onAutoDapple={() => {
-                    const root = studioRef.current?.built?.root;
-                    if (!root) return;
-                    const stroke = generateOrganicDappleStroke(
-                      root,
-                      paintBrush,
-                      Math.floor(Math.random() * 900000) + 100
-                    );
-                    if (stroke) {
-                      setPaintStrokes((prev) => [...prev, stroke]);
-                      setPaintRedoStack([]);
-                      flashToast('Applied organic paint mottling');
-                    }
-                  }}
+                    flashToast('Applied organic paint mottling');
+                  }
+                }}
+              />
+            )}
+          </div>
+
+          {/* Docked Texture Studio Bar */}
+          <div className="shrink-0 p-2.5 border-t-2 border-[#365B43]/60 bg-[#D1E2CE] dark:bg-[#0F1C14]">
+            <button
+              type="button"
+              onClick={openTextureStudioForActivePart}
+              className="w-full h-9 px-3 rounded-xl bg-[#E6F0E4] dark:bg-[#15251B] hover:border-[#F3C454] border-2 border-[#365B43] text-xs font-extrabold text-slate-900 dark:text-[#EFE9DB] inline-flex items-center justify-between gap-2 transition-colors"
+            >
+              <span className="inline-flex items-center gap-2 truncate">
+                <span
+                  className="w-4 h-4 rounded-md border border-[#365B43] shrink-0"
+                  style={{ backgroundColor: textureSettings.color }}
                 />
-              )}
-            </div>
-          </aside>
-        </div>
+                <span className="truncate">
+                  {textureSettings.bumpPreset === 'smooth'
+                    ? 'Texture Studio (Color, Gloss, Bump)'
+                    : `Surface: ${textureSettings.bumpPreset}`}
+                </span>
+              </span>
+              <span className="px-2 py-0.5 rounded-lg bg-[#F3C454] text-[#171C18] text-[10px] font-black uppercase shrink-0">
+                Open
+              </span>
+            </button>
+          </div>
+        </aside>
       </div>
       {showingSketchModal && (
         <CharacterSketchModal

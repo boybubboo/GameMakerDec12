@@ -143,7 +143,7 @@ export const ExtrasTab: React.FC<ExtrasTabProps> = ({
                           0.05,
                           (val) => updateDoc((d) => ({ ...d, earTilt: val }))
                         )}
-                        <div className="pt-2 border-t border-slate-200/70 dark:border-white/[0.06] space-y-2">
+                        <div className="pt-2 border-t border-[#365B43]/40 space-y-2">
                           <div className="flex items-center justify-between">
                             <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
                               Ear Placement
@@ -164,7 +164,7 @@ export const ExtrasTab: React.FC<ExtrasTabProps> = ({
                                     true
                                   )
                                 }
-                                className="px-2 py-0.5 rounded-lg bg-slate-200 dark:bg-[#141722] text-[10px] font-bold hover:text-[#7C5CFF]"
+                                className="px-2 py-0.5 rounded-lg bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] text-[10px] font-bold hover:border-[#F3C454]"
                               >
                                 Reset
                               </button>
@@ -202,7 +202,7 @@ export const ExtrasTab: React.FC<ExtrasTabProps> = ({
                           updateDoc((d) => ({ ...d, earColor: hex }))
                         )}
                         {doc.earStyle !== 'antennae' && (
-                          <div className="pt-2 border-t border-slate-200/70 dark:border-white/[0.06] space-y-2">
+                          <div className="pt-2 border-t border-[#365B43]/40 space-y-2">
                             <div className="flex items-center justify-between">
                               <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
                                 Inner Ear Inset
@@ -252,7 +252,7 @@ export const ExtrasTab: React.FC<ExtrasTabProps> = ({
                   </div>
 
                   {/* Tail */}
-                  <div className="p-3 rounded-2xl bg-slate-100/80 dark:bg-[#1B1F2E] space-y-3">
+                  <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-extrabold">Tail</span>
                       {doc.tailStyle === 'squirrelPlume' && (
@@ -312,8 +312,8 @@ export const ExtrasTab: React.FC<ExtrasTabProps> = ({
                           }
                           className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border ${
                             doc.tailStyle === opt.id
-                              ? 'bg-[#7C5CFF] text-white border-[#7C5CFF]'
-                              : 'bg-white dark:bg-[#141722] border-slate-200/70 dark:border-white/[0.07]'
+                              ? 'bg-[#F3C454] text-[#171C18] border-[#2F503B]'
+                              : 'bg-[#E6F0E4] dark:bg-[#1B2F23] border-[#365B43] text-slate-900 dark:text-[#EFE9DB]'
                           }`}
                         >
                           {opt.label}
@@ -400,7 +400,7 @@ export const ExtrasTab: React.FC<ExtrasTabProps> = ({
                   </div>
 
                   {/* Horns */}
-                  <div className="p-3 rounded-2xl bg-slate-100/80 dark:bg-[#1B1F2E] space-y-3">
+                  <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-extrabold">Horns</span>
                       <div className="flex gap-1">
@@ -430,8 +430,8 @@ export const ExtrasTab: React.FC<ExtrasTabProps> = ({
                               onClick={() => updateDoc((d) => ({ ...d, hornStyle: opt.id }), true)}
                               className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border ${
                                 doc.hornStyle === opt.id
-                                  ? 'bg-[#7C5CFF] text-white border-[#7C5CFF]'
-                                  : 'bg-white dark:bg-[#141722] border-slate-200/70 dark:border-white/[0.07]'
+                                  ? 'bg-[#F3C454] text-[#171C18] border-[#2F503B]'
+                                  : 'bg-[#E6F0E4] dark:bg-[#1B2F23] border-[#365B43] text-slate-900 dark:text-[#EFE9DB]'
                               }`}
                             >
                               {opt.label}
@@ -464,7 +464,7 @@ export const ExtrasTab: React.FC<ExtrasTabProps> = ({
                   </div>
 
                   {/* Wings */}
-                  <div className="p-3 rounded-2xl bg-slate-100/80 dark:bg-[#1B1F2E] space-y-3">
+                  <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-3">
                     <div className="text-xs font-extrabold">Wings</div>
                     <div className="grid grid-cols-2 gap-1.5">
                       {WING_OPTIONS.map((opt) => (
@@ -474,8 +474,8 @@ export const ExtrasTab: React.FC<ExtrasTabProps> = ({
                           onClick={() => updateDoc((d) => ({ ...d, wingStyle: opt.id }), true)}
                           className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border ${
                             doc.wingStyle === opt.id
-                              ? 'bg-[#7C5CFF] text-white border-[#7C5CFF]'
-                              : 'bg-white dark:bg-[#141722] border-slate-200/70 dark:border-white/[0.07]'
+                              ? 'bg-[#F3C454] text-[#171C18] border-[#2F503B]'
+                              : 'bg-[#E6F0E4] dark:bg-[#1B2F23] border-[#365B43] text-slate-900 dark:text-[#EFE9DB]'
                           }`}
                         >
                           {opt.label}
@@ -512,7 +512,7 @@ export const ExtrasTab: React.FC<ExtrasTabProps> = ({
                   </div>
 
                   {/* Whiskers & Hair */}
-                  <div className="p-3 rounded-2xl bg-slate-100/80 dark:bg-[#1B1F2E] space-y-3">
+                  <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-extrabold">Whisker Pairs</span>
                       <div className="flex gap-1">
@@ -523,8 +523,8 @@ export const ExtrasTab: React.FC<ExtrasTabProps> = ({
                             onClick={() => updateDoc((d) => ({ ...d, whiskerPairs: cnt }), true)}
                             className={`px-2 py-0.5 rounded-lg text-[11px] font-extrabold ${
                               doc.whiskerPairs === cnt
-                                ? 'bg-[#7C5CFF] text-white'
-                                : 'bg-white dark:bg-[#141722]'
+                                ? 'bg-[#F3C454] border border-[#2F503B] text-[#171C18]'
+                                : 'bg-[#E6F0E4] dark:bg-[#1B2F23] border border-[#365B43] text-slate-900 dark:text-[#EFE9DB]'
                             }`}
                           >
                             {cnt}
@@ -549,7 +549,7 @@ export const ExtrasTab: React.FC<ExtrasTabProps> = ({
                       </>
                     )}
 
-                    <div className="pt-2 border-t border-slate-200/70 dark:border-white/[0.06]">
+                    <div className="pt-2 border-t border-[#365B43]/40">
                       <button
                         type="button"
                         onClick={() => setInspectorTab('coat')}

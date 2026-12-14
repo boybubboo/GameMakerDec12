@@ -1,5 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { CharacterBodyPartKey } from '../../../types/maker';
+import {
+  EMBOSSED_TAB_BASE,
+  EMBOSSED_TAB_DARKER,
+  EMBOSSED_TAB_YELLOW,
+} from '../DrawnWorldIcons';
 
 export interface HumanoidSilhouettePickerProps {
   activePart: CharacterBodyPartKey;
@@ -13,62 +18,64 @@ type HumanoidCategory = 'head' | 'torso' | 'arms' | 'legs';
 const CATEGORY_TABS: Array<{
   id: HumanoidCategory;
   label: string;
-  emoji: string;
-  color: string;
-  parts: Array<{ key: CharacterBodyPartKey; label: string; emoji: string }>;
+  parts: Array<{ key: CharacterBodyPartKey; label: string }>;
 }> = [
   {
     id: 'head',
     label: 'Head',
-    emoji: '😊',
-    color: 'from-amber-400 to-orange-500',
     parts: [
-      { key: 'head', label: 'Head', emoji: '🗣️' },
-      { key: 'headCrown', label: 'Crown', emoji: '👑' },
-      { key: 'headJaw', label: 'Jaw / Chin', emoji: '😬' },
-      { key: 'muzzle', label: 'Snout', emoji: '🐽' },
-      { key: 'neck', label: 'Neck', emoji: '🦒' },
+      { key: 'head', label: 'Head' },
+      { key: 'headCrown', label: 'Crown' },
+      { key: 'headJaw', label: 'Jaw / Chin' },
+      { key: 'muzzle', label: 'Snout' },
+      { key: 'neck', label: 'Neck' },
     ],
   },
   {
     id: 'torso',
     label: 'Torso',
-    emoji: '🧍',
-    color: 'from-emerald-400 to-teal-600',
     parts: [
-      { key: 'torso', label: 'Chest', emoji: '🛡️' },
-      { key: 'belly', label: 'Belly', emoji: '⚪' },
-      { key: 'hips', label: 'Hips', emoji: '🩳' },
-      { key: 'tail', label: 'Tail', emoji: '🦊' },
+      { key: 'torso', label: 'Chest' },
+      { key: 'belly', label: 'Belly' },
+      { key: 'hips', label: 'Hips' },
+      { key: 'tail', label: 'Tail' },
     ],
   },
   {
     id: 'arms',
     label: 'Arms',
-    emoji: '💪',
-    color: 'from-sky-400 to-indigo-500',
     parts: [
-      { key: 'upperArm', label: 'Upper Arm', emoji: '💪' },
-      { key: 'lowerArm', label: 'Forearm', emoji: '🤚' },
-      { key: 'extraArm', label: 'Extra Arms', emoji: '🐙' },
+      { key: 'upperArm', label: 'Upper Arm' },
+      { key: 'lowerArm', label: 'Forearm' },
+      { key: 'extraArm', label: 'Extra Arms' },
     ],
   },
   {
     id: 'legs',
     label: 'Legs',
-    emoji: '🦵',
-    color: 'from-fuchsia-400 to-pink-600',
     parts: [
-      { key: 'upperLeg', label: 'Thigh', emoji: '🦵' },
-      { key: 'lowerLeg', label: 'Shin', emoji: '🥾' },
-      { key: 'extraLeg', label: 'Extra Legs', emoji: '🕷️' },
+      { key: 'upperLeg', label: 'Thigh' },
+      { key: 'lowerLeg', label: 'Shin' },
+      { key: 'extraLeg', label: 'Extra Legs' },
     ],
   },
 ];
 
+function categoryForPart(
+  part: CharacterBodyPartKey,
+  extremity: 'hands' | 'feet' | null
+): HumanoidCategory {
+  if (extremity === 'hands') return 'arms';
+  if (extremity === 'feet') return 'legs';
+  for (const tab of CATEGORY_TABS) {
+    if (tab.parts.some((p) => p.key === part)) return tab.id;
+  }
+  return 'head';
+}
+
 /**
- * Playful, visual Clickable Humanoid Silhouette + 4 Color-Coded Category Tiles
- * for Character Maker — tap any body part right on the figure!
+ * Tactile Forest-and-Gold Clickable Humanoid Silhouette Picker
+ * unified with Motion Maker's MotionBoneSilhouettePicker design language.
  */
 export const HumanoidSilhouettePicker: React.FC<HumanoidSilhouettePickerProps> = ({
   activePart,
@@ -76,35 +83,42 @@ export const HumanoidSilhouettePicker: React.FC<HumanoidSilhouettePickerProps> =
   onSelectPart,
   onSelectExtremity,
 }) => {
-  const [cat, setCat] = useState<HumanoidCategory>('head');
+  const [cat, setCat] = useState<HumanoidCategory>(() =>
+    categoryForPart(activePart, activeExtremity)
+  );
+
+  useEffect(() => {
+    setCat(categoryForPart(activePart, activeExtremity));
+  }, [activePart, activeExtremity]);
+
   const activeTab = CATEGORY_TABS.find((t) => t.id === cat) ?? CATEGORY_TABS[0];
 
   const zoneClass = (part: CharacterBodyPartKey) =>
     !activeExtremity && activePart === part
-      ? 'fill-amber-400 stroke-white stroke-[2.5] cursor-pointer transition-all'
-      : 'fill-emerald-700/80 hover:fill-emerald-500 stroke-emerald-300/75 stroke-[1.5] cursor-pointer transition-all';
+      ? 'fill-[#F3C454] stroke-white stroke-[2.6] cursor-pointer transition-all drop-shadow-[0_0_6px_rgba(243,196,84,0.65)]'
+      : 'fill-[#214531] hover:fill-[#2E6346] stroke-[#74A887] stroke-[1.5] cursor-pointer transition-all';
 
   const extZoneClass = (ext: 'hands' | 'feet') =>
     activeExtremity === ext
-      ? 'fill-amber-400 stroke-white stroke-[2.5] cursor-pointer transition-all'
-      : 'fill-sky-600/85 hover:fill-sky-400 stroke-sky-200/80 stroke-[1.5] cursor-pointer transition-all';
+      ? 'fill-[#F3C454] stroke-white stroke-[2.6] cursor-pointer transition-all drop-shadow-[0_0_6px_rgba(243,196,84,0.65)]'
+      : 'fill-[#1C543A] hover:fill-[#2BB673] stroke-[#6EE7B7]/80 stroke-[1.5] cursor-pointer transition-all';
 
   return (
-    <div className="rounded-2xl bg-[#0F1E16] border-2 border-[#365B43] p-2 space-y-2">
-      {/* Interactive Clickable Humanoid Silhouette (Large & Easy to Tap!) */}
-      <div className="rounded-xl bg-gradient-to-b from-[#152C20] to-[#0B1710] border border-[#365B43]/70 px-2 py-2">
-        <div className="text-[10px] font-black uppercase tracking-wider text-emerald-300/85 mb-1 text-center">
-          Tap Any Body Part
+    <div className="space-y-2.5">
+      {/* Interactive Clickable Humanoid Silhouette */}
+      <div className="rounded-xl bg-[#0F1E16] border-2 border-[#365B43] px-2 py-2.5 shadow-inner">
+        <div className="text-[10px] font-black uppercase tracking-wider text-[#9CB8A5] mb-1 text-center">
+          Click a Part to Sculpt
         </div>
-        <svg viewBox="0 0 160 172" className="w-full h-52 select-none">
+        <svg viewBox="0 0 160 172" className="w-full h-48 select-none">
           {/* Tail */}
           <path
             d="M 96 86 Q 124 88 130 70"
             fill="none"
-            stroke={activePart === 'tail' ? '#FBBF24' : '#34D399'}
-            strokeWidth={activePart === 'tail' ? 8 : 6}
+            stroke={!activeExtremity && activePart === 'tail' ? '#F3C454' : '#4C8B67'}
+            strokeWidth={!activeExtremity && activePart === 'tail' ? 8 : 6}
             strokeLinecap="round"
-            className="cursor-pointer"
+            className="cursor-pointer transition-all"
             onClick={() => {
               setCat('torso');
               onSelectPart('tail');
@@ -125,10 +139,10 @@ export const HumanoidSilhouettePicker: React.FC<HumanoidSilhouettePickerProps> =
           <path
             d="M 67 18 Q 80 6 93 18"
             fill="none"
-            stroke={activePart === 'headCrown' ? '#FBBF24' : '#FDE68A'}
+            stroke={!activeExtremity && activePart === 'headCrown' ? '#F3C454' : '#74A887'}
             strokeWidth="4"
             strokeLinecap="round"
-            className="cursor-pointer"
+            className="cursor-pointer transition-all"
             onClick={() => {
               setCat('head');
               onSelectPart('headCrown');
@@ -348,8 +362,8 @@ export const HumanoidSilhouettePicker: React.FC<HumanoidSilhouettePickerProps> =
         </svg>
       </div>
 
-      {/* 4 Main Themed Category Buttons (Bold Black-on-Yellow!) */}
-      <div className="grid grid-cols-4 gap-1.5">
+      {/* 4 Tactile Embossed Category Tabs (Exact Motion Maker Style) */}
+      <div className="grid grid-cols-4 gap-1">
         {CATEGORY_TABS.map((tab) => {
           const isSel = tab.id === cat;
           return (
@@ -357,21 +371,18 @@ export const HumanoidSilhouettePicker: React.FC<HumanoidSilhouettePickerProps> =
               key={tab.id}
               type="button"
               onClick={() => setCat(tab.id)}
-              className={`py-2 px-1 rounded-xl text-[10.5px] font-black uppercase tracking-wide flex flex-col items-center gap-0.5 border-2 transition ${
-                isSel
-                  ? 'bg-[#FDE047] text-[#171C18] border-white ring-2 ring-[#F3C454] shadow-lg scale-[1.04]'
-                  : 'bg-[#F3C454]/85 hover:bg-[#F3C454] text-[#171C18] border-[#294734] opacity-90 hover:opacity-100'
+              className={`${EMBOSSED_TAB_BASE} px-1.5 py-1.5 text-[10.5px] font-black uppercase tracking-wide whitespace-nowrap ${
+                isSel ? EMBOSSED_TAB_YELLOW : EMBOSSED_TAB_DARKER
               }`}
             >
-              <span className="text-base leading-none">{tab.emoji}</span>
-              <span>{tab.label}</span>
+              {tab.label}
             </button>
           );
         })}
       </div>
 
-      {/* Sub-Part Tiles Underneath Active Category */}
-      <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+      {/* Sub-Part Buttons (Light + Dark Aware Forest/Gold Tiles) */}
+      <div className="grid grid-cols-2 gap-1.5">
         {activeTab.parts.map((p) => {
           const isSel = !activeExtremity && activePart === p.key;
           return (
@@ -379,14 +390,13 @@ export const HumanoidSilhouettePicker: React.FC<HumanoidSilhouettePickerProps> =
               key={p.key}
               type="button"
               onClick={() => onSelectPart(p.key)}
-              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold flex items-center gap-1.5 border-2 transition ${
+              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold text-left border-2 transition-colors truncate ${
                 isSel
-                  ? 'bg-emerald-400 text-slate-950 border-white shadow-md'
-                  : 'bg-white/8 text-slate-100 border-[#365B43]/70 hover:bg-white/15'
+                  ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18] shadow-sm'
+                  : 'bg-[#E6F0E4] dark:bg-[#15251B] border-[#365B43] text-slate-900 dark:text-[#EFE9DB] hover:border-[#F3C454]'
               }`}
             >
-              <span className="text-xs">{p.emoji}</span>
-              <span className="truncate">{p.label}</span>
+              {p.label}
             </button>
           );
         })}
@@ -394,28 +404,26 @@ export const HumanoidSilhouettePicker: React.FC<HumanoidSilhouettePickerProps> =
           <button
             type="button"
             onClick={() => onSelectExtremity('hands')}
-            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold flex items-center gap-1.5 border-2 transition ${
+            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold text-left border-2 transition-colors truncate ${
               activeExtremity === 'hands'
-                ? 'bg-emerald-400 text-slate-950 border-white shadow-md'
-                : 'bg-sky-500/20 text-sky-100 border-sky-400/50 hover:bg-sky-500/35'
+                ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18] shadow-sm'
+                : 'bg-[#E6F0E4] dark:bg-[#15251B] border-[#2BB673]/70 text-[#166E43] dark:text-[#6EE7B7] hover:border-[#F3C454]'
             }`}
           >
-            <span className="text-xs">🖐️</span>
-            <span className="truncate">Hands</span>
+            Hands &amp; Grip
           </button>
         )}
         {cat === 'legs' && onSelectExtremity && (
           <button
             type="button"
             onClick={() => onSelectExtremity('feet')}
-            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold flex items-center gap-1.5 border-2 transition ${
+            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold text-left border-2 transition-colors truncate ${
               activeExtremity === 'feet'
-                ? 'bg-emerald-400 text-slate-950 border-white shadow-md'
-                : 'bg-sky-500/20 text-sky-100 border-sky-400/50 hover:bg-sky-500/35'
+                ? 'bg-[#F3C454] border-[#2F503B] text-[#171C18] shadow-sm'
+                : 'bg-[#E6F0E4] dark:bg-[#15251B] border-[#2BB673]/70 text-[#166E43] dark:text-[#6EE7B7] hover:border-[#F3C454]'
             }`}
           >
-            <span className="text-xs">👟</span>
-            <span className="truncate">Feet</span>
+            Feet &amp; Paws
           </button>
         )}
       </div>

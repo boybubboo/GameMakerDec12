@@ -129,7 +129,7 @@ export const LimbsTab: React.FC<LimbsTabProps> = ({
                             (val) => updateDoc((d) => ({ ...d, ballDepth: val }))
                           )}
                         </div>
-                        <div className="pt-2 border-t border-slate-200/70 dark:border-white/[0.06] space-y-2.5">
+                        <div className="pt-2 border-t border-[#365B43]/40 space-y-2.5">
                           <div className="text-[11px] font-extrabold text-slate-600 dark:text-slate-300">
                             Fingers &amp; Thumb Fit
                           </div>
@@ -202,7 +202,7 @@ export const LimbsTab: React.FC<LimbsTabProps> = ({
                             (val) => updateDoc((d) => ({ ...d, thumbRootSink: val }))
                           )}
                         </div>
-                        <div className="pt-2 border-t border-slate-200/70 dark:border-white/[0.06] space-y-2">
+                        <div className="pt-2 border-t border-[#365B43]/40 space-y-2">
                           {renderSliderRow(
                             'Hand Grip (Open ↔ Close)',
                             ext.handGrip,
@@ -223,7 +223,7 @@ export const LimbsTab: React.FC<LimbsTabProps> = ({
                                   }
                                   className={`py-1 px-1.5 rounded-lg text-[10px] font-extrabold border transition-colors ${
                                     active
-                                      ? 'bg-[#7C5CFF] text-white border-[#7C5CFF]'
+                                      ? 'bg-[#F3C454] text-[#171C18] border-[#2F503B]'
                                       : 'bg-[#E6F0E4] dark:bg-[#1B2F23] border-[#365B43] text-slate-900 dark:text-[#EFE9DB] hover:border-[#F3C454]'
                                   }`}
                                 >
@@ -236,9 +236,9 @@ export const LimbsTab: React.FC<LimbsTabProps> = ({
                             <button
                               type="button"
                               onClick={onTogglePreviewHeldObject}
-                              className={`w-full py-1.5 px-2.5 rounded-xl text-[11px] font-extrabold border flex items-center justify-center gap-1.5 transition-colors ${
+                              className={`w-full py-1.5 px-2.5 rounded-xl text-[11px] font-extrabold border-2 flex items-center justify-center gap-1.5 transition-colors ${
                                 previewHeldObject
-                                  ? 'bg-[#7C5CFF] text-white border-[#7C5CFF]'
+                                  ? 'bg-[#2BB673] text-white border-[#264733]'
                                   : 'bg-[#E6F0E4] dark:bg-[#1B2F23] border-[#365B43] text-[#1D8A52] dark:text-[#F3C454] hover:border-[#F3C454]'
                               }`}
                             >
@@ -254,7 +254,7 @@ export const LimbsTab: React.FC<LimbsTabProps> = ({
                       </>
                     )}
                     {doc.handStyle === 'birdWing' && (
-                      <div className="space-y-2 pt-2 border-t border-slate-200/70 dark:border-white/[0.06]">
+                      <div className="space-y-2 pt-2 border-t border-[#365B43]/40">
                         {renderColorRow('Wing Tip Color', ext.wingTipColor, (hex) =>
                           updateDoc((d) => ({ ...d, wingTipColor: hex }))
                         )}
@@ -272,7 +272,7 @@ export const LimbsTab: React.FC<LimbsTabProps> = ({
                   </div>
 
                   {/* Feet */}
-                  <div className="p-3 rounded-2xl bg-slate-100/80 dark:bg-[#1B1F2E] space-y-3">
+                  <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-3">
                     <div className="text-xs font-extrabold">Feet / Hoofs / Paws</div>
                     <div className="grid grid-cols-2 gap-1.5">
                       {FOOT_OPTIONS.map((opt) => (
@@ -282,8 +282,8 @@ export const LimbsTab: React.FC<LimbsTabProps> = ({
                           onClick={() => updateDoc((d) => ({ ...d, footStyle: opt.id }), true)}
                           className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border ${
                             doc.footStyle === opt.id
-                              ? 'bg-[#7C5CFF] text-white border-[#7C5CFF]'
-                              : 'bg-white dark:bg-[#141722] border-slate-200/70 dark:border-white/[0.07]'
+                              ? 'bg-[#F3C454] text-[#171C18] border-[#2F503B]'
+                              : 'bg-[#E6F0E4] dark:bg-[#1B2F23] border-[#365B43] text-slate-900 dark:text-[#EFE9DB]'
                           }`}
                         >
                           {opt.label}
@@ -320,7 +320,7 @@ export const LimbsTab: React.FC<LimbsTabProps> = ({
                   </div>
 
                   {/* Extra Arms Pair */}
-                  <div className="p-3 rounded-2xl bg-slate-100/80 dark:bg-[#1B1F2E] space-y-3">
+                  <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-3">
                     <label className="flex items-center justify-between text-xs font-extrabold">
                       <span>Extra Arm Pair (4-Armed)</span>
                       <input
@@ -367,7 +367,7 @@ export const LimbsTab: React.FC<LimbsTabProps> = ({
                   </div>
 
                   {/* Extra Legs Pair */}
-                  <div className="p-3 rounded-2xl bg-slate-100/80 dark:bg-[#1B1F2E] space-y-3">
+                  <div className="p-3 rounded-2xl bg-[#D1E2CE] dark:bg-[#0F1C14] border-2 border-[#365B43] space-y-3">
                     <label className="flex items-center justify-between text-xs font-extrabold">
                       <span>Extra Hind Leg Pair (4-Legged)</span>
                       <input
@@ -376,7 +376,7 @@ export const LimbsTab: React.FC<LimbsTabProps> = ({
                         onChange={(e) =>
                           updateDoc((d) => ({ ...d, extraLegsEnabled: e.target.checked }), true)
                         }
-                        className="accent-[#7C5CFF]"
+                        className="accent-[#2BB673]"
                       />
                     </label>
                     {doc.extraLegsEnabled && (

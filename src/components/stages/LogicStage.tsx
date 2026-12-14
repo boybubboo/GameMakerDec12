@@ -398,6 +398,8 @@ export const LogicStage: React.FC<{ store: MakerStore }> = ({ store }) => {
           { id: uid(), key: 'playAnimation', detail: 'wave' },
           { id: uid(), key: 'say', detail: 'Hello traveller! Welcome!' },
         ],
+        isOnce: false,
+        isEnabled: true,
       };
     } else if (recipe === 'patrol') {
       newCard = {
@@ -405,6 +407,8 @@ export const LogicStage: React.FC<{ store: MakerStore }> = ({ store }) => {
         when: { id: uid(), key: 'levelStarts', detail: '' },
         conditions: [],
         actions: [{ id: uid(), key: 'patrol', detail: '' }],
+        isOnce: false,
+        isEnabled: true,
       };
     } else if (recipe === 'chase') {
       newCard = {
@@ -415,6 +419,8 @@ export const LogicStage: React.FC<{ store: MakerStore }> = ({ store }) => {
           { id: uid(), key: 'chase', detail: '' },
           { id: uid(), key: 'attack', detail: '' },
         ],
+        isOnce: false,
+        isEnabled: true,
       };
     } else if (recipe === 'treasure') {
       newCard = {
@@ -425,6 +431,8 @@ export const LogicStage: React.FC<{ store: MakerStore }> = ({ store }) => {
           { id: uid(), key: 'giveTreasure', detail: '3 coins' },
           { id: uid(), key: 'playSound', detail: 'coin chime' },
         ],
+        isOnce: true,
+        isEnabled: true,
       };
     } else {
       newCard = {
@@ -432,6 +440,8 @@ export const LogicStage: React.FC<{ store: MakerStore }> = ({ store }) => {
         when: { id: uid(), key: 'playerTouches', detail: '' },
         conditions: [{ id: uid(), key: 'hasKey', detail: '' }],
         actions: [{ id: uid(), key: 'openDoor', detail: '' }],
+        isOnce: true,
+        isEnabled: true,
       };
     }
 

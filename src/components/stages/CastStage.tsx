@@ -227,7 +227,10 @@ export const CastStage: React.FC<{ store: MakerStore }> = ({ store }) => {
     }
     if (!currentEntity) return;
     if (currentEntity.monsterConfig) {
-      store.openMonsterMaker(currentEntity.monsterConfig, currentEntity.id);
+      store.openMonsterMaker({
+        entityId: currentEntity.id,
+        blueprint: currentEntity.monsterConfig,
+      });
     } else if (isCharacterActor) {
       store.openCharacterMaker(currentEntity.customAssetId ?? undefined);
     } else {

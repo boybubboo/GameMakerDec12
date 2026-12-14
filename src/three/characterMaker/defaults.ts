@@ -299,19 +299,19 @@ export function createMuzzlePreset(
         color,
       };
     case 'horseMuzzle':
-      // Wide root tapering smoothly through a curved bridge, then flaring broadly into a soft rounded end
+      // Slender downward-sloped bridge flaring smoothly into a plump rounded bulbous muzzle pad
       return {
         preset,
-        length: 0.20,
-        yOffset: -0.018,
-        tiltDeg: 13,
-        splitCleft: 0.04,
+        length: 0.195,
+        yOffset: -0.012,
+        tiltDeg: 22,
+        splitCleft: 0.02,
         segments: [
-          { rx: 0.094, ry: 0.088 },
           { rx: 0.070, ry: 0.064 },
-          { rx: 0.060, ry: 0.054 },
-          { rx: 0.078, ry: 0.068 },
-          { rx: 0.074, ry: 0.062 },
+          { rx: 0.056, ry: 0.049 },
+          { rx: 0.052, ry: 0.044 },
+          { rx: 0.079, ry: 0.064 },
+          { rx: 0.072, ry: 0.056 },
         ],
         color,
       };

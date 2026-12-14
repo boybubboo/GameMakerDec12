@@ -544,18 +544,20 @@ export function buildSurfaceCoatAndSpikes(
       let isOuterEar = false;
       let isBellyPad = false;
       let isMuzzleSeam = false;
+      let isHorseBridge = false;
       if (seamArr && vIdx < seamArr.length) {
         const sz = seamArr[vIdx];
         if (sz === 89) isInnerEar = true;
         else if (sz === 88) isOuterEar = true;
         else if (sz === 90) isBellyPad = true;
+        else if (sz === 98) isHorseBridge = true;
         else if (sz >= 100 && sz <= 104) isMuzzleSeam = true;
       }
 
       if (isExtraEar || !partWeights || vIdx * 15 + 14 >= partWeights.length) {
         return {
           isMuzzle: isMuzzleSeam,
-          isFace: false,
+          isFace: isHorseBridge,
           isInnerEar,
           isOuterEar,
           isBellyPad,
@@ -565,8 +567,10 @@ export function buildSurfaceCoatAndSpikes(
               : 0
             : isOuterEar
               ? earLenScale
-              : torsoLenScale,
-          thickMult: isOuterEar || isInnerEar ? earThickScale : 1.0,
+              : isHorseBridge
+                ? faceLenScale
+                : torsoLenScale,
+          thickMult: isOuterEar || isInnerEar ? earThickScale : isHorseBridge ? faceThickScale : 1.0,
           densityMult:
             isInnerEar && !coat.innerEarFurEnabled
               ? 0
@@ -576,9 +580,11 @@ export function buildSurfaceCoatAndSpikes(
                   ? 1.25 * earDensityScale
                   : isInnerEar
                     ? 0.85 * earDensityScale
-                    : 1.0,
+                    : isHorseBridge
+                      ? faceDensityScale
+                      : 1.0,
           muzzleWeight: isMuzzleSeam ? 1.0 : 0,
-          faceWeight: 0,
+          faceWeight: isHorseBridge ? 1.0 : 0,
           limbWeight: 0,
           upperArmWeight: 0,
           neckWeight: 0,
@@ -614,8 +620,10 @@ export function buildSurfaceCoatAndSpikes(
       const nUpperArm = (partWeights[base + 8] + partWeights[base + 13]) / 255 / totalW;
       const nNeck = (partWeights[base + 4] / 255) / totalW;
 
-      const isMuzzle = isMuzzleSeam || nMuzzle > 0.38;
-      const isFace = nHead > 0.35 && !isMuzzle && !isOuterEar && !isInnerEar;
+      const isMuzzle = !isHorseBridge && (isMuzzleSeam || nMuzzle > 0.38);
+      const isFace = (nHead > 0.35 || isHorseBridge) && !isMuzzle && !isOuterEar && !isInnerEar;
+      const effHead = isHorseBridge ? nHead + nMuzzle : nHead;
+      const effMuz = isHorseBridge ? 0 : nMuzzle;
 
       if (!isBellyPad && bellyPatchEval) {
         const bMaskV = bellyPatchEval(
@@ -630,21 +638,21 @@ export function buildSurfaceCoatAndSpikes(
       }
 
       let lenMult =
-        nHead * faceLenScale +
-        nMuzzle * muzzleLenScale +
+        effHead * faceLenScale +
+        effMuz * muzzleLenScale +
         nTorso * torsoLenScale +
         nLimb * limbLenScale +
         nTail * tailLenScale;
 
       let thickMult =
-        nHead * faceThickScale +
-        nMuzzle * muzzleThickScale +
+        effHead * faceThickScale +
+        effMuz * muzzleThickScale +
         (nTorso + nLimb + nTail) * 1.0;
 
       // Per-part regional density weighting
       let densMult =
-        nHead * faceDensityScale +
-        nMuzzle * muzzleDensityScale +
+        effHead * faceDensityScale +
+        effMuz * muzzleDensityScale +
         nTorso * torsoDensScale +
         nLimb * limbDensScale +
         nTail * tailDensScale;
@@ -698,8 +706,8 @@ export function buildSurfaceCoatAndSpikes(
         lenMult,
         thickMult,
         densityMult: Math.max(0, densMult),
-        muzzleWeight: isMuzzleSeam ? 1.0 : nMuzzle,
-        faceWeight: nHead,
+        muzzleWeight: isHorseBridge ? 0 : isMuzzleSeam ? 1.0 : nMuzzle,
+        faceWeight: effHead,
         limbWeight: nLimb,
         upperArmWeight: nUpperArm,
         neckWeight: nNeck,

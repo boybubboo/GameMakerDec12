@@ -193,3 +193,76 @@ test('3D Tongue and Teeth build watertight geometries across all shape styles an
   assert.ok(movedUpperH > baseUpperH * 1.6, 'Teeth heightScale must lengthen 3D teeth crowns');
 });
 
+test('storyHorse has crisp localized beige muzzle pad, furry chestnut bridge, and watertight side-cutting mouth recess with wrapped teeth morphs', () => {
+  const doc = createCharacterPresetDoc('storyHorse');
+  assert.ok((doc.mouthRecess?.sideWrapRadius ?? 0) > 0.03, 'storyHorse must configure cylindrical mouth sideWrapRadius');
+
+  const built = buildCharacterRigAndMesh(doc, 40, true);
+  assertClosedIndexedGeometry(built.skinnedMesh.geometry, 'storyHorse-default@40', true);
+
+  const pos = built.skinnedMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+  const col = built.skinnedMesh.geometry.getAttribute('color') as THREE.BufferAttribute;
+  const fur = built.skinnedMesh.geometry.getAttribute('aFurCover') as THREE.BufferAttribute | undefined;
+  assert.ok(fur, 'storyHorse must include aFurCover attribute');
+  const zones = built.seamZones!;
+
+  // 1. Mouth cavity wraps cleanly around both left & right muzzle flanks
+  let cavMinX = Infinity;
+  let cavMaxX = -Infinity;
+  let cavFrontMaxZ = -Infinity;
+  let cavCornerMinZ = Infinity;
+  for (let i = 0; i < built.vertexCount; i++) {
+    if (zones[i] !== MOUTH_CAVITY_SEAM_ZONE) continue;
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    cavMinX = Math.min(cavMinX, x);
+    cavMaxX = Math.max(cavMaxX, x);
+    if (Math.abs(x) < 0.02 && z > cavFrontMaxZ) cavFrontMaxZ = z;
+    if (Math.abs(x) > 0.065 && z < cavCornerMinZ) cavCornerMinZ = z;
+  }
+  assert.ok(cavMinX <= -0.065 && cavMaxX >= 0.065, `Expected wide side-wrapping mouth cavity X span, got [${cavMinX}, ${cavMaxX}]`);
+  assert.ok(
+    cavFrontMaxZ - cavCornerMinZ >= 0.025,
+    `Expected mouth corners to wrap >= 2.5cm backward along snout flanks, got ${(cavFrontMaxZ - cavCornerMinZ).toFixed(4)}`
+  );
+
+  // 2. Crisp separation: chestnut nasal bridge (zone 98) retains fur & chestnut coat, while front muzzle tip (zone 103) is bare beige skin
+  let bridgeFurSum = 0;
+  let bridgeCnt = 0;
+  let padFurSum = 0;
+  let padCnt = 0;
+  let tipBeigeCnt = 0;
+  let tipTotalCnt = 0;
+  for (let i = 0; i < built.vertexCount; i++) {
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    if (zones[i] === 98 && y > 1.45 && z > 0.16 && z < 0.25) {
+      bridgeCnt++;
+      bridgeFurSum += fur.getX(i);
+    }
+    if (zones[i] === 103) {
+      padCnt++;
+      padFurSum += fur.getX(i);
+    }
+    if (z > 0.334 && zones[i] !== MOUTH_CAVITY_SEAM_ZONE && y > 1.38) {
+      tipTotalCnt++;
+      if (col.getY(i) > 0.25) tipBeigeCnt++;
+    }
+  }
+  assert.ok(bridgeCnt >= 10, `Expected chestnut bridge vertices, got ${bridgeCnt}`);
+  assert.ok(bridgeFurSum / bridgeCnt > 0.85, 'Expected chestnut nasal bridge to retain face coat fur');
+  assert.ok(padCnt >= 150, `Expected bare beige muzzle pad vertices, got ${padCnt}`);
+  assert.ok(padFurSum / padCnt < 0.05, 'Expected beige muzzle pad to stay bare skin');
+  assert.ok(tipTotalCnt >= 5 && tipBeigeCnt === tipTotalCnt, `Expected 100% of front muzzle tip (${tipBeigeCnt}/${tipTotalCnt}) to be beige`);
+
+  // 3. Wrapped upper & lower teeth must carry synchronized lip-sync morph targets
+  const upperTeeth = built.bonesByName.Head.getObjectByName('Mouth3DUpperTeeth') as THREE.Mesh | undefined;
+  const lowerTeeth = built.bonesByName.Head.getObjectByName('Mouth3DLowerTeeth') as THREE.Mesh | undefined;
+  assert.ok(upperTeeth && lowerTeeth, 'storyHorse must attach 3D upper and lower teeth');
+  assertClosedIndexedGeometry(upperTeeth.geometry, 'storyHorse-upperTeeth');
+  assertClosedIndexedGeometry(lowerTeeth.geometry, 'storyHorse-lowerTeeth');
+  assert.ok((upperTeeth.geometry.morphAttributes.position?.length ?? 0) >= 8, 'Upper teeth must have speech morph targets');
+  assert.ok((lowerTeeth.geometry.morphAttributes.position?.length ?? 0) >= 8, 'Lower teeth must have speech morph targets');
+});
+
+

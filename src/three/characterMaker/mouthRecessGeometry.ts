@@ -30,6 +30,7 @@ export interface MouthMorphMetrics {
   vCorner: number;
   effSmile?: number;
   roundness?: number;
+  wrapRadius?: number;
 }
 
 export interface MouthRecessBuildParams {
@@ -58,6 +59,7 @@ export interface MouthRecessFrame {
   roundness: number;
   safeDepth: number;
   sharpDrop: number;
+  wrapRadius?: number;
 }
 
 interface Vec2 {
@@ -474,28 +476,76 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
 
   let tris: number[] = Array.from(indexAttr.array as ArrayLike<number>);
 
+  const wrapR = THREE.MathUtils.clamp(config.sideWrapRadius ?? 0, 0, 0.14);
+  const isWrapped = wrapR > 0.008;
+  const wrapPivot = C.clone().addScaledVector(N, -wrapR);
+  const tmpRDir = new THREE.Vector3();
+  const tmpTDir = new THREE.Vector3();
+  const evalWrappedFrameDirs = (uCoord: number, outR: THREE.Vector3, outT: THREE.Vector3): void => {
+    if (!isWrapped) {
+      outR.copy(N);
+      outT.copy(U);
+      return;
+    }
+    const theta = uCoord / wrapR;
+    const sinT = Math.sin(theta);
+    const cosT = Math.cos(theta);
+    outR.set(
+      U.x * sinT + N.x * cosT,
+      U.y * sinT + N.y * cosT,
+      U.z * sinT + N.z * cosT
+    ).normalize();
+    outT.set(
+      U.x * cosT - N.x * sinT,
+      U.y * cosT - N.y * sinT,
+      U.z * cosT - N.z * sinT
+    ).normalize();
+  };
+
   // Helper converting vertex index to local mouth coords (u, v, nDist)
-  const localUV = (vi: number): { u: number; v: number; nDist: number } => {
+  const localUV = (vi: number): { u: number; v: number; nDist: number; theta: number; radXZ: number } => {
     const p3 = vi * 3;
-    const dx = buf.positions[p3] - C.x;
-    const dy = buf.positions[p3 + 1] - C.y;
-    const dz = buf.positions[p3 + 2] - C.z;
+    if (!isWrapped) {
+      const dx = buf.positions[p3] - C.x;
+      const dy = buf.positions[p3 + 1] - C.y;
+      const dz = buf.positions[p3 + 2] - C.z;
+      const u = dx * U.x + dy * U.y + dz * U.z;
+      const v = dx * V.x + dy * V.y + dz * V.z;
+      const nDist = dx * N.x + dy * N.y + dz * N.z;
+      return { u, v, nDist, theta: 0, radXZ: Math.abs(nDist) };
+    }
+    const dx = buf.positions[p3] - wrapPivot.x;
+    const dy = buf.positions[p3 + 1] - wrapPivot.y;
+    const dz = buf.positions[p3 + 2] - wrapPivot.z;
+    const dxU = dx * U.x + dy * U.y + dz * U.z;
+    const dv = dx * V.x + dy * V.y + dz * V.z;
+    const dzN = dx * N.x + dy * N.y + dz * N.z;
+    const radXZ = Math.hypot(dxU, dzN);
+    const theta = Math.atan2(dxU, dzN);
     return {
-      u: dx * U.x + dy * U.y + dz * U.z,
-      v: dx * V.x + dy * V.y + dz * V.z,
-      nDist: dx * N.x + dy * N.y + dz * N.z,
+      u: theta * wrapR,
+      v: dv,
+      nDist: radXZ - wrapR,
+      theta,
+      radXZ,
     };
   };
 
   const refineBandR = clipMargin + 0.068;
   const maxBoxU = halfW + refineBandR + 0.03;
   const maxBoxV = dropH + refineBandR + 0.03;
+  const maxWrapTheta = isWrapped ? Math.min(2.35, maxBoxU / wrapR + 0.18) : Math.PI;
 
   const isFrontMouthZoneVertex = (vi: number): boolean => {
     const domBone = buf.skinIndices[vi * 4];
     if (excludedLimbBones.has(domBone)) return false;
-    const { u, v, nDist } = localUV(vi);
-    if (nDist < -0.065) return false;
+    const { u, v, nDist, theta, radXZ } = localUV(vi);
+    if (isWrapped) {
+      if (Math.abs(theta) > maxWrapTheta || radXZ < wrapR * 0.28) return false;
+      if (nDist < -Math.max(0.05, wrapR * 0.78)) return false;
+    } else if (nDist < -0.065) {
+      return false;
+    }
     return Math.abs(u) <= maxBoxU && Math.abs(v) <= maxBoxV;
   };
 
@@ -607,15 +657,20 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
   // 3. Clip front-face triangles cleanly using a continuous per-vertex scalar phi3D = max(phi2D, backClip)
   // Using a pure per-vertex scalar guarantees 100% consistent split decisions across shared edges.
   const vertexPhi = new Float32Array(vCountPreClip);
-  const backClipPlane = -0.068;
+  const backClipPlane = isWrapped ? -Math.min(0.068, Math.max(0.042, wrapR * 0.85)) : -0.068;
   for (let vi = 0; vi < vCountPreClip; vi++) {
     const domBone = buf.skinIndices[vi * 4];
     if (excludedLimbBones.has(domBone)) {
       vertexPhi[vi] = 10;
       continue;
     }
-    const { u, v, nDist } = localUV(vi);
-    if (nDist < backClipPlane - 0.04 || Math.abs(u) > maxBoxU + 0.04 || Math.abs(v) > maxBoxV + 0.04) {
+    const { u, v, nDist, theta, radXZ } = localUV(vi);
+    if (
+      (isWrapped && (Math.abs(theta) > maxWrapTheta + 0.1 || radXZ < wrapR * 0.24)) ||
+      nDist < backClipPlane - 0.04 ||
+      Math.abs(u) > maxBoxU + 0.04 ||
+      Math.abs(v) > maxBoxV + 0.04
+    ) {
       vertexPhi[vi] = 10;
       continue;
     }
@@ -811,26 +866,38 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
     partW: Uint8Array | null;
   }
 
+  const sdfWrapPivot = sdfCenter.clone().addScaledVector(N, -wrapR);
   const projectUVOnSkin = (u: number, v: number): ProjectedSkinSample => {
-    rayStart
-      .copy(sdfCenter)
-      .addScaledVector(U, u * 1.04)
-      .addScaledVector(V, v * 1.04)
-      .addScaledVector(N, 0.11);
-    const targetPt = rayVec
-      .copy(sdfCenter)
-      .addScaledVector(U, u * 0.86)
-      .addScaledVector(V, v * 0.86)
-      .addScaledVector(N, -0.14);
-    targetPt.lerp(interiorFocus, 0.12);
-    rayVec.sub(rayStart);
-    const maxDist = Math.max(0.16, rayVec.length());
-    rayVec.normalize();
+    let maxDist: number;
+    if (isWrapped) {
+      evalWrappedFrameDirs(u, tmpRDir, tmpTDir);
+      const axisPt = rayVec.copy(sdfWrapPivot).addScaledVector(V, v);
+      rayStart.copy(axisPt).addScaledVector(tmpRDir, wrapR + 0.095);
+      const targetPt = axisPt.clone().addScaledVector(tmpRDir, Math.max(0.006, wrapR * 0.14));
+      rayVec.copy(targetPt).sub(rayStart);
+      maxDist = Math.max(0.11, rayVec.length());
+      rayVec.normalize();
+    } else {
+      rayStart
+        .copy(sdfCenter)
+        .addScaledVector(U, u * 1.04)
+        .addScaledVector(V, v * 1.04)
+        .addScaledVector(N, 0.11);
+      const targetPt = rayVec
+        .copy(sdfCenter)
+        .addScaledVector(U, u * 0.86)
+        .addScaledVector(V, v * 0.86)
+        .addScaledVector(N, -0.14);
+      targetPt.lerp(interiorFocus, 0.12);
+      rayVec.sub(rayStart);
+      maxDist = Math.max(0.16, rayVec.length());
+      rayVec.normalize();
+    }
 
     let hitPos: THREE.Vector3 | null = null;
     let prevT = 0;
     let prevD = evaluator.evaluate(rayStart.x, rayStart.y, rayStart.z);
-    const step = 0.004;
+    const step = isWrapped ? 0.0035 : 0.004;
     for (let t = step; t <= maxDist; t += step) {
       qSample.copy(rayStart).addScaledVector(rayVec, t);
       const d = evaluator.evaluate(qSample.x, qSample.y, qSample.z);
@@ -851,16 +918,31 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
     }
 
     if (!hitPos) {
-      const fb = evaluator.projectPointToSurface(
-        sdfCenter.clone().addScaledVector(U, u).addScaledVector(V, v).addScaledVector(N, 0.09),
-        N.clone().negate(),
-        18
-      );
-      hitPos = fb.point;
+      if (isWrapped) {
+        evalWrappedFrameDirs(u, tmpRDir, tmpTDir);
+        const fb = evaluator.projectPointToSurface(
+          sdfWrapPivot.clone().addScaledVector(V, v).addScaledVector(tmpRDir, wrapR + 0.08),
+          tmpRDir.clone().negate(),
+          18
+        );
+        hitPos = fb.point;
+      } else {
+        const fb = evaluator.projectPointToSurface(
+          sdfCenter.clone().addScaledVector(U, u).addScaledVector(V, v).addScaledVector(N, 0.09),
+          N.clone().negate(),
+          18
+        );
+        hitPos = fb.point;
+      }
     }
 
     if (Math.abs(config.offsetZ) > 1e-5) {
-      hitPos.addScaledVector(N, config.offsetZ);
+      if (isWrapped) {
+        evalWrappedFrameDirs(u, tmpRDir, tmpTDir);
+        hitPos.addScaledVector(tmpRDir, config.offsetZ);
+      } else {
+        hitPos.addScaledVector(N, config.offsetZ);
+      }
     }
 
     const [nx, ny, nz] = evaluator.evaluateGroupNormal(hitPos.x, hitPos.y, hitPos.z, 0.0025, 0);
@@ -890,17 +972,19 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
     };
   };
 
-  // Measure safe hollow cavity depth inward along -N so the pocket never pokes through chin/neck/back
+  // Measure safe hollow cavity depth inward along -N (or radial -R_dir when wrapped)
   const measureSafeDepth = (u: number, v: number, surfPt: THREE.Vector3): number => {
     const reqDepth = THREE.MathUtils.clamp(config.depth, 0.01, 0.085);
     const minStayInside = 0.007;
     const probeStart = surfPt.clone();
+    evalWrappedFrameDirs(u, tmpRDir, tmpTDir);
+    const probeDir = isWrapped && Math.abs(u) > 0.002 ? tmpRDir : N;
     let deepestInside = 0.012;
     const maxProbe = reqDepth + 0.02;
     for (let d = 0.01; d <= maxProbe; d += 0.004) {
-      const px = probeStart.x - N.x * d;
-      const py = probeStart.y - N.y * d;
-      const pz = probeStart.z - N.z * d;
+      const px = probeStart.x - probeDir.x * d;
+      const py = probeStart.y - probeDir.y * d;
+      const pz = probeStart.z - probeDir.z * d;
       const sdfVal = evaluator.evaluate(px, py, pz);
       if (sdfVal <= -minStayInside) {
         deepestInside = d;
@@ -908,10 +992,7 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
         break;
       }
     }
-    // Never shrink shallower than 10mm unless geometry is literally wafer-thin
     const clamped = Math.min(reqDepth, Math.max(0.012, deepestInside * 0.88));
-    // Smooth subtle radial envelope toward bottom edges
-    void u;
     void v;
     return clamped;
   };
@@ -1000,6 +1081,7 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
   // Build 7 concentric mouth rings (R0..R6) + BackPole
   const numRings = 7;
   const ringVerts: number[][] = Array.from({ length: numRings }, () => new Array(K));
+  const backPolePos = centerSample.pos.clone().addScaledVector(N, -centerSafeDepth);
 
   const tmpVec = new THREE.Vector3();
   const tmpCol = new THREE.Color();
@@ -1011,6 +1093,7 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
     const sShld = skinShoulderSamples[i];
     const sCrst = skinCrestSamples[i];
     const dMax = safeDepthPerCol[i];
+    evalWrappedFrameDirs(p.x, tmpRDir, tmpTDir);
 
     // Ring 0: Outer cheek/muzzle stitch margin seamlessly matching SDF skin
     ringVerts[0][i] = pushMouthVertex(
@@ -1041,16 +1124,16 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
       MOUTH_CAVITY_SEAM_ZONE
     );
 
-    // Ring 3: Sharp inward cut lip drop edge (-sharpDrop inward along -N)
+    // Ring 3: Sharp inward cut lip drop edge (-sharpDrop inward along -R_dir / -N)
     const r3Pos = sCrst.pos
       .clone()
-      .addScaledVector(U, -on.x * sharpenRad)
+      .addScaledVector(tmpTDir, -on.x * sharpenRad)
       .addScaledVector(V, -on.y * sharpenRad)
-      .addScaledVector(N, -sharpDrop);
+      .addScaledVector(tmpRDir, -sharpDrop);
     tmpCol.copy(sCrst.color).lerp(lipTargetColor, Math.min(1, lipTint * 1.15)).lerp(innerLipMidColor, 0.55);
     ringVerts[3][i] = pushMouthVertex(
       r3Pos,
-      N.clone(),
+      tmpRDir.clone(),
       p.x,
       p.y,
       tmpCol,
@@ -1058,17 +1141,20 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
       MOUTH_CAVITY_SEAM_ZONE
     );
 
-    // Ring 4: Expanded inner oral wall pocket (-0.36 * dMax), leaving real hollow room for teeth & tongue
+    // Ring 4: Expanded inner oral wall pocket, leaving real hollow room for teeth & tongue
     const pocketExpand = Math.min(0.0032, halfW * 0.08);
+    const step4 = isWrapped
+      ? Math.min(0.015, Math.max(sharpDrop + 0.0035, dMax * 0.25)) - sharpDrop
+      : Math.max(sharpDrop + 0.004, dMax * 0.36) - sharpDrop;
     const r4Pos = r3Pos
       .clone()
-      .addScaledVector(U, on.x * pocketExpand)
+      .addScaledVector(tmpTDir, on.x * pocketExpand)
       .addScaledVector(V, on.y * pocketExpand)
-      .addScaledVector(N, -(Math.max(sharpDrop + 0.004, dMax * 0.36) - sharpDrop));
+      .addScaledVector(tmpRDir, -Math.max(0.0025, step4));
     tmpCol.copy(innerLipMidColor).lerp(cavityTargetColor, 0.72);
     ringVerts[4][i] = pushMouthVertex(
       r4Pos,
-      N.clone(),
+      tmpRDir.clone(),
       p.x,
       p.y,
       tmpCol,
@@ -1076,48 +1162,77 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
       MOUTH_CAVITY_SEAM_ZONE
     );
 
-    // Ring 5: Deep mid-cavity curve (0.76x radial toward center, depth -0.74 * dMax)
-    const r5u = THREE.MathUtils.lerp(loop.center.x, p.x, 0.76);
-    const r5v = THREE.MathUtils.lerp(loop.center.y, p.y, 0.76);
-    const r5Depth = Math.max(sharpDrop + 0.008, dMax * 0.74);
-    const r5SurfZ = sCrst.pos.dot(N);
-    const r5Pos = C.clone()
-      .addScaledVector(U, r5u)
-      .addScaledVector(V, r5v)
-      .addScaledVector(N, r5SurfZ - C.dot(N) - r5Depth);
-    tmpCol.copy(cavityTargetColor).lerp(deepCavityColor, 0.45);
-    ringVerts[5][i] = pushMouthVertex(
-      r5Pos,
-      N.clone(),
-      r5u,
-      r5v,
-      tmpCol,
-      sCrst,
-      MOUTH_CAVITY_SEAM_ZONE
-    );
+    // Ring 5 & Ring 6: Deep cavity walls
+    if (isWrapped) {
+      // Funnel smoothly from the curved 3D side/front rim toward central deep oral throat pole
+      // so the mouth cuts deeply across both left & right muzzle flanks without crossing midline.
+      const r5u = THREE.MathUtils.lerp(loop.center.x, p.x, 0.56);
+      const r5v = THREE.MathUtils.lerp(loop.center.y, p.y, 0.56);
+      const r5Pos = r4Pos.clone().lerp(backPolePos, 0.46);
+      tmpCol.copy(cavityTargetColor).lerp(deepCavityColor, 0.45);
+      ringVerts[5][i] = pushMouthVertex(
+        r5Pos,
+        N.clone(),
+        r5u,
+        r5v,
+        tmpCol,
+        sCrst,
+        MOUTH_CAVITY_SEAM_ZONE
+      );
 
-    // Ring 6: Inner throat floor ring (0.36x radial toward center, depth -0.94 * dMax)
-    const r6u = THREE.MathUtils.lerp(loop.center.x, p.x, 0.36);
-    const r6v = THREE.MathUtils.lerp(loop.center.y, p.y, 0.36);
-    const r6Depth = Math.max(sharpDrop + 0.01, THREE.MathUtils.lerp(centerSafeDepth, dMax, 0.36) * 0.94);
-    const r6SurfZ = THREE.MathUtils.lerp(centerSample.pos.dot(N), r5SurfZ, 0.36);
-    const r6Pos = C.clone()
-      .addScaledVector(U, r6u)
-      .addScaledVector(V, r6v)
-      .addScaledVector(N, r6SurfZ - C.dot(N) - r6Depth);
-    ringVerts[6][i] = pushMouthVertex(
-      r6Pos,
-      N.clone(),
-      r6u,
-      r6v,
-      deepCavityColor,
-      sCrst,
-      MOUTH_CAVITY_SEAM_ZONE
-    );
+      const r6u = THREE.MathUtils.lerp(loop.center.x, p.x, 0.26);
+      const r6v = THREE.MathUtils.lerp(loop.center.y, p.y, 0.26);
+      const r6Pos = r4Pos.clone().lerp(backPolePos, 0.78);
+      ringVerts[6][i] = pushMouthVertex(
+        r6Pos,
+        N.clone(),
+        r6u,
+        r6v,
+        deepCavityColor,
+        sCrst,
+        MOUTH_CAVITY_SEAM_ZONE
+      );
+    } else {
+      const r5u = THREE.MathUtils.lerp(loop.center.x, p.x, 0.76);
+      const r5v = THREE.MathUtils.lerp(loop.center.y, p.y, 0.76);
+      const r5Depth = Math.max(sharpDrop + 0.008, dMax * 0.74);
+      const r5SurfZ = sCrst.pos.dot(N);
+      const r5Pos = C.clone()
+        .addScaledVector(U, r5u)
+        .addScaledVector(V, r5v)
+        .addScaledVector(N, r5SurfZ - C.dot(N) - r5Depth);
+      tmpCol.copy(cavityTargetColor).lerp(deepCavityColor, 0.45);
+      ringVerts[5][i] = pushMouthVertex(
+        r5Pos,
+        N.clone(),
+        r5u,
+        r5v,
+        tmpCol,
+        sCrst,
+        MOUTH_CAVITY_SEAM_ZONE
+      );
+
+      const r6u = THREE.MathUtils.lerp(loop.center.x, p.x, 0.36);
+      const r6v = THREE.MathUtils.lerp(loop.center.y, p.y, 0.36);
+      const r6Depth = Math.max(sharpDrop + 0.01, THREE.MathUtils.lerp(centerSafeDepth, dMax, 0.36) * 0.94);
+      const r6SurfZ = THREE.MathUtils.lerp(centerSample.pos.dot(N), r5SurfZ, 0.36);
+      const r6Pos = C.clone()
+        .addScaledVector(U, r6u)
+        .addScaledVector(V, r6v)
+        .addScaledVector(N, r6SurfZ - C.dot(N) - r6Depth);
+      ringVerts[6][i] = pushMouthVertex(
+        r6Pos,
+        N.clone(),
+        r6u,
+        r6v,
+        deepCavityColor,
+        sCrst,
+        MOUTH_CAVITY_SEAM_ZONE
+      );
+    }
   }
 
   // Back throat pole vertex
-  const backPolePos = centerSample.pos.clone().addScaledVector(N, -centerSafeDepth);
   const backPoleIdx = pushMouthVertex(
     backPolePos,
     N.clone(),
@@ -1346,19 +1461,40 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
   const nMinLimit = -(centerSafeDepth + 0.028);
   const nMaxLimit = 0.06;
 
-  const writeDelta = (arr: Float32Array, idx3: number, du: number, dv: number, dn: number) => {
-    arr[idx3] = U.x * du + V.x * dv + N.x * dn;
-    arr[idx3 + 1] = U.y * du + V.y * dv + N.y * dn;
-    arr[idx3 + 2] = U.z * du + V.z * dv + N.z * dn;
+  const writeDelta = (
+    arr: Float32Array,
+    idx3: number,
+    du: number,
+    dv: number,
+    dn: number,
+    uLocal: number
+  ) => {
+    if (isWrapped) {
+      evalWrappedFrameDirs(uLocal, tmpRDir, tmpTDir);
+      arr[idx3] = tmpTDir.x * du + V.x * dv + tmpRDir.x * dn;
+      arr[idx3 + 1] = tmpTDir.y * du + V.y * dv + tmpRDir.y * dn;
+      arr[idx3 + 2] = tmpTDir.z * du + V.z * dv + tmpRDir.z * dn;
+    } else {
+      arr[idx3] = U.x * du + V.x * dv + N.x * dn;
+      arr[idx3 + 1] = U.y * du + V.y * dv + N.y * dn;
+      arr[idx3 + 2] = U.z * du + V.z * dv + N.z * dn;
+    }
   };
 
   for (let vi = 0; vi < finalVertCount; vi++) {
     const domBone = buf.skinIndices[vi * 4];
     if (excludedLimbBones.has(domBone)) continue;
 
-    const { u, v, nDist } = localUV(vi);
+    const { u, v, nDist, theta, radXZ } = localUV(vi);
     const absU = Math.abs(u);
-    if (absU > uLimit || v > vTopLimit || v < vBotLimit || nDist < nMinLimit || nDist > nMaxLimit) {
+    if (
+      (isWrapped && (Math.abs(theta) > maxWrapTheta || radXZ < wrapR * 0.25)) ||
+      absU > uLimit ||
+      v > vTopLimit ||
+      v < vBotLimit ||
+      nDist < nMinLimit ||
+      nDist > nMaxLimit
+    ) {
       continue;
     }
 
@@ -1371,10 +1507,11 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
     const vMid = 0.5 * (vTop + vBot);
     const localGap = Math.max(0.001, vTop - vBot);
 
-    const curvedN = nDist + (u * u * 1.3 + v * v * 0.65);
+    const curvedN = isWrapped ? nDist : nDist + (u * u * 1.3 + v * v * 0.65);
     const frontMask = THREE.MathUtils.smoothstep(nDist, nMinLimit, -centerSafeDepth * 0.85);
     const lipDepthWeight =
-      frontMask * THREE.MathUtils.lerp(0.18, 1.0, THREE.MathUtils.smoothstep(curvedN, -centerSafeDepth, -sharpDrop * 0.25));
+      frontMask *
+      THREE.MathUtils.lerp(0.18, 1.0, THREE.MathUtils.smoothstep(curvedN, -centerSafeDepth, -sharpDrop * 0.25));
     if (lipDepthWeight <= 1e-5) continue;
 
     const uMaskBroad = 1 - THREE.MathUtils.smoothstep(absU, lipSpanU * 0.72, uLimit);
@@ -1405,7 +1542,7 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
       lowerSide * lowerVertFade * uMaskLip * lipDepthWeight * (localGap * 0.84 + 0.0012 * archCenter);
     const closeUpperDv = -upperSide * upperVertFade * uMaskLip * lipDepthWeight * (localGap * 0.22);
     const closeDn = lipBandVert * archCenter * uMaskLip * lipDepthWeight * 0.0014;
-    writeDelta(dClose, idx3, 0, closeLowerDv + closeUpperDv, closeDn);
+    writeDelta(dClose, idx3, 0, closeLowerDv + closeUpperDv, closeDn, u);
 
     // 2. mouthOpenAh: hinge lower lip/chin downward & lift upper lip along natural jaw & lip arch
     const lowerJawW = lowerSide * lowerVertFade * uMaskBroad * lipDepthWeight;
@@ -1414,7 +1551,7 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
     const openUpperDv =
       upperSide * upperVertFade * uMaskLip * lipDepthWeight * (openTravel * (0.06 + 0.18 * archCenter));
     const openDu = -signU * cornerMask * lipSpanU * 0.08;
-    writeDelta(dOpenAh, idx3, openDu, openLowerDv + openUpperDv, openLowerDn);
+    writeDelta(dOpenAh, idx3, openDu, openLowerDv + openUpperDv, openLowerDn, u);
 
     // 3. mouthRoundOo: purse corners inward, puff outer lips forward, round vertical opening
     const ooWeight = lipBandVert * uMaskBroad * lipDepthWeight;
@@ -1433,7 +1570,7 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
     const ooSidePinch = THREE.MathUtils.smoothstep(archNorm, 0.12, 0.85);
     const ooDvPinch =
       -(v - vMid) * 0.62 * ooSidePinch * lipBandVert * uMaskLip * frontMask;
-    writeDelta(dRoundOo, idx3, ooDu, ooDvOpen + ooDvPinch, ooDn);
+    writeDelta(dRoundOo, idx3, ooDu, ooDvOpen + ooDvPinch, ooDn, u);
 
     // 4. mouthWideEe: stretch corners wide horizontally & lift upper lip slightly
     const eeDu = signU * cornerMask * lipSpanU * 0.24;
@@ -1444,14 +1581,14 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
       archCenter *
       uMaskLip *
       lipDepthWeight;
-    writeDelta(dWideEe, idx3, eeDu, eeDv, eeDn);
+    writeDelta(dWideEe, idx3, eeDu, eeDv, eeDn, u);
 
     // 5. mouthSmile: lift mouth corners up and back along cheek curve
     const smileLift = Math.min(0.018, Math.max(0.0085, lipSpanU * 0.26));
     const smileDv = cornerMask * smileLift;
     const smileDu = signU * cornerMask * lipSpanU * 0.14;
     const smileDn = -cornerMask * lipSpanU * 0.08;
-    writeDelta(dSmile, idx3, smileDu, smileDv, smileDn);
+    writeDelta(dSmile, idx3, smileDu, smileDv, smileDn, u);
 
     // 6. mouthSnarl: pull corners down, flare upper lip around canines, tense lower lip down
     const canineU =
@@ -1459,10 +1596,6 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
       (1 - THREE.MathUtils.smoothstep(absU, lipSpanU * 0.65, lipSpanU * 1.15));
     const snarlFlareW = upperSide * upperVertFade * canineU * lipDepthWeight;
     const snarlDrop = Math.min(0.016, Math.max(0.008, lipSpanU * 0.22));
-    // Full-width upper lip arch: curling (negative) drops the whole lip, the sides most and the
-    // centre least but still down, so it never rides up into the nose.
-    // Uses frontMask rather than lipDepthWeight so the recessed centre moves with the sides
-    // instead of staying put and kinking
     const upperArchW =
       THREE.MathUtils.smoothstep(v, vMid - 0.004, vMid + 0.004) *
       upperVertFade *
@@ -1476,23 +1609,22 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
       lowerSide * lowerVertFade * archCenter * uMaskLip * lipDepthWeight * (openTravel * 0.04);
     const snarlDn = snarlFlareW * 0.0065;
     const snarlDu = signU * cornerMask * lipSpanU * 0.08;
-    writeDelta(dSnarl, idx3, snarlDu, snarlDv, snarlDn);
+    writeDelta(dSnarl, idx3, snarlDu, snarlDv, snarlDn, u);
 
     // 7. mouthUpperCurve: side-locked inverted-smile arch for O / W visemes (negative curves down)
-    // Locks the mouth corners (|u| >= 0.92 * lipSpanU) and arches the upper lip center upward.
     const sideArchNorm = Math.min(1, absU / (lipSpanU * 0.92));
     const sideLockedDome = Math.pow(Math.max(0, 1 - sideArchNorm * sideArchNorm), 0.85);
     const upperCurveLift = loop.effSmile + Math.max(lipSpanV * 0.72, openTravel * 0.56);
     const upperCurveDv = upperSide * upperVertFade * frontMask * sideLockedDome * upperCurveLift;
     const upperCurveDn = upperSide * upperVertFade * ooFrontSurface * sideLockedDome * (ooPuckerAmt * 0.35);
-    writeDelta(dUpperCurve, idx3, 0, upperCurveDv, upperCurveDn);
+    writeDelta(dUpperCurve, idx3, 0, upperCurveDv, upperCurveDn, u);
 
     // 8. mouthScale: uniform radial scale around mouth center (0, vMouthCenter) so any pose shrinks or enlarges cleanly
     const sizeMaskU = 1 - THREE.MathUtils.smoothstep(absU, lipSpanU * 1.05, uLimit);
     const sizeMaskVTop = 1 - THREE.MathUtils.smoothstep(v, vTop + 0.004, vTopLimit);
     const sizeMaskVBot = 1 - THREE.MathUtils.smoothstep(-v, -(vBot - 0.005), -vBotLimit);
     const sizeMask = sizeMaskU * (upperSide * sizeMaskVTop + lowerSide * sizeMaskVBot) * frontMask;
-    writeDelta(dMouthScale, idx3, u * sizeMask, (v - vMouthCenter) * sizeMask, 0);
+    writeDelta(dMouthScale, idx3, u * sizeMask, (v - vMouthCenter) * sizeMask, 0, u);
   }
 
   const morphBuffers: Array<[MouthMorphTargetName, Float32Array]> = [
@@ -1520,6 +1652,7 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
     vCorner: loop.vCorner,
     effSmile: loop.effSmile,
     roundness: loop.roundness,
+    wrapRadius: isWrapped ? wrapR : undefined,
   } satisfies MouthMorphMetrics;
 
   geo.computeBoundingBox();
@@ -1544,5 +1677,6 @@ export function applyMouthRecessToGeometry(params: MouthRecessBuildParams): Mout
     roundness: loop.roundness,
     safeDepth: centerSafeDepth,
     sharpDrop,
+    wrapRadius: isWrapped ? wrapR : undefined,
   };
 }

@@ -89,6 +89,8 @@ export interface SdfPrimitive {
   paintClipRefZ?: number;
   /** Optional Z-slope for paintClipMaxY: effClipY = paintClipMaxY + (pz - paintClipRefZ) * paintClipSlopeZ */
   paintClipSlopeZ?: number;
+  /** Optional tight feather width (m) for crisp colorOnly boundaries (e.g. horse muzzle pad) */
+  paintFeather?: number;
 }
 
 interface CompiledPrimitive {
@@ -135,6 +137,7 @@ interface CompiledPrimitive {
   paintClipMaxY: number;
   paintClipRefZ: number;
   paintClipSlopeZ: number;
+  paintFeather: number;
   // Expanded AABB for fast culling
   minX: number;
   minY: number;
@@ -415,6 +418,7 @@ function compilePrimitives(
       paintClipMaxY: p.paintClipMaxY !== undefined ? p.paintClipMaxY : 1e6,
       paintClipRefZ: p.paintClipRefZ ?? 0,
       paintClipSlopeZ: p.paintClipSlopeZ ?? 0,
+      paintFeather: p.paintFeather ?? 0,
       minX: minX - padMargin,
       minY: minY - padMargin,
       minZ: minZ - padMargin,
@@ -1035,7 +1039,7 @@ export class SdfFieldEvaluator {
       }
     }
 
-    // Surface colorOnly paint primitives (e.g. contour-following hourglass belly-to-mouth patch)
+    // Surface colorOnly paint primitives (e.g. contour-following hourglass belly-to-mouth patch or crisp muzzle pad)
     const paints = this.paintPrims;
     if (paints.length > 0 && cWeightSum > 1e-6) {
       let paintD = 1e6;
@@ -1044,9 +1048,7 @@ export class SdfFieldEvaluator {
       let paintB = 0;
       let bestPaintD = 1e6;
       let bestSeamSlot = -1;
-      let clipMaxY = 1e6;
-      let clipRefZ = 0;
-      let clipSlopeZ = 0;
+      let bestFeather = 0;
       let blendSum = 0;
       let blendCount = 0;
 
@@ -1058,33 +1060,35 @@ export class SdfFieldEvaluator {
         if (dx * dx + dy * dy + dz * dz > 0.35) continue;
 
         const res = evalPrimitiveDist(pt, px, py, pz);
-        const kPaint = Math.max(0.012, this.blendK * pt.blendScale);
-        paintD = paintD > 1e4 ? res.d : sminPoly(paintD, res.d, kPaint);
+        let primD = res.d;
+        if (pt.paintClipMaxY < 1e5) {
+          const effClipY = pt.paintClipMaxY + (pz - pt.paintClipRefZ) * pt.paintClipSlopeZ;
+          primD = smaxPoly(primD, py - effClipY, 0.012);
+        }
+        const kPaint =
+          pt.paintFeather > 0
+            ? Math.min(0.008, pt.paintFeather * 1.4)
+            : Math.max(0.012, this.blendK * pt.blendScale);
+        paintD = paintD > 1e4 ? primD : sminPoly(paintD, primD, kPaint);
         blendSum += pt.blendScale;
         blendCount++;
-        if (res.d < bestPaintD) {
-          bestPaintD = res.d;
+        if (primD < bestPaintD) {
+          bestPaintD = primD;
           paintR = pt.r;
           paintG = pt.g;
           paintB = pt.b;
           bestSeamSlot = pt.seamSlot;
-        }
-        if (pt.paintClipMaxY < clipMaxY) {
-          clipMaxY = pt.paintClipMaxY;
-          clipRefZ = pt.paintClipRefZ;
-          clipSlopeZ = pt.paintClipSlopeZ;
+          bestFeather = pt.paintFeather;
         }
       }
 
       if (paintD < 1e4) {
-        if (clipMaxY < 1e5) {
-          const effClipY = clipMaxY + (pz - clipRefZ) * clipSlopeZ;
-          paintD = smaxPoly(paintD, py - effClipY, 0.012);
-        }
         const avgBlend = blendCount > 0 ? blendSum / blendCount : 0.4;
-        const feather = Math.max(0.01, this.blendK * avgBlend * 0.42);
+        const feather =
+          bestFeather > 0 ? bestFeather : Math.max(0.01, this.blendK * avgBlend * 0.42);
+        const innerFeather = bestFeather > 0 ? -Math.min(0.002, bestFeather * 0.4) : -0.002;
         if (paintD < feather) {
-          const alpha = 1 - THREE.MathUtils.smoothstep(paintD, -0.002, feather);
+          const alpha = 1 - THREE.MathUtils.smoothstep(paintD, innerFeather, feather);
           if (alpha > 1e-3) {
             const baseR = rAcc / cWeightSum;
             const baseG = gAcc / cWeightSum;
@@ -1092,8 +1096,8 @@ export class SdfFieldEvaluator {
             rAcc = (baseR + (paintR - baseR) * alpha) * cWeightSum;
             gAcc = (baseG + (paintG - baseG) * alpha) * cWeightSum;
             bAcc = (baseB + (paintB - baseB) * alpha) * cWeightSum;
-            if (outPartWeights && alpha > 0.35 && bestSeamSlot >= 0 && -0.02 < seamMinD[bestSeamSlot]) {
-              seamMinD[bestSeamSlot] = -0.02;
+            if (outPartWeights && alpha > 0.42 && bestSeamSlot >= 0 && -0.04 < seamMinD[bestSeamSlot]) {
+              seamMinD[bestSeamSlot] = -0.04;
             }
           }
         }

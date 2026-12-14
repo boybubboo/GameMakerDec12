@@ -1066,6 +1066,8 @@ export interface CharacterMouthRecessConfig {
   lipTint: number;
   /** Deep inner cavity back-wall shadow color */
   cavityColor: string;
+  /** Optional cylindrical snout-wrap radius (m) so mouth opening wraps around left/right muzzle sides */
+  sideWrapRadius?: number;
   /** Adjustable 3D sculpted tongue inside the recessed mouth cavity */
   tongue?: CharacterMouthTongueConfig;
   /** Adjustable 3D sculpted upper & lower teeth inside the recessed mouth cavity */

@@ -1027,6 +1027,8 @@ export function buildCharacterRigAndMesh(
 
   if (hasMuzzle) {
     const mCol = hexToRgbTuple(muzzleCfg.color);
+    const isHorseMuzzle = muzzleCfg.preset === 'horseMuzzle';
+    const bridgeCol = isHorseMuzzle ? hexToRgbTuple(doc.head.color) : mCol;
     const segs = muzzleCfg.segments;
     for (let i = 0; i < 5; i++) {
       muzzlePts.push(muzzleStartPt.clone().addScaledVector(muzzleDir, muzzleCfg.length * (i / 4)));
@@ -1045,10 +1047,95 @@ export function buildCharacterRigAndMesh(
         endRadius: sB.ry,
         curvature: 0.08,
         blendScale: 0.44,
+        color: bridgeCol,
+        boneA: headB.index,
+        partKey: 'muzzle',
+        seamZone: isHorseMuzzle ? 98 : 100 + i,
+      });
+    }
+
+    if (isHorseMuzzle) {
+      const endSeg = segs[4];
+      const padSeg = segs[3];
+      const upperPadCenter = muzzlePts[3].clone().lerp(muzzlePts[4], 0.62);
+      const qPad = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(muzzleTiltRad * 0.65, 0, 0)
+      );
+      // Plump rounded upper snout pad so front profile overhangs slightly over lower lip
+      prims.push({
+        kind: 'ellipsoid',
+        a: [upperPadCenter.x, upperPadCenter.y + 0.002, upperPadCenter.z + 0.006],
+        b: [padSeg.rx * 1.04, padSeg.ry * 0.90, 0.054],
+        quat: [qPad.x, qPad.y, qPad.z, qPad.w],
+        startRadius: padSeg.ry * 0.90,
+        midRadius: padSeg.ry * 0.90,
+        endRadius: padSeg.ry * 0.90,
+        curvature: 0,
+        blendScale: 0.34,
+        color: bridgeCol,
+        boneA: headB.index,
+        partKey: 'muzzle',
+        seamZone: 98,
+      });
+
+      // Sleek equine lower jaw / chin tucked slightly underneath the overhanging upper lip
+      const jawBack = muzzlePts[1].clone().add(new THREE.Vector3(0, -0.042, -0.014));
+      const jawFront = muzzlePts[4].clone().add(new THREE.Vector3(0, -0.050, -0.022));
+      prims.push({
+        kind: 'capsule',
+        a: tupleVec(jawBack),
+        b: tupleVec(jawFront),
+        oval: [1.14, 1.0],
+        startRadius: 0.046,
+        midRadius: 0.042,
+        endRadius: Math.max(0.034, endSeg.ry * 0.68),
+        curvature: 0.06,
+        blendScale: 0.36,
+        color: bridgeCol,
+        boneA: headB.index,
+        partKey: 'muzzle',
+        seamZone: 98,
+      });
+
+      // Crisp localized beige muzzle pad paint (covers 100% of nose tip & upper lip, stops behind nostrils)
+      const qPaint = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(muzzleTiltRad * 0.55 - 0.14, 0, 0)
+      );
+      const paintUpperPt = muzzlePts[3].clone().lerp(muzzlePts[4], 0.84);
+      prims.push({
+        kind: 'ellipsoid',
+        colorOnly: true,
+        a: [paintUpperPt.x, paintUpperPt.y - 0.004, paintUpperPt.z + 0.010],
+        b: [padSeg.rx * 1.24, padSeg.ry * 1.22, 0.068],
+        quat: [qPaint.x, qPaint.y, qPaint.z, qPaint.w],
+        startRadius: padSeg.ry * 1.22,
+        midRadius: padSeg.ry * 1.22,
+        endRadius: padSeg.ry * 1.22,
+        curvature: 0,
+        blendScale: 0.14,
+        paintFeather: 0.0042,
         color: mCol,
         boneA: headB.index,
         partKey: 'muzzle',
-        seamZone: 100 + i,
+        seamZone: 103,
+      });
+
+      // Crisp beige paint on rounded lower lip & front chin cushion
+      prims.push({
+        kind: 'ellipsoid',
+        colorOnly: true,
+        a: [jawFront.x, jawFront.y + 0.004, jawFront.z + 0.010],
+        b: [0.072, 0.052, 0.058],
+        startRadius: 0.052,
+        midRadius: 0.052,
+        endRadius: 0.052,
+        curvature: 0,
+        blendScale: 0.14,
+        paintFeather: 0.0042,
+        color: mCol,
+        boneA: headB.index,
+        partKey: 'muzzle',
+        seamZone: 103,
       });
     }
 
@@ -3652,7 +3739,8 @@ export function buildCharacterRigAndMesh(
         furCover[vi] = 0.35;
         continue;
       }
-      if (zone >= 100 && zone <= 104 && !muzOn) {
+      const isHorseBridge = zone === 98;
+      if (!isHorseBridge && zone >= 100 && zone <= 104 && !muzOn) {
         furCover[vi] = 0;
         continue;
       }
@@ -3664,7 +3752,7 @@ export function buildCharacterRigAndMesh(
         furCover[vi] = 0;
         continue;
       }
-      if (pw && vi * 15 + 14 < pw.length) {
+      if (!isHorseBridge && pw && vi * 15 + 14 < pw.length) {
         const wMuz = pw[vi * 15 + 3] / 255;
         if (!muzOn && wMuz > 0.32) {
           furCover[vi] = 0;

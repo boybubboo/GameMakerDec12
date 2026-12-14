@@ -448,6 +448,9 @@ function buildSmoothDentalArchGeometry(
     return idx;
   };
 
+  const wrapR = frame.wrapRadius ?? 0;
+  const isWrapped = wrapR > 0.008;
+
   for (let ui = 0; ui <= uSegs; ui++) {
     const sNorm = ui / uSegs; // 0..1
     const uSigned = sNorm * 2 - 1; // -1..+1
@@ -464,6 +467,11 @@ function buildSmoothDentalArchGeometry(
     const grooveIndentZ = Math.pow(interToothDist, 4.0) * thick * 0.22;
 
     const zArch = zCenterBase - curveDepth * uSigned * uSigned;
+    const theta = isWrapped ? Math.sign(u) * Math.min(1.45, Math.abs(u) / wrapR) : 0;
+    const sinT = Math.sin(theta);
+    const cosT = Math.cos(theta);
+    const rArch = isWrapped ? Math.max(0.016, wrapR - (frame.sharpDrop + (isLower ? 0.0042 : 0.0028)) - 0.002 * uSigned * uSigned) : 0;
+
     const row: number[] = [];
     for (let k = 0; k < loopSegs; k++) {
       // Cross-section parameter around closed rounded enamel slab
@@ -473,12 +481,14 @@ function buildSmoothDentalArchGeometry(
       const vFrac = THREE.MathUtils.clamp((sa + 1) * 0.5, 0, 1); // 0 root .. 1 tip
       const y = lipY + dirY * localH * vFrac;
       const tipEdgeThin = Math.sqrt(Math.max(0.18, 1 - Math.pow(vFrac, 2.2) * 0.82));
-      const z = zArch + ca * (thick * 0.5 * tipEdgeThin) - (ca > 0 ? grooveIndentZ * Math.sqrt(vFrac) : 0);
+      const localZOff = ca * (thick * 0.5 * tipEdgeThin) - (ca > 0 ? grooveIndentZ * Math.sqrt(vFrac) : 0);
+      const vx = isWrapped ? (rArch + localZOff) * sinT : u;
+      const vz = isWrapped ? (rArch + localZOff) * cosT - wrapR : zArch + localZOff;
       const col = rootColor
         .clone()
         .lerp(crownColor, THREE.MathUtils.smoothstep(vFrac, 0.04, 0.45))
         .multiplyScalar(1 - Math.pow(interToothDist, 5.0) * 0.14);
-      row.push(pushV(u, y, z, col, sNorm, vFrac));
+      row.push(pushV(vx, y, vz, col, sNorm, vFrac));
     }
     colRings.push(row);
   }
@@ -621,16 +631,33 @@ function build3DTeethRowGeometry(
     indices: [],
   };
 
+  const wrapR = frame.wrapRadius ?? 0;
+  const isWrapped = wrapR > 0.008;
+
   const placeTooth = (u: number, spec: ToothSpec, pitchExtraRad = 0) => {
     const lipY = evalLipY(u);
     const uNorm = THREE.MathUtils.clamp(u / Math.max(0.01, archHalfW), -1, 1);
-    const z = zFront - curveDepth * uNorm * uNorm;
-    const yawRad = -uNorm * 0.42 * row.curveMatch;
+    let tx: number;
+    let tz: number;
+    let yawRad: number;
+    if (isWrapped) {
+      // Follow curved cylindrical horse jaw smoothly from front tip around left & right flanks
+      const maxArchAngle = Math.min(1.45, Math.abs(u) / wrapR);
+      const theta = Math.sign(u) * maxArchAngle;
+      const rTeeth = Math.max(0.016, wrapR - (frame.sharpDrop + (isLower ? 0.0042 : 0.0028)));
+      tx = rTeeth * Math.sin(theta);
+      tz = rTeeth * Math.cos(theta) - wrapR - 0.002 * uNorm * uNorm;
+      yawRad = theta * THREE.MathUtils.clamp(row.curveMatch, 0.35, 1.15);
+    } else {
+      tx = u;
+      tz = zFront - curveDepth * uNorm * uNorm;
+      yawRad = -uNorm * 0.42 * row.curveMatch;
+    }
 
     const gTooth = buildSculptedToothGeometry(spec);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitchExtraRad, yawRad, 0, 'YXZ'));
-    m.compose(new THREE.Vector3(u, lipY, z), q, new THREE.Vector3(1, 1, 1));
+    m.compose(new THREE.Vector3(tx, lipY, tz), q, new THREE.Vector3(1, 1, 1));
     appendGeometryTransformed(merged, gTooth, m);
     gTooth.dispose();
   };
@@ -824,17 +851,48 @@ export function attachTeethSpeechMorphTargets(
   const snarlDrop = Math.min(0.016, Math.max(0.008, lipSpanU * 0.22));
   const teethCurveLift = effSmile + Math.max(lipSpanV * 0.72, openTravel * 0.56);
 
-  let maxTeethAbsX = 0;
+  const wrapR = THREE.MathUtils.clamp(metrics.wrapRadius ?? 0, 0, 0.14);
+  const isWrapped = wrapR > 0.008;
+
+  let maxTeethAbsU = 0;
   for (let i = 0; i < vCount; i++) {
-    const ax = Math.abs(posAttr.getX(i));
-    if (ax > maxTeethAbsX) maxTeethAbsX = ax;
+    const x = posAttr.getX(i);
+    const z = posAttr.getZ(i);
+    const uVal = isWrapped ? Math.atan2(x, z + wrapR) * wrapR : x;
+    const au = Math.abs(uVal);
+    if (au > maxTeethAbsU) maxTeethAbsU = au;
   }
-  const teethSideSpan = maxTeethAbsX > lipSpanU * 0.38 ? maxTeethAbsX * 0.98 : lipSpanU * 0.72;
+  const teethSideSpan = maxTeethAbsU > lipSpanU * 0.38 ? maxTeethAbsU * 0.98 : lipSpanU * 0.72;
+
+  const writeToothDelta = (
+    arr: Float32Array,
+    idx3: number,
+    du: number,
+    dv: number,
+    dn: number,
+    sinT: number,
+    cosT: number
+  ) => {
+    if (isWrapped) {
+      // Tangent T = (cosT, 0, -sinT), Radial R = (sinT, 0, cosT)
+      arr[idx3] = cosT * du + sinT * dn;
+      arr[idx3 + 1] = dv;
+      arr[idx3 + 2] = -sinT * du + cosT * dn;
+    } else {
+      arr[idx3] = du;
+      arr[idx3 + 1] = dv;
+      arr[idx3 + 2] = dn;
+    }
+  };
 
   for (let i = 0; i < vCount; i++) {
     const x = posAttr.getX(i);
     const y = posAttr.getY(i);
-    const u = x;
+    const z = posAttr.getZ(i);
+    const theta = isWrapped ? Math.atan2(x, z + wrapR) : 0;
+    const sinT = Math.sin(theta);
+    const cosT = Math.cos(theta);
+    const u = isWrapped ? theta * wrapR : x;
     const absU = Math.abs(u);
     const signU = u >= 0 ? 1 : -1;
 
@@ -863,88 +921,144 @@ export function attachTeethSpeechMorphTargets(
 
     if (!isLower) {
       // UPPER TEETH: paired with rigid transform in mouthAnimator.ts so total root displacement = 100% of upper lip
-      // 1. mouthClose: follow upper lip dip & retract hanging crown into closing lip line
-      dClose[idx3] = 0;
-      dClose[idx3 + 1] = -uMaskLip * (localGap * 0.17) - vOffset * 0.86;
-      dClose[idx3 + 2] = -0.0018;
+      writeToothDelta(
+        dClose,
+        idx3,
+        0,
+        -uMaskLip * (localGap * 0.17) - vOffset * 0.86,
+        -0.0018,
+        sinT,
+        cosT
+      );
 
-      // 2. mouthOpenAh: lift along upper lip arch & slightly extend crown tips as mouth opens wide
-      dOpenAh[idx3] = -signU * cornerU * lipSpanU * 0.08;
-      dOpenAh[idx3 + 1] = uMaskLip * openTravel * (0.18 * archCenter) + vOffset * 0.1;
-      dOpenAh[idx3 + 2] = archCenter * 0.0008;
+      writeToothDelta(
+        dOpenAh,
+        idx3,
+        -signU * cornerU * lipSpanU * 0.08,
+        uMaskLip * openTravel * (0.18 * archCenter) + vOffset * 0.1,
+        archCenter * 0.0008,
+        sinT,
+        cosT
+      );
 
-      // 3. mouthRoundOo: narrow dental arch by 34% with puckering lips, push slightly forward, and tuck outer crowns
-      dRoundOo[idx3] = -u * 0.34 * uMaskBroad;
-      dRoundOo[idx3 + 1] =
-        0.12 * openTravel * archCenter * uMaskLip - vOffset * 0.22 * (1 - archCenter * 0.5);
-      dRoundOo[idx3 + 2] = ooPuckerAmt * (0.15 + 0.32 * archCenter) * uMaskLip;
+      writeToothDelta(
+        dRoundOo,
+        idx3,
+        -u * 0.34 * uMaskBroad,
+        0.12 * openTravel * archCenter * uMaskLip - vOffset * 0.22 * (1 - archCenter * 0.5),
+        ooPuckerAmt * (0.15 + 0.32 * archCenter) * uMaskLip,
+        sinT,
+        cosT
+      );
 
-      // 4. mouthWideEe: stretch dental arch wider horizontally & lift with upper lip
-      dWideEe[idx3] = signU * cornerU * lipSpanU * 0.24 + u * 0.12 * (1 - cornerU);
-      dWideEe[idx3 + 1] = 0.14 * lipSpanV * archCenter * uMaskLip + cornerU * lipSpanV * 0.06;
-      dWideEe[idx3 + 2] = -cornerU * lipSpanU * 0.06;
+      writeToothDelta(
+        dWideEe,
+        idx3,
+        signU * cornerU * lipSpanU * 0.24 + u * 0.12 * (1 - cornerU),
+        0.14 * lipSpanV * archCenter * uMaskLip + cornerU * lipSpanV * 0.06,
+        -cornerU * lipSpanU * 0.06,
+        sinT,
+        cosT
+      );
 
-      // 5. mouthSmile: curve outer teeth upward and back along smiling lip corners
-      dSmile[idx3] = signU * cornerU * lipSpanU * 0.14 + u * 0.06 * (1 - cornerU);
-      dSmile[idx3 + 1] = cornerU * smileLift;
-      dSmile[idx3 + 2] = -cornerU * lipSpanU * 0.08;
+      writeToothDelta(
+        dSmile,
+        idx3,
+        signU * cornerU * lipSpanU * 0.14 + u * 0.06 * (1 - cornerU),
+        cornerU * smileLift,
+        -cornerU * lipSpanU * 0.08,
+        sinT,
+        cosT
+      );
 
-      // 6. mouthSnarl: flare upper teeth up over canines and pull outer corners down
-      dSnarl[idx3] = signU * cornerU * lipSpanU * 0.08;
-      dSnarl[idx3 + 1] = -cornerU * snarlDrop * 0.72 + canineU * (openTravel * 0.31);
-      dSnarl[idx3 + 2] = canineU * 0.0055;
+      writeToothDelta(
+        dSnarl,
+        idx3,
+        signU * cornerU * lipSpanU * 0.08,
+        -cornerU * snarlDrop * 0.72 + canineU * (openTravel * 0.31),
+        canineU * 0.0055,
+        sinT,
+        cosT
+      );
 
-      // 7. mouthUpperCurve: side-locked inverted-smile arch matching upper lip for O / W shapes
       const teethArchNorm = Math.min(1, absU / teethSideSpan);
       const teethLockedDome = Math.pow(Math.max(0, 1 - teethArchNorm * teethArchNorm), 0.85);
-      dUpperCurve[idx3] = 0;
-      dUpperCurve[idx3 + 1] = teethLockedDome * teethCurveLift;
-      dUpperCurve[idx3 + 2] = 0;
+      writeToothDelta(dUpperCurve, idx3, 0, teethLockedDome * teethCurveLift, 0, sinT, cosT);
     } else {
       // LOWER TEETH: paired with rigid transform in mouthAnimator.ts so total root displacement = 100% of lower lip
-      // 1. mouthClose: rise with lower lip & tuck upward crown down as lips seal
-      dClose[idx3] = 0;
-      dClose[idx3 + 1] = uMaskLip * (localGap * 0.64 + 0.0012 * archCenter) - vOffset * 0.84;
-      dClose[idx3 + 2] = -0.0018;
+      writeToothDelta(
+        dClose,
+        idx3,
+        0,
+        uMaskLip * (localGap * 0.64 + 0.0012 * archCenter) - vOffset * 0.84,
+        -0.0018,
+        sinT,
+        cosT
+      );
 
-      // 2. mouthOpenAh: drop along curved lower lip parabola (more at center than corners)
-      dOpenAh[idx3] = -signU * cornerU * lipSpanU * 0.08;
-      dOpenAh[idx3 + 1] = -uMaskBroad * openTravel * (0.23 + 0.55 * archCenter);
-      dOpenAh[idx3 + 2] = -uMaskBroad * openTravel * 0.12 * (0.4 + 0.6 * archCenter);
+      writeToothDelta(
+        dOpenAh,
+        idx3,
+        -signU * cornerU * lipSpanU * 0.08,
+        -uMaskBroad * openTravel * (0.23 + 0.55 * archCenter),
+        -uMaskBroad * openTravel * 0.12 * (0.4 + 0.6 * archCenter),
+        sinT,
+        cosT
+      );
 
-      // 3. mouthRoundOo: narrow dental arch by 34% with puckering lips, push forward, and drop center
-      dRoundOo[idx3] = -u * 0.34 * uMaskBroad;
-      dRoundOo[idx3 + 1] =
-        -0.28 * openTravel * archCenter * uMaskLip - vOffset * 0.18 * (1 - archCenter * 0.5);
-      dRoundOo[idx3 + 2] = ooPuckerAmt * (0.22 + 0.45 * archCenter) * uMaskLip;
+      writeToothDelta(
+        dRoundOo,
+        idx3,
+        -u * 0.34 * uMaskBroad,
+        -0.28 * openTravel * archCenter * uMaskLip - vOffset * 0.18 * (1 - archCenter * 0.5),
+        ooPuckerAmt * (0.22 + 0.45 * archCenter) * uMaskLip,
+        sinT,
+        cosT
+      );
 
-      // 4. mouthWideEe: stretch dental arch wider horizontally & lift slightly with lower lip
-      dWideEe[idx3] = signU * cornerU * lipSpanU * 0.24 + u * 0.12 * (1 - cornerU);
-      dWideEe[idx3 + 1] = 0.09 * lipSpanV * archCenter * uMaskLip + cornerU * lipSpanV * 0.05;
-      dWideEe[idx3 + 2] = -cornerU * lipSpanU * 0.06;
+      writeToothDelta(
+        dWideEe,
+        idx3,
+        signU * cornerU * lipSpanU * 0.24 + u * 0.12 * (1 - cornerU),
+        0.09 * lipSpanV * archCenter * uMaskLip + cornerU * lipSpanV * 0.05,
+        -cornerU * lipSpanU * 0.06,
+        sinT,
+        cosT
+      );
 
-      // 5. mouthSmile: curve outer teeth upward and back along smiling lip corners
-      dSmile[idx3] = signU * cornerU * lipSpanU * 0.14 + u * 0.06 * (1 - cornerU);
-      dSmile[idx3 + 1] = cornerU * smileLift;
-      dSmile[idx3 + 2] = -cornerU * lipSpanU * 0.08;
+      writeToothDelta(
+        dSmile,
+        idx3,
+        signU * cornerU * lipSpanU * 0.14 + u * 0.06 * (1 - cornerU),
+        cornerU * smileLift,
+        -cornerU * lipSpanU * 0.08,
+        sinT,
+        cosT
+      );
 
-      // 6. mouthSnarl: pull corners and center lower lip down
-      dSnarl[idx3] = signU * cornerU * lipSpanU * 0.08;
-      dSnarl[idx3 + 1] = -cornerU * snarlDrop * 0.75 - archCenter * uMaskLip * (openTravel * 0.16);
-      dSnarl[idx3 + 2] = 0;
+      writeToothDelta(
+        dSnarl,
+        idx3,
+        signU * cornerU * lipSpanU * 0.08,
+        -cornerU * snarlDrop * 0.75 - archCenter * uMaskLip * (openTravel * 0.16),
+        0,
+        sinT,
+        cosT
+      );
 
-      // 7. mouthLowerCurve: side-locked curve on lower teeth (+Y arches up, -Y dips down for O/W)
       const teethArchNorm = Math.min(1, absU / teethSideSpan);
       const teethLockedDome = Math.pow(Math.max(0, 1 - teethArchNorm * teethArchNorm), 0.85);
-      dLowerCurve[idx3] = 0;
-      dLowerCurve[idx3 + 1] = teethLockedDome * teethCurveLift;
-      dLowerCurve[idx3 + 2] = 0;
+      writeToothDelta(dLowerCurve, idx3, 0, teethLockedDome * teethCurveLift, 0, sinT, cosT);
     }
 
-    // 8. mouthScale: uniform radial scale around mouth center (0, vMouthCenter)
-    dMouthScale[idx3] = x;
-    dMouthScale[idx3 + 1] = y - vMouthCenter;
-    dMouthScale[idx3 + 2] = 0;
+    // 8. mouthScale: uniform radial scale around mouth center
+    if (isWrapped) {
+      writeToothDelta(dMouthScale, idx3, u, y - vMouthCenter, 0, sinT, cosT);
+    } else {
+      dMouthScale[idx3] = x;
+      dMouthScale[idx3 + 1] = y - vMouthCenter;
+      dMouthScale[idx3 + 2] = 0;
+    }
   }
 
   const morphBuffers: Array<[MouthMorphTargetName | 'mouthLowerCurve', Float32Array]> = [
@@ -1087,6 +1201,7 @@ export function buildMouthCavityInternalsGroup(
     vCorner: frame.vCorner,
     effSmile: frame.effSmile,
     roundness: frame.roundness,
+    wrapRadius: frame.wrapRadius,
   };
   container.userData.mouthMetrics = mouthMetrics;
 

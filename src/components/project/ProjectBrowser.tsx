@@ -20,7 +20,6 @@ import { formatBytes } from '../../utils/vaults/assetVault';
 import { projectToMakerFilename, type CompressedMakerResult } from '../../utils/storage/makerArchive';
 import { AssetVaultModal } from './AssetVaultModal';
 import {
-  DrawnStudioBadgeIcon,
   EMBOSSED_PANEL_CLASS,
   EMBOSSED_TAB_BASE,
   EMBOSSED_TAB_DARK,
@@ -28,6 +27,7 @@ import {
   EMBOSSED_TAB_GREEN,
   EMBOSSED_TAB_YELLOW,
 } from '../world/DrawnWorldIcons';
+import { MakerBrandLogo } from '../ui/MakerBrandLogo';
 import { formatRelativeTime, IconBadge, ThemeToggle } from '../ui/MakerUI';
 import { SavePresetsModal } from './SavePresetsModal';
 import { TemplateScenePreview } from '../world/TemplateScenePreview';
@@ -92,13 +92,9 @@ export const ProjectBrowser: React.FC<{ store: MakerStore }> = ({ store }) => {
       <div className="w-full max-w-[1920px] mx-auto flex-1 md:min-h-0 flex flex-col px-3 sm:px-7 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.875rem,env(safe-area-inset-bottom))] gap-3 sm:gap-3.5">
         {/* Top Bar */}
         <header className={`shrink-0 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl ${EMBOSSED_PANEL_CLASS}`}>
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#F3C454] border-[3px] border-[#2F503B] text-[#171C18] flex items-center justify-center shadow-[inset_0_2px_0_rgba(255,255,255,0.7),0_3px_0_rgba(10,20,14,0.45)] shrink-0">
-              <DrawnStudioBadgeIcon size={22} />
-            </div>
-            <h1 className="text-lg sm:text-2xl font-black tracking-tight whitespace-nowrap shrink-0">
-              Maker
-            </h1>
+          <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+            <MakerBrandLogo size="browser" />
+            <h1 className="sr-only">Maker</h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">

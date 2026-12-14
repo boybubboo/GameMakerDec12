@@ -1779,6 +1779,7 @@ export function adaptHumanoidDocForProfile(
       doc.lowerArm.startRadius *= limbMult;
       doc.lowerArm.midRadius *= limbMult;
       doc.lowerArm.endRadius *= limbMult;
+      doc.handScale = (doc.handScale ?? 1.3) * (1 + (limbMult - 1) * 0.45);
       doc.upperLeg.startRadius *= limbMult;
       doc.upperLeg.midRadius *= limbMult;
       doc.lowerLeg.startRadius *= limbMult;

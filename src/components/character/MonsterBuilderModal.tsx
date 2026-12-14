@@ -4,6 +4,7 @@ import type { WebGPURenderer } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   Bone,
+  Check,
   ChevronDown,
   Dices,
   Eye,
@@ -498,9 +499,11 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
   }));
   const textureSettingsRef = useRef(textureSettings);
   textureSettingsRef.current = textureSettings;
+  const textureDirtyRef = useRef(false);
 
   // Apply live PBR texture overrides (Matte-Gloss, Metallic, Glow, Seamless Bump & Color Maps) to the 3D creature mesh
   useEffect(() => {
+    if (!textureDirtyRef.current) return;
     applyPbrTextureToObject3D(studioRef.current?.holder, textureSettings);
   }, [textureSettings]);
   const [paintTool, setPaintTool] = useState<'paint' | 'orbit'>('paint');
@@ -1201,8 +1204,6 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
         }
       );
       st.holder.add(built);
-      // Immediately re-apply active Texture Studio PBR settings (Dragon Scales, Bump, Matte-Gloss, etc.)
-      applyPbrTextureToObject3D(st.holder, textureSettingsRef.current);
 
       if (!initialCamAppliedRef.current) {
         initialCamAppliedRef.current = true;
@@ -1242,6 +1243,10 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
 
       if (paintStrokesRef.current.length > 0) {
         applyVertexPaintStrokesToObject(built, paintStrokesRef.current);
+      }
+      // Immediately re-apply active Texture Studio PBR settings (Dragon Scales, Bump, Matte-Gloss, etc.)
+      if (textureDirtyRef.current) {
+        applyPbrTextureToObject3D(st.holder, textureSettingsRef.current);
       }
       const curLatest = latestRef.current;
       if (
@@ -3270,7 +3275,9 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
             ? bp.wings.tipColor
             : bp.wingColor
         : bp.bodyColor;
-    setTextureSettings((prev) => ({ ...prev, color: activeColor || bp.bodyColor }));
+    const nextCol = activeColor || bp.bodyColor;
+    textureSettingsRef.current = { ...textureSettingsRef.current, color: nextCol };
+    setTextureSettings((prev) => ({ ...prev, color: nextCol }));
     setTextureModalOpen(true);
   };
 
@@ -3739,12 +3746,33 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
             )}
           </div>
 
-          {/* BOTTOM FLOATING CONTEXTUAL PART & TEXTURE PILL */}
+          {/* BOTTOM FLOATING CONTEXTUAL PART, HIGHLIGHT TICK & TEXTURE PILL */}
           <div className="absolute bottom-3 left-3 right-3 z-20 pointer-events-none flex items-center justify-between gap-2">
             <div className="pointer-events-auto inline-flex items-center gap-1.5 p-1.5 rounded-2xl bg-[#15251B]/95 border-2 border-[#365B43] shadow-lg">
               <span className="px-2.5 py-1 rounded-xl bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider">
                 {activePartLabel}
               </span>
+              <button
+                type="button"
+                onClick={() => setShowPartHighlights((v) => !v)}
+                title="Show or hide yellow body part highlight"
+                className={`px-2 py-1 rounded-xl text-[11px] font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors border ${
+                  showPartHighlights
+                    ? 'bg-[#F3C454]/15 border-[#F3C454]/80 text-[#F3C454]'
+                    : 'bg-[#0F1C14]/80 border-[#365B43] text-[#9CB8A5] hover:text-white'
+                }`}
+              >
+                <span
+                  className={`w-3.5 h-3.5 rounded flex items-center justify-center border transition-colors ${
+                    showPartHighlights
+                      ? 'bg-[#F3C454] border-[#F3C454] text-[#171C18]'
+                      : 'border-[#568166] bg-transparent'
+                  }`}
+                >
+                  {showPartHighlights && <Check size={10} strokeWidth={3.5} />}
+                </span>
+                <span>Highlight</span>
+              </button>
               <button
                 type="button"
                 onClick={openTextureStudioForActivePart}
@@ -3755,9 +3783,11 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
                   style={{ backgroundColor: textureSettings.color }}
                 />
                 <span>
-                  {textureSettings.bumpPreset === 'smooth'
-                    ? 'Texture & Surface'
-                    : `Surface: ${textureSettings.bumpPreset}`}
+                  {textureSettings.customBumpDataUrl
+                    ? 'Surface: Custom Bump'
+                    : textureSettings.bumpPreset === 'smooth'
+                      ? 'Texture & Surface'
+                      : `Surface: ${textureSettings.bumpPreset}`}
                 </span>
               </button>
             </div>
@@ -3900,8 +3930,11 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
         }
         settings={textureSettings}
         onChange={(next) => {
+          const prevColor = textureSettingsRef.current.color;
+          textureDirtyRef.current = true;
+          textureSettingsRef.current = next;
           setTextureSettings(next);
-          if (/^#[0-9a-fA-F]{6}$/.test(next.color)) {
+          if (next.color !== prevColor && /^#[0-9a-fA-F]{6}$/.test(next.color)) {
             if (activePart === 'wings') {
               if (wingSubPart === 'bone') {
                 patchBp({ wings: { ...bp.wings, boneColor: next.color } });
@@ -3916,6 +3949,8 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
           }
         }}
         onApplyToAllParts={(next) => {
+          textureDirtyRef.current = true;
+          textureSettingsRef.current = next;
           setTextureSettings(next);
           const col = /^#[0-9a-fA-F]{6}$/.test(next.color) ? next.color : bp.bodyColor;
           patchBp(

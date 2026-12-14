@@ -46,6 +46,7 @@ import { EntityAttributeModal } from '../logic/EntityAttributeModal';
 import { ExportProjectZipModal } from './ExportProjectZipModal';
 import { MakerIcon } from '../ui/IconMap';
 import { IdeasModal } from './IdeasModal';
+import { MakerBrandLogo } from '../ui/MakerBrandLogo';
 import { ThemeToggle } from '../ui/MakerUI';
 import { MonsterBuilderModal } from '../character/MonsterBuilderModal';
 import { PersistentMinimapHUD } from '../interface/PersistentMinimapHUD';
@@ -77,7 +78,6 @@ import {
   DrawnLogicIcon,
   DrawnMotionIcon,
   DrawnRocketPlayIcon,
-  DrawnStudioBadgeIcon,
   DrawnWorldIcon,
   EMBOSSED_TAB_BASE,
   EMBOSSED_TAB_DARK,
@@ -232,8 +232,21 @@ export const EditorShell: React.FC<{ store: MakerStore }> = ({ store }) => {
       {/* Studio Header: Brand + Bold-Bordered Stage Tabs + Actions */}
       <Profiler id="EditorShell.Header" onRender={onEditorProfilerRender}>
         <header className="shrink-0 bg-[#AFC9AA] dark:bg-[#0A160E] border-b-[3px] border-[#365B43] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:px-4 pt-[max(0.45rem,env(safe-area-inset-top))] pb-2 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-3 z-30 overflow-hidden">
-          {/* Left: Always-Accessible Back + Studio Emblem */}
-          <div className="flex items-center gap-2.5 shrink-0 min-w-0">
+          {/* Left: Maker Brand Crest + Always-Accessible Back + Project Title */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0">
+            <button
+              type="button"
+              onClick={() => store.closeProject()}
+              title="Maker — Back to all games"
+              aria-label="Maker — Back to all games"
+              className="group shrink-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F3C454] transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0"
+            >
+              <MakerBrandLogo
+                size="editor"
+                className="group-hover:border-[#F3C454] transition-colors"
+              />
+            </button>
+
             <button
               type="button"
               onClick={() => store.closeProject()}
@@ -245,18 +258,13 @@ export const EditorShell: React.FC<{ store: MakerStore }> = ({ store }) => {
               <span className="hidden 2xl:inline">Games</span>
             </button>
 
-            <div className="hidden lg:flex items-center gap-2.5 min-w-0">
-              <div className="w-11 h-11 rounded-2xl bg-[#F3C454] border-[3px] border-[#2F503B] text-[#171C18] flex items-center justify-center shrink-0 shadow-[inset_0_2px_0_rgba(255,255,255,0.7),0_3px_0_rgba(10,20,14,0.45)]">
-                <DrawnStudioBadgeIcon size={24} />
+            <div className="hidden xl:flex flex-col min-w-0">
+              <div className="text-[10px] font-black uppercase tracking-wider text-emerald-900 dark:text-[#F3C454] leading-none">
+                Your Studio
               </div>
-              <div className="min-w-0">
-                <div className="text-[10px] font-black uppercase tracking-wider text-emerald-900 dark:text-[#F3C454] leading-none">
-                  Your Studio
-                </div>
-                <h1 className="text-sm sm:text-base font-display font-extrabold tracking-tight text-slate-900 dark:text-[#F7F3E9] truncate max-w-[140px] leading-tight mt-0.5">
-                  {currentProject.name}
-                </h1>
-              </div>
+              <h1 className="text-sm sm:text-base font-display font-extrabold tracking-tight text-slate-900 dark:text-[#F7F3E9] truncate max-w-[140px] leading-tight mt-0.5">
+                {currentProject.name}
+              </h1>
             </div>
           </div>
 

@@ -53,7 +53,9 @@ import {
 import { buildMouthCavityInternalsGroup } from './characterMaker/mouthInternalsBuilder';
 import {
   buildSculptedHandGroup,
+  computeForearmSdfHandoffPull,
   FOREARM_WRIST_TIP_SCALE,
+  sampleOrganicForearmJoinProfile,
 } from './characterMaker/handBuilder';
 
 export type {
@@ -1173,17 +1175,29 @@ export function buildCharacterRigAndMesh(
     });
     const handDir = new THREE.Vector3().subVectors(wr, el).normalize();
     const isArticulatedFingers = includeHand && doc.handStyle.startsWith('fingers');
-    const forearmEnd = wr;
+    const forearmLen = el.distanceTo(wr);
     const wristTargetRadius = isArticulatedFingers
-      ? loProf.endRadius * FOREARM_WRIST_TIP_SCALE * ext.palmBaseThickness * 1.03
+      ? loProf.endRadius * FOREARM_WRIST_TIP_SCALE * ext.palmBaseThickness
       : loProf.endRadius;
+    const sdfHandoffPull = isArticulatedFingers
+      ? computeForearmSdfHandoffPull(forearmLen, loProf.endRadius)
+      : 0;
+    const forearmEnd = isArticulatedFingers
+      ? wr.clone().addScaledVector(handDir, -sdfHandoffPull)
+      : wr;
+    const sdfEndRadius = isArticulatedFingers
+      ? Math.min(
+          THREE.MathUtils.lerp(loProf.midRadius, wristTargetRadius, 0.64) * 0.92,
+          Math.max(0.012, wristTargetRadius * 1.12)
+        )
+      : wristTargetRadius;
     prims.push({
       kind: 'capsule',
       a: tupleVec(el),
       b: tupleVec(forearmEnd),
       startRadius: loProf.startRadius,
-      midRadius: Math.max(loProf.midRadius, (loProf.startRadius + wristTargetRadius) * 0.49),
-      endRadius: wristTargetRadius,
+      midRadius: Math.max(loProf.midRadius, (loProf.startRadius + sdfEndRadius) * 0.49),
+      endRadius: sdfEndRadius,
       curvature: loProf.curvature,
       blendScale: 0.66,
       color: hexToRgbTuple(loProf.color),
@@ -3303,10 +3317,46 @@ export function buildCharacterRigAndMesh(
     attachFeatheredArmSide(-1, rUpperArmB.bone, rLowerArmB.bone);
   }
 
-  // 4a-1. Attach sculpted articulated hands + opposable thumbs (2..5 digits) to Hand bones
+  // 4a-1. Attach sculpted articulated hands + seamless lower-forearm skinned sleeves + opposable thumbs (2..5 digits)
   if (doc.handStyle.startsWith('fingers')) {
+    const lForearmLen = lElbowPos.distanceTo(lWristPos);
+    const rForearmLen = rElbowPos.distanceTo(rWristPos);
     const lHandDir = new THREE.Vector3().subVectors(lWristPos, lElbowPos).normalize();
     const rHandDir = new THREE.Vector3().subVectors(rWristPos, rElbowPos).normalize();
+    const wristBaseFallback =
+      Math.min(
+        THREE.MathUtils.lerp(
+          doc.lowerArm.midRadius,
+          doc.lowerArm.endRadius * FOREARM_WRIST_TIP_SCALE * ext.palmBaseThickness,
+          0.64
+        ) * 0.92,
+        Math.max(0.012, doc.lowerArm.endRadius * ext.palmBaseThickness * 1.12)
+      );
+    const lJoinX = -computeForearmSdfHandoffPull(lForearmLen, doc.lowerArm.endRadius);
+    const rJoinX = -computeForearmSdfHandoffPull(rForearmLen, doc.lowerArm.endRadius);
+    const lForearmProfile = sampleOrganicForearmJoinProfile(
+      mcResult.geometry,
+      lWristPos,
+      1,
+      lHandDir,
+      lLowerArmB.index,
+      lJoinX,
+      wristBaseFallback,
+      doc.lowerArm.startRadius,
+      lForearmLen
+    );
+    const rForearmProfile = sampleOrganicForearmJoinProfile(
+      mcResult.geometry,
+      rWristPos,
+      -1,
+      rHandDir,
+      rLowerArmB.index,
+      rJoinX,
+      wristBaseFallback,
+      doc.lowerArm.startRadius,
+      rForearmLen
+    );
+
     const commonHandOpts = {
       handScale: doc.handScale,
       handStyle: doc.handStyle,
@@ -3327,6 +3377,7 @@ export function buildCharacterRigAndMesh(
       thumbRootSink: ext.thumbRootSink,
       ballSize: ext.ballSize,
       ballDepth: ext.ballDepth,
+      qualityResolution: resolution,
     };
     const leftHandNodes = buildSculptedHandGroup({
       ...commonHandOpts,
@@ -3334,6 +3385,12 @@ export function buildCharacterRigAndMesh(
       handDir: lHandDir,
       wristRadius: doc.lowerArm.endRadius,
       handColorHex: doc.lowerArm.color,
+      forearmJoinProfile: lForearmProfile,
+      wristSkinBind: {
+        skeleton,
+        lowerArmBoneIndex: lLowerArmB.index,
+        handBoneIndex: lHandB.index,
+      },
     });
     lHandB.bone.add(leftHandNodes.handRoot);
 
@@ -3343,18 +3400,61 @@ export function buildCharacterRigAndMesh(
       handDir: rHandDir,
       wristRadius: doc.lowerArm.endRadius,
       handColorHex: doc.lowerArm.color,
+      forearmJoinProfile: rForearmProfile,
+      wristSkinBind: {
+        skeleton,
+        lowerArmBoneIndex: rLowerArmB.index,
+        handBoneIndex: rHandB.index,
+      },
     });
     rHandB.bone.add(rightHandNodes.handRoot);
 
+    root.updateMatrixWorld(true);
+    leftHandNodes.bindWristSkin?.();
+    rightHandNodes.bindWristSkin?.();
+
     if (extraArmPos) {
+      const exLFlen = extraArmPos.lEl.distanceTo(extraArmPos.lWr);
+      const exRFlen = extraArmPos.rEl.distanceTo(extraArmPos.rWr);
       const exLDir = new THREE.Vector3().subVectors(extraArmPos.lWr, extraArmPos.lEl).normalize();
       const exRDir = new THREE.Vector3().subVectors(extraArmPos.rWr, extraArmPos.rEl).normalize();
+      const exFallback = Math.min(
+        THREE.MathUtils.lerp(
+          doc.extraArmProfile.midRadius,
+          doc.extraArmProfile.endRadius * FOREARM_WRIST_TIP_SCALE * ext.palmBaseThickness,
+          0.64
+        ) * 0.92,
+        Math.max(0.012, doc.extraArmProfile.endRadius * ext.palmBaseThickness * 1.12)
+      );
+      const exLProfile = sampleOrganicForearmJoinProfile(
+        mcResult.geometry,
+        extraArmPos.lWr,
+        1,
+        exLDir,
+        extraArmPos.lLoIdx,
+        -computeForearmSdfHandoffPull(exLFlen, doc.extraArmProfile.endRadius),
+        exFallback,
+        doc.extraArmProfile.startRadius,
+        exLFlen
+      );
+      const exRProfile = sampleOrganicForearmJoinProfile(
+        mcResult.geometry,
+        extraArmPos.rWr,
+        -1,
+        exRDir,
+        extraArmPos.rLoIdx,
+        -computeForearmSdfHandoffPull(exRFlen, doc.extraArmProfile.endRadius),
+        exFallback,
+        doc.extraArmProfile.startRadius,
+        exRFlen
+      );
       const exLeftHand = buildSculptedHandGroup({
         ...commonHandOpts,
         sideSign: 1,
         handDir: exLDir,
         wristRadius: doc.extraArmProfile.endRadius,
         handColorHex: doc.extraArmProfile.color,
+        forearmJoinProfile: exLProfile,
       });
       exLeftHand.handRoot.name = 'ExtraLeftSculptedHand';
       exLeftHand.handRoot.position.copy(
@@ -3368,6 +3468,7 @@ export function buildCharacterRigAndMesh(
         handDir: exRDir,
         wristRadius: doc.extraArmProfile.endRadius,
         handColorHex: doc.extraArmProfile.color,
+        forearmJoinProfile: exRProfile,
       });
       exRightHand.handRoot.name = 'ExtraRightSculptedHand';
       exRightHand.handRoot.position.copy(

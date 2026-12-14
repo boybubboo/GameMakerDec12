@@ -120,7 +120,7 @@ import type {
   VertexPaintStroke,
 } from '../../types/maker';
 import { InspectorTab, PreviewAnimMode, CameraPreset, BODY_PART_ITEMS, ANIM_OPTIONS } from './characterMaker/constants';
-import { getLimbProfile } from './characterMaker/helpers';
+import { applyMainBodyColor, getLimbProfile, setLimbProfile } from './characterMaker/helpers';
 import { BrowRidgeToolSection, createSliderRowRenderer, renderColorRowControl } from './characterMaker/uiControls';
 import { BodyTab } from './characterMaker/tabs/BodyTab';
 import { LimbsTab } from './characterMaker/tabs/LimbsTab';
@@ -190,17 +190,21 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
   const [textureSettings, setTextureSettings] = useState<CreatureTextureSettings>(() => ({
     color: doc.head.color || '#F2C6A0',
     customColorDataUrl: null,
-    roughness: 0.86,
+    roughness: 0.64,
     metalness: 0.0,
     emissiveGlow: 0.0,
     bumpPreset: 'smooth',
-    bumpDepth: 0.02,
+    bumpDepth: 0.048,
     customBumpDataUrl: null,
   }));
+  const textureSettingsRef = useRef(textureSettings);
+  textureSettingsRef.current = textureSettings;
+  const textureDirtyRef = useRef(false);
 
   useEffect(() => {
+    if (!textureDirtyRef.current) return;
     applyPbrTextureToObject3D(studioRef.current?.charHolder, textureSettings);
-  }, [textureSettings, doc]);
+  }, [textureSettings]);
   paintStrokesRef.current = paintStrokes;
 
   const [densityPaintActive, setDensityPaintActive] = useState(false);
@@ -1110,6 +1114,9 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
       if (paintStrokesRef.current.length > 0) {
         applyVertexPaintStrokesToObject(built.root, paintStrokesRef.current);
       }
+      if (textureDirtyRef.current) {
+        applyPbrTextureToObject3D(st.charHolder, textureSettingsRef.current);
+      }
       const curLatest = latestRef.current;
       if (
         curLatest.inspectorTab === 'coat' &&
@@ -1697,8 +1704,14 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
     const partCol =
       activePart === 'muzzle'
         ? ext.muzzle.color
-        : getLimbProfile(doc, activePart).color;
-    setTextureSettings((prev) => ({ ...prev, color: partCol || doc.head.color }));
+        : activePart === 'headCrown' && doc.headCrown
+          ? doc.headCrown.color
+          : activePart === 'headJaw' && doc.headJaw
+            ? doc.headJaw.color
+            : getLimbProfile(doc, activePart).color;
+    const nextCol = partCol || doc.head.color;
+    textureSettingsRef.current = { ...textureSettingsRef.current, color: nextCol };
+    setTextureSettings((prev) => ({ ...prev, color: nextCol }));
     setTextureModalOpen(true);
   };
 
@@ -2306,12 +2319,33 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
             )}
           </div>
 
-          {/* BOTTOM FLOATING CONTEXTUAL PART & TEXTURE PILL */}
+          {/* BOTTOM FLOATING CONTEXTUAL PART, HIGHLIGHT TICK & TEXTURE PILL */}
           <div className="absolute bottom-3 left-3 right-3 z-20 pointer-events-none flex items-center justify-between gap-2">
             <div className="pointer-events-auto inline-flex items-center gap-1.5 p-1.5 rounded-2xl bg-[#15251B]/95 border-2 border-[#365B43] shadow-lg">
               <span className="px-2.5 py-1 rounded-xl bg-[#F3C454] text-[#171C18] text-[11px] font-black uppercase tracking-wider">
                 {activePartLabel}
               </span>
+              <button
+                type="button"
+                onClick={() => setShowPartHighlights((v) => !v)}
+                title="Show or hide yellow body part highlight"
+                className={`px-2 py-1 rounded-xl text-[11px] font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors border ${
+                  showPartHighlights
+                    ? 'bg-[#F3C454]/15 border-[#F3C454]/80 text-[#F3C454]'
+                    : 'bg-[#0F1C14]/80 border-[#365B43] text-[#9CB8A5] hover:text-white'
+                }`}
+              >
+                <span
+                  className={`w-3.5 h-3.5 rounded flex items-center justify-center border transition-colors ${
+                    showPartHighlights
+                      ? 'bg-[#F3C454] border-[#F3C454] text-[#171C18]'
+                      : 'border-[#568166] bg-transparent'
+                  }`}
+                >
+                  {showPartHighlights && <Check size={10} strokeWidth={3.5} />}
+                </span>
+                <span>Highlight</span>
+              </button>
               <button
                 type="button"
                 onClick={openTextureStudioForActivePart}
@@ -2322,9 +2356,11 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
                   style={{ backgroundColor: textureSettings.color }}
                 />
                 <span>
-                  {textureSettings.bumpPreset === 'smooth'
-                    ? 'Texture & Surface'
-                    : `Surface: ${textureSettings.bumpPreset}`}
+                  {textureSettings.customBumpDataUrl
+                    ? 'Surface: Custom Bump'
+                    : textureSettings.bumpPreset === 'smooth'
+                      ? 'Texture & Surface'
+                      : `Surface: ${textureSettings.bumpPreset}`}
                 </span>
               </button>
             </div>
@@ -2565,52 +2601,27 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
         partLabel={String(activePart).toUpperCase()}
         settings={textureSettings}
         onChange={(next) => {
+          const prevColor = textureSettingsRef.current.color;
+          textureDirtyRef.current = true;
+          textureSettingsRef.current = next;
           setTextureSettings(next);
-          if (/^#[0-9a-fA-F]{6}$/.test(next.color)) {
+          if (next.color !== prevColor && /^#[0-9a-fA-F]{6}$/.test(next.color)) {
             if (activePart === 'muzzle') {
               applyMuzzleUpdate((m) => ({ ...m, color: next.color }));
-            } else if (activePart === 'headCrown' && doc.headCrown) {
-              updateDoc((prev) => ({
-                ...prev,
-                headCrown: prev.headCrown ? { ...prev.headCrown, color: next.color } : prev.headCrown,
-              }));
-            } else if (activePart === 'headJaw' && doc.headJaw) {
-              updateDoc((prev) => ({
-                ...prev,
-                headJaw: prev.headJaw ? { ...prev.headJaw, color: next.color } : prev.headJaw,
-              }));
             } else {
-              updateDoc((prev) => ({
-                ...prev,
-                [activePart]: {
-                  ...getLimbProfile(prev, activePart),
-                  color: next.color,
-                },
-              }));
+              updateDoc((prev) =>
+                setLimbProfile(prev, activePart, (p) => ({ ...p, color: next.color }))
+              );
             }
           }
         }}
         onApplyToAllParts={(next) => {
+          textureDirtyRef.current = true;
+          textureSettingsRef.current = next;
           setTextureSettings(next);
           if (/^#[0-9a-fA-F]{6}$/.test(next.color)) {
             const col = next.color;
-            updateDoc(
-              (prev) => ({
-                ...prev,
-                head: { ...prev.head, color: col },
-                headCrown: prev.headCrown ? { ...prev.headCrown, color: col } : prev.headCrown,
-                headJaw: prev.headJaw ? { ...prev.headJaw, color: col } : prev.headJaw,
-                neck: { ...prev.neck, color: col },
-                torso: { ...prev.torso, color: col },
-                belly: { ...prev.belly, color: col },
-                hips: { ...prev.hips, color: col },
-                upperArm: { ...prev.upperArm, color: col },
-                lowerArm: { ...prev.lowerArm, color: col },
-                upperLeg: { ...prev.upperLeg, color: col },
-                lowerLeg: { ...prev.lowerLeg, color: col },
-              }),
-              true
-            );
+            updateDoc((prev) => applyMainBodyColor(prev, col), true);
           }
         }}
         onClose={() => setTextureModalOpen(false)}

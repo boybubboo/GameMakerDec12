@@ -34,7 +34,7 @@ function getWorldTipOfLocalEnd(node: THREE.Object3D, lengthEstimate: number): TH
   return new THREE.Vector3(lengthEstimate, 0, 0).applyMatrix4(node.matrixWorld);
 }
 
-test('sculpted articulated hands build distinct palm, fingers, opposable thumb, and aFurCover attributes across fingers2..fingers5', () => {
+test('sculpted articulated hands build a single continuous watertight SkinnedMesh with skinning and aFurCover attributes across fingers2..fingers5', () => {
   const styles: Array<['fingers2' | 'fingers3' | 'fingers4' | 'fingers5', number]> = [
     ['fingers2', 1],
     ['fingers3', 2],
@@ -70,24 +70,51 @@ test('sculpted articulated hands build distinct palm, fingers, opposable thumb, 
     built.root.getObjectByName('RightSculptedHand')?.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
         meshCount++;
+        assert.ok(obj instanceof THREE.SkinnedMesh && obj.skeleton, `${style} ${obj.name}: expected unified SkinnedMesh`);
         const pos = obj.geometry.getAttribute('position');
         const norm = obj.geometry.getAttribute('normal');
         const col = obj.geometry.getAttribute('color');
         const fur = obj.geometry.getAttribute('aFurCover');
-        assert.ok(pos && norm && col && fur, `${style} ${obj.name}: missing geometry attributes`);
+        const skinIdx = obj.geometry.getAttribute('skinIndex');
+        const skinWt = obj.geometry.getAttribute('skinWeight');
+        assert.ok(pos && norm && col && fur && skinIdx && skinWt, `${style} ${obj.name}: missing geometry attributes`);
         for (let i = 0; i < pos.count; i++) {
           assert.ok(
             Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)),
             `${style} ${obj.name}: non-finite vertex`
           );
+          const wSum = skinWt.getX(i) + skinWt.getY(i) + skinWt.getZ(i) + skinWt.getW(i);
+          assert.ok(
+            Math.abs(wSum - 1) < 0.01,
+            `${style} ${obj.name}: skin weights must sum to 1 (got ${wSum.toFixed(4)})`
+          );
         }
+        // Verify outward-wound watertight signed volume
+        const idx = obj.geometry.getIndex();
+        assert.ok(idx && idx.count > 300, `${style} ${obj.name}: expected indexed manifold geometry`);
+        let signedVol6 = 0;
+        const a = new THREE.Vector3();
+        const b = new THREE.Vector3();
+        const c = new THREE.Vector3();
+        const cr = new THREE.Vector3();
+        for (let t = 0; t < idx.count; t += 3) {
+          a.fromBufferAttribute(pos, idx.getX(t));
+          b.fromBufferAttribute(pos, idx.getX(t + 1));
+          c.fromBufferAttribute(pos, idx.getX(t + 2));
+          cr.crossVectors(b, c);
+          signedVol6 += a.dot(cr);
+        }
+        assert.ok(
+          signedVol6 > 0,
+          `${style} ${obj.name}: expected outward-wound positive volume, got ${(signedVol6 / 6).toExponential(3)}`
+        );
       }
     });
-    // Unified Palm (with integrated thumb ball & metacarpal cushion) + (Prox + Distal) * expectedFingers + ThumbProx + ThumbDist
+    // Single seamless continuous SDF SkinnedMesh combining lower forearm sleeve, wrist, palm, webs, thumb, and all fingers
     assert.equal(
       meshCount,
-      1 + expectedFingers * 2 + 2,
-      `${style}: unexpected mesh count (${meshCount})`
+      1,
+      `${style}: expected 1 unified continuous hand SkinnedMesh, got ${meshCount}`
     );
   }
 });
@@ -261,43 +288,117 @@ function measureRingRadialExtent(
   return { maxAbsY, maxAbsZ, count };
 }
 
-test('wrist fusion ring matches forearm circular radius on all sides, and thumb tapers slimmer at hand root and fatter distally', () => {
+function getVertexBoneWeight(
+  skinIdx: THREE.BufferAttribute,
+  skinWt: THREE.BufferAttribute,
+  vertIdx: number,
+  targetBoneIdx: number
+): number {
+  let sum = 0;
+  if (skinIdx.getX(vertIdx) === targetBoneIdx) sum += skinWt.getX(vertIdx);
+  if (skinIdx.getY(vertIdx) === targetBoneIdx) sum += skinWt.getY(vertIdx);
+  if (skinIdx.getZ(vertIdx) === targetBoneIdx) sum += skinWt.getZ(vertIdx);
+  if (skinIdx.getW(vertIdx) === targetBoneIdx) sum += skinWt.getW(vertIdx);
+  return sum;
+}
+
+function measureHandMeshInBoneBindFrame(
+  palmMesh: THREE.SkinnedMesh,
+  boneName: string,
+  minU: number,
+  maxU: number,
+  maxPerpR = 0.028
+): { spanY: number; spanZ: number; count: number } {
+  const boneIdx = palmMesh.skeleton.bones.findIndex((b) => b.name === boneName);
+  assert.ok(boneIdx >= 0, `Expected bone ${boneName} in ${palmMesh.name} skeleton`);
+  const toBoneBind = palmMesh.skeleton.boneInverses[boneIdx].clone().multiply(palmMesh.bindMatrix);
+  const pos = palmMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+  const v = new THREE.Vector3();
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  let count = 0;
+  for (let i = 0; i < pos.count; i++) {
+    v.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(toBoneBind);
+    if (v.x >= minU && v.x <= maxU && Math.hypot(v.y, v.z) <= maxPerpR) {
+      minY = Math.min(minY, v.y);
+      maxY = Math.max(maxY, v.y);
+      minZ = Math.min(minZ, v.z);
+      maxZ = Math.max(maxZ, v.z);
+      count++;
+    }
+  }
+  return { spanY: count > 0 ? maxY - minY : 0, spanZ: count > 0 ? maxZ - minZ : 0, count };
+}
+
+test('seamless skinned lower-forearm sleeve flows into slender oval wrist and palm, and thumb tapers anatomically from muscular base to tip', () => {
   const doc = createCharacterPresetDoc('standardHumanoid');
   doc.handStyle = 'fingers5';
   const built = buildCharacterRigAndMesh(doc, 22, false);
 
-  const palmMesh = built.root.getObjectByName('RightHandPalm') as THREE.Mesh | undefined;
-  const thumbProx = built.root.getObjectByName('RightThumbProxMesh') as THREE.Mesh | undefined;
-  const thumbDist = built.root.getObjectByName('RightThumbDistMesh') as THREE.Mesh | undefined;
-  assert.ok(palmMesh && thumbProx && thumbDist, 'Expected RightHandPalm, RightThumbProxMesh, RightThumbDistMesh');
+  const palmMesh = built.root.getObjectByName('RightHandPalm') as THREE.SkinnedMesh | undefined;
+  assert.ok(palmMesh, 'Expected unified RightHandPalm SkinnedMesh');
+  assert.ok(palmMesh.isSkinnedMesh && palmMesh.skeleton, 'Expected RightHandPalm to be a SkinnedMesh bound to the character skeleton');
 
   const palmPos = palmMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+  const palmSkinIdx = palmMesh.geometry.getAttribute('skinIndex') as THREE.BufferAttribute;
+  const palmSkinWt = palmMesh.geometry.getAttribute('skinWeight') as THREE.BufferAttribute;
+  assert.ok(palmSkinIdx && palmSkinWt && palmSkinWt.count === palmPos.count, 'Expected skinIndex/skinWeight attributes on RightHandPalm');
+
+  // Verify lower-forearm sleeve extends proximally up the forearm weighted to LowerArm (bone 0), smoothly blending into Hand (bone 1) across wrist
+  let minPalmX = Infinity;
+  let forearmLowerWeightSum = 0;
+  let forearmCount = 0;
+  let midPalmHandWeightSum = 0;
+  let midPalmCount = 0;
+  for (let i = 0; i < palmPos.count; i++) {
+    const x = palmPos.getX(i);
+    const y = palmPos.getY(i);
+    if (x < minPalmX) minPalmX = x;
+    if (x < -0.03) {
+      forearmLowerWeightSum += getVertexBoneWeight(palmSkinIdx, palmSkinWt, i, 0);
+      forearmCount++;
+    } else if (x > 0.02 && x < 0.055 && Math.abs(y) < 0.025) {
+      midPalmHandWeightSum += getVertexBoneWeight(palmSkinIdx, palmSkinWt, i, 1);
+      midPalmCount++;
+    }
+  }
+  assert.ok(minPalmX < -0.05, `Expected lower-forearm sleeve to extend smoothly up forearm (minX=${minPalmX.toFixed(4)})`);
+  assert.ok(
+    forearmCount > 0 && forearmLowerWeightSum / forearmCount > 0.95,
+    `Expected proximal forearm sleeve weighted to LowerArm (avg=${(forearmLowerWeightSum / Math.max(1, forearmCount)).toFixed(3)})`
+  );
+  assert.ok(
+    midPalmCount > 0 && midPalmHandWeightSum / midPalmCount > 0.88,
+    `Expected central palm weighted to Hand (avg=${(midPalmHandWeightSum / Math.max(1, midPalmCount)).toFixed(3)})`
+  );
+
   const wristR = doc.lowerArm.endRadius;
   const wristX = -computeForearmWristPull(wristR);
   const expectedWristTipR = wristR * FOREARM_WRIST_TIP_SCALE;
 
-  // At the wrist join plane (x = wristX), palm base must match the circular forearm tip on both Y and Z sides
+  // At the anatomical wrist plane (x = wristX), wrist forms a refined slender oval (Z < Y) before flaring into the wider palm
   const wristJoinRing = measureRingRadialExtent(palmPos, wristX - 0.002, wristX + 0.002);
   const midPalm = measureRingRadialExtent(palmPos, 0.032, 0.06);
   assert.ok(wristJoinRing.count > 0 && midPalm.count > 0);
   assert.ok(
-    Math.abs(wristJoinRing.maxAbsY - expectedWristTipR) < 0.002 &&
-      Math.abs(wristJoinRing.maxAbsZ - expectedWristTipR) < 0.002,
-    `Expected circular wrist match ~${expectedWristTipR.toFixed(4)} on Y (${wristJoinRing.maxAbsY.toFixed(4)}) and Z (${wristJoinRing.maxAbsZ.toFixed(4)})`
+    wristJoinRing.maxAbsZ < wristJoinRing.maxAbsY * 0.85 &&
+      wristJoinRing.maxAbsZ > expectedWristTipR * 0.62,
+    `Expected slender anatomical oval wrist (Y=${wristJoinRing.maxAbsY.toFixed(4)}, Z=${wristJoinRing.maxAbsZ.toFixed(4)})`
   );
   assert.ok(
     midPalm.maxAbsY > wristJoinRing.maxAbsY * 1.15,
     `Expected mid-palm (${midPalm.maxAbsY.toFixed(4)}) to curve smoothly wider than wrist (${wristJoinRing.maxAbsY.toFixed(4)})`
   );
 
-  const thumbProxPos = thumbProx.geometry.getAttribute('position') as THREE.BufferAttribute;
-  const thumbDistPos = thumbDist.geometry.getAttribute('position') as THREE.BufferAttribute;
-  const rootSlice = measureRingRadialExtent(thumbProxPos, -0.004, 0.005);
-  const distalPad = measureRingRadialExtent(thumbDistPos, 0.01, 0.025);
-  assert.ok(rootSlice.count > 0 && distalPad.count > 0);
+  // Thumb is fuller/muscular at the CMC base and tapers gracefully toward the sculpted tip (measured directly in bind-pose bone space)
+  const rootSlice = measureHandMeshInBoneBindFrame(palmMesh, 'RightHandThumb', 0.002, 0.012, 0.03);
+  const distalTip = measureHandMeshInBoneBindFrame(palmMesh, 'RightHandThumbDistal', 0.018, 0.034, 0.02);
+  assert.ok(rootSlice.count > 0 && distalTip.count > 0, `Expected thumb base (${rootSlice.count}) and tip (${distalTip.count}) vertices`);
   assert.ok(
-    distalPad.maxAbsY > rootSlice.maxAbsY * 1.18,
-    `Expected thumb to taper thinner near hand root (${rootSlice.maxAbsY.toFixed(4)}) and get fatter distally (${distalPad.maxAbsY.toFixed(4)})`
+    rootSlice.spanY > distalTip.spanY * 1.15,
+    `Expected anatomical thumb tapering from muscular base (${rootSlice.spanY.toFixed(4)}) to sculpted tip (${distalTip.spanY.toFixed(4)})`
   );
 });
 
@@ -310,16 +411,18 @@ test('all 14 hand sculpt and root-hiding controls measurably alter geometry and 
   };
 
   const baseRoot = buildHand({});
+  const basePalmMesh = baseRoot.getObjectByName('RightHandPalm') as THREE.SkinnedMesh;
   const baseWristX = -computeForearmWristPull(createCharacterPresetDoc('standardHumanoid').lowerArm.endRadius);
 
-  // Palm Base Thickness scales circular wrist join ring uniformly on all sides
+  // Palm Base Thickness scales wrist/heel join ring substantially on both axes
   const wideBase = buildHand({ palmBaseThickness: 1.4 });
-  const basePalmPos = (baseRoot.getObjectByName('RightHandPalm') as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute;
-  const wideBasePos = (wideBase.getObjectByName('RightHandPalm') as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute;
-  const baseJoin = measureRingRadialExtent(basePalmPos, baseWristX - 0.002, baseWristX + 0.002);
-  const wideJoin = measureRingRadialExtent(wideBasePos, baseWristX - 0.002, baseWristX + 0.002);
+  const basePalmPos = basePalmMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+  const wideBasePos = (wideBase.getObjectByName('RightHandPalm') as THREE.SkinnedMesh).geometry.getAttribute('position') as THREE.BufferAttribute;
+  const baseJoin = measureRingRadialExtent(basePalmPos, baseWristX + 0.001, baseWristX + 0.007);
+  const wideJoin = measureRingRadialExtent(wideBasePos, baseWristX + 0.001, baseWristX + 0.007);
   assert.ok(
-    wideJoin.maxAbsY > baseJoin.maxAbsY * 1.3 && wideJoin.maxAbsZ > baseJoin.maxAbsZ * 1.3
+    wideJoin.maxAbsY > baseJoin.maxAbsY * 1.14 && wideJoin.maxAbsZ > baseJoin.maxAbsZ * 1.25,
+    `Expected palmBaseThickness to widen wrist join (Y: ${baseJoin.maxAbsY.toFixed(4)}->${wideJoin.maxAbsY.toFixed(4)}, Z: ${baseJoin.maxAbsZ.toFixed(4)}->${wideJoin.maxAbsZ.toFixed(4)})`
   );
 
   // Hand Length lengthens palm and moves Fingers socket farther distally
@@ -331,20 +434,33 @@ test('all 14 hand sculpt and root-hiding controls measurably alter geometry and 
 
   // Palm Thickness thickens mid-palm local Z thickness
   const thickPalm = buildHand({ palmThickness: 1.45 });
-  const thickPalmPos = (thickPalm.getObjectByName('RightHandPalm') as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute;
+  const thickPalmPos = (thickPalm.getObjectByName('RightHandPalm') as THREE.SkinnedMesh).geometry.getAttribute('position') as THREE.BufferAttribute;
   assert.ok(
     measureRingRadialExtent(thickPalmPos, 0.032, 0.062).maxAbsZ >
-      measureRingRadialExtent(basePalmPos, 0.032, 0.062).maxAbsZ * 1.25
+      measureRingRadialExtent(basePalmPos, 0.032, 0.062).maxAbsZ * 1.22
   );
 
-  // Palm Roundness puffs mid-palm Z fullness cleanly vs flat 0
+  // Palm Roundness puffs central mid-palm Z fullness cleanly vs flat 0
   const flatPalm = buildHand({ palmRoundness: 0 });
   const roundPalm = buildHand({ palmRoundness: 1 });
-  const flatPalmPos = (flatPalm.getObjectByName('RightHandPalm') as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute;
-  const roundPalmPos = (roundPalm.getObjectByName('RightHandPalm') as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute;
+  const flatPalmPos = (flatPalm.getObjectByName('RightHandPalm') as THREE.SkinnedMesh).geometry.getAttribute('position') as THREE.BufferAttribute;
+  const roundPalmPos = (roundPalm.getObjectByName('RightHandPalm') as THREE.SkinnedMesh).geometry.getAttribute('position') as THREE.BufferAttribute;
+  const measureCentralPalmMaxZ = (p: THREE.BufferAttribute) => {
+    let maxAbsZ = 0;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      const y = p.getY(i);
+      if (x >= 0.032 && x <= 0.062 && Math.abs(y) <= 0.025) {
+        maxAbsZ = Math.max(maxAbsZ, Math.abs(p.getZ(i)));
+      }
+    }
+    return maxAbsZ;
+  };
+  const flatMidZ = measureCentralPalmMaxZ(flatPalmPos);
+  const roundMidZ = measureCentralPalmMaxZ(roundPalmPos);
   assert.ok(
-    measureRingRadialExtent(roundPalmPos, 0.032, 0.062).maxAbsZ >
-      measureRingRadialExtent(flatPalmPos, 0.032, 0.062).maxAbsZ * 1.25
+    roundMidZ > flatMidZ * 1.2,
+    `Expected palmRoundness to puff central mid-palm Z (${flatMidZ.toFixed(4)} -> ${roundMidZ.toFixed(4)})`
   );
 
   // Finger Length scales distal joint placement
@@ -354,13 +470,14 @@ test('all 14 hand sculpt and root-hiding controls measurably alter geometry and 
       baseRoot.getObjectByName('RightHandFingerDistal_0')!.position.x * 1.25
   );
 
-  // Finger Thickness fattens proximal finger base width
+  // Finger Thickness fattens proximal finger shaft width directly on unified RightHandPalm
   const thickFingers = buildHand({ fingerThickness: 1.45 });
-  const baseFingerPos = (baseRoot.getObjectByName('RightFingerProxMesh_0') as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute;
-  const thickFingerPos = (thickFingers.getObjectByName('RightFingerProxMesh_0') as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute;
+  const thickFingerMesh = thickFingers.getObjectByName('RightHandPalm') as THREE.SkinnedMesh;
+  const baseIndexShaft = measureHandMeshInBoneBindFrame(basePalmMesh, 'RightFingerProx_0', 0.012, 0.028, 0.018);
+  const thickIndexShaft = measureHandMeshInBoneBindFrame(thickFingerMesh, 'RightFingerProx_0', 0.012, 0.028, 0.024);
   assert.ok(
-    measureRingRadialExtent(thickFingerPos, -0.002, 0.012).maxAbsY >
-      measureRingRadialExtent(baseFingerPos, -0.002, 0.012).maxAbsY * 1.3
+    thickIndexShaft.spanY > baseIndexShaft.spanY * 1.25,
+    `Expected fingerThickness to fatten index shaft (${baseIndexShaft.spanY.toFixed(4)} -> ${thickIndexShaft.spanY.toFixed(4)})`
   );
 
   // Finger Depth sinks fingers group deeper into palm lengthwise
@@ -371,16 +488,16 @@ test('all 14 hand sculpt and root-hiding controls measurably alter geometry and 
       shallowFingers.getObjectByName('RightHandFingers')!.position.x * 0.8
   );
 
-  // Finger Root Hide (Thickness) tapers buried finger root Z thinner so it hides inside palm thickness
-  const proudFingerRoot = buildHand({ fingerThickness: 1.45, fingerRootSink: 0 });
-  const hiddenFingerRoot = buildHand({ fingerThickness: 1.45, fingerRootSink: 1 });
-  const proudFPos = (proudFingerRoot.getObjectByName('RightFingerProxMesh_0') as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute;
-  const hiddenFPos = (hiddenFingerRoot.getObjectByName('RightFingerProxMesh_0') as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute;
+  // Finger Root Hide (Thickness) slims finger base Z thickness smoothly into palm
+  const proudFingerRoot = buildHand({ fingerThickness: 1.45, palmThickness: 0.75, fingerRootSink: 0 });
+  const hiddenFingerRoot = buildHand({ fingerThickness: 1.45, palmThickness: 0.75, fingerRootSink: 1 });
+  const proudFMesh = proudFingerRoot.getObjectByName('RightHandPalm') as THREE.SkinnedMesh;
+  const hiddenFMesh = hiddenFingerRoot.getObjectByName('RightHandPalm') as THREE.SkinnedMesh;
+  const proudRootZ = measureHandMeshInBoneBindFrame(proudFMesh, 'RightFingerProx_0', 0.002, 0.014, 0.022).spanZ;
+  const hiddenRootZ = measureHandMeshInBoneBindFrame(hiddenFMesh, 'RightFingerProx_0', 0.002, 0.014, 0.022).spanZ;
   assert.ok(
-    measureRingRadialExtent(hiddenFPos, -0.009, -0.0015).maxAbsZ <
-      measureRingRadialExtent(proudFPos, -0.009, -0.0015).maxAbsZ * 0.65 &&
-      measureRingRadialExtent(hiddenFPos, -0.002, 0.002).maxAbsZ <
-        measureRingRadialExtent(proudFPos, -0.002, 0.002).maxAbsZ * 0.88
+    hiddenRootZ < proudRootZ * 0.96,
+    `Expected fingerRootSink to slim finger root Z (${proudRootZ.toFixed(4)} -> ${hiddenRootZ.toFixed(4)})`
   );
 
   // Thumb Length, Thumb Base Thickness, Thumb Depth, and Thumb Root Hide (Thickness)
@@ -391,11 +508,23 @@ test('all 14 hand sculpt and root-hiding controls measurably alter geometry and 
   );
   const slimThumbBase = buildHand({ thumbBaseThickness: 0.65 });
   const wideThumbBase = buildHand({ thumbBaseThickness: 1.55 });
-  const slimTBPos = (slimThumbBase.getObjectByName('RightThumbProxMesh') as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute;
-  const wideTBPos = (wideThumbBase.getObjectByName('RightThumbProxMesh') as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute;
+  const slimTB = measureHandMeshInBoneBindFrame(
+    slimThumbBase.getObjectByName('RightHandPalm') as THREE.SkinnedMesh,
+    'RightHandThumb',
+    0.004,
+    0.018,
+    0.028
+  );
+  const wideTB = measureHandMeshInBoneBindFrame(
+    wideThumbBase.getObjectByName('RightHandPalm') as THREE.SkinnedMesh,
+    'RightHandThumb',
+    0.004,
+    0.018,
+    0.036
+  );
   assert.ok(
-    measureRingRadialExtent(wideTBPos, -0.001, 0.005).maxAbsY >
-      measureRingRadialExtent(slimTBPos, -0.001, 0.005).maxAbsY * 1.8
+    wideTB.spanY > slimTB.spanY * 1.18,
+    `Expected thumbBaseThickness to widen thumb base (${slimTB.spanY.toFixed(4)} -> ${wideTB.spanY.toFixed(4)})`
   );
   const shallowThumb = buildHand({ thumbDepth: 0 });
   const deepThumb = buildHand({ thumbDepth: 1 });
@@ -412,7 +541,7 @@ test('all 14 hand sculpt and root-hiding controls measurably alter geometry and 
 
   // Integrated Sculpted Thumb Ball (ballSize & ballDepth deform palmar radial quadrant with zero dorsal poke)
   const measurePalmarThenarZ = (root: THREE.Object3D) => {
-    const p = (root.getObjectByName('RightHandPalm') as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute;
+    const p = (root.getObjectByName('RightHandPalm') as THREE.SkinnedMesh).geometry.getAttribute('position') as THREE.BufferAttribute;
     let maxPalmarZ = 0;
     let maxDorsalNegZ = 0;
     for (let i = 0; i < p.count; i++) {
@@ -429,13 +558,19 @@ test('all 14 hand sculpt and root-hiding controls measurably alter geometry and 
   const smallBall = measurePalmarThenarZ(buildHand({ ballSize: 0.55, ballDepth: 0.1 }));
   const largeBall = measurePalmarThenarZ(buildHand({ ballSize: 1.55, ballDepth: 0.1 }));
   const sunkBall = measurePalmarThenarZ(buildHand({ ballSize: 1.4, ballDepth: 1.0 }));
-  assert.ok(largeBall.maxPalmarZ > smallBall.maxPalmarZ * 1.2);
-  assert.ok(sunkBall.maxPalmarZ < largeBall.maxPalmarZ * 0.8);
+  assert.ok(
+    largeBall.maxPalmarZ > smallBall.maxPalmarZ + 0.0015,
+    `Expected ballSize to plump palmar thenar Z (${smallBall.maxPalmarZ.toFixed(4)} -> ${largeBall.maxPalmarZ.toFixed(4)})`
+  );
+  assert.ok(
+    sunkBall.maxPalmarZ < largeBall.maxPalmarZ - 0.0015,
+    `Expected ballDepth to recess palmar thenar Z (${largeBall.maxPalmarZ.toFixed(4)} -> ${sunkBall.maxPalmarZ.toFixed(4)})`
+  );
   // Back of hand (dorsal -Z) remains untouched by thumb ball prominence
   assert.ok(Math.abs(largeBall.maxDorsalNegZ - smallBall.maxDorsalNegZ) < 0.0015);
 });
 
-test('held object mass never penetrates inner palm, fingers, or thumb across extreme hand sculpt settings', () => {
+test('held object mass never penetrates skinned inner palm, fingers, or thumb across extreme hand sculpt settings', () => {
   const configs: Array<{
     label: string;
     patch: Partial<ReturnType<typeof createCharacterPresetDoc>>;
@@ -524,9 +659,13 @@ test('held object mass never penetrates inner palm, fingers, or thumb across ext
         if (!(obj instanceof THREE.Mesh)) return;
         const pos = obj.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
         if (!pos) return;
+        const isSkinned = obj instanceof THREE.SkinnedMesh;
+        if (isSkinned) obj.skeleton.update();
         const toHand = invHand.clone().multiply(obj.matrixWorld);
         for (let i = 0; i < pos.count; i++) {
-          v.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(toHand);
+          v.set(pos.getX(i), pos.getY(i), pos.getZ(i));
+          if (isSkinned) obj.applyBoneTransform(i, v);
+          v.applyMatrix4(toHand);
           const distXZ = Math.hypot(v.x - pocketX, v.z - pocketZ);
           const pen = objRadius - distXZ;
           if (pen > worstPenetration) {

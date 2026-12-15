@@ -299,19 +299,20 @@ export function createMuzzlePreset(
         color,
       };
     case 'horseMuzzle':
-      // Slender downward-sloped bridge flaring smoothly into a plump rounded bulbous muzzle pad
+      // Smooth continuous bridge sweeping through a slender concave waist into a bulbous muzzle pad & chin cradle
       return {
         preset,
-        length: 0.195,
-        yOffset: -0.012,
-        tiltDeg: 22,
+        length: 0.215,
+        yOffset: 0.002,
+        tiltDeg: 21,
         splitCleft: 0.02,
+        chinSize: 1.18,
         segments: [
-          { rx: 0.070, ry: 0.064 },
-          { rx: 0.056, ry: 0.049 },
-          { rx: 0.052, ry: 0.044 },
-          { rx: 0.079, ry: 0.064 },
-          { rx: 0.072, ry: 0.056 },
+          { rx: 0.068, ry: 0.066 },
+          { rx: 0.056, ry: 0.054 },
+          { rx: 0.056, ry: 0.052 },
+          { rx: 0.078, ry: 0.066 },
+          { rx: 0.076, ry: 0.062 },
         ],
         color,
       };
@@ -1291,8 +1292,12 @@ export function createDefaultMouthTeethConfig(): CharacterMouthTeethConfig {
     heightScale: 1.0,
     thickness: 1.0,
     pointiness: 0.14,
+    tipFlatness: 0,
+    rootWidthScale: 1.0,
+    tipWidthScale: 1.0,
     gapSpacing: 0.14,
     curveMatch: 0.9,
+    verticalCurve: 1.0,
     jawGap: 0,
     offsetX: 0,
     offsetY: 0,
@@ -1333,6 +1338,11 @@ export function resolveCharacterExtras(doc: CharacterMakerDoc): ResolvedCharacte
   if (doc.muzzle && doc.muzzle.segments?.length === 5) {
     muzzle = {
       ...doc.muzzle,
+      chinSize:
+        doc.muzzle.chinSize ??
+        (doc.muzzle.preset === 'horseMuzzle' || (doc.presetId === 'storyHorse' && doc.muzzle.preset === 'custom')
+          ? 1.14
+          : 1.0),
       color: doc.snoutColor || doc.muzzle.color || doc.head.color,
     };
   } else if (doc.snoutLength > 0.015) {

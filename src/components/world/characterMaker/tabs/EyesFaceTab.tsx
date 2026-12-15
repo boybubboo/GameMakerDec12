@@ -1891,8 +1891,16 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                                 const activeHeightScale = activeRowOverride?.heightScale ?? teethCfg.heightScale;
                                 const activeThickness = activeRowOverride?.thicknessScale ?? teethCfg.thickness;
                                 const activePointiness = activeRowOverride?.pointiness ?? teethCfg.pointiness;
+                                const activeTipFlatness =
+                                  activeRowOverride?.tipFlatness ?? teethCfg.tipFlatness ?? 0;
+                                const activeRootWidthScale =
+                                  activeRowOverride?.rootWidthScale ?? teethCfg.rootWidthScale ?? 1.0;
+                                const activeTipWidthScale =
+                                  activeRowOverride?.tipWidthScale ?? teethCfg.tipWidthScale ?? 1.0;
                                 const activeGapSpacing = activeRowOverride?.gapSpacing ?? teethCfg.gapSpacing;
                                 const activeCurveMatch = activeRowOverride?.curveMatch ?? teethCfg.curveMatch;
+                                const activeVerticalCurve =
+                                  activeRowOverride?.verticalCurve ?? teethCfg.verticalCurve ?? 1.0;
                                 const activeOffsetX = activeRowOverride?.offsetX ?? teethCfg.offsetX;
                                 const activeOffsetY = activeRowOverride?.offsetY ?? teethCfg.offsetY;
                                 const activeOffsetZ = activeRowOverride?.offsetZ ?? teethCfg.offsetZ;
@@ -1914,8 +1922,12 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                                           heightScale: activeHeightScale,
                                           thicknessScale: activeThickness,
                                           pointiness: activePointiness,
+                                          tipFlatness: activeTipFlatness,
+                                          rootWidthScale: activeRootWidthScale,
+                                          tipWidthScale: activeTipWidthScale,
                                           gapSpacing: activeGapSpacing,
                                           curveMatch: activeCurveMatch,
+                                          verticalCurve: activeVerticalCurve,
                                           offsetX: activeOffsetX,
                                           offsetY: activeOffsetY,
                                           offsetZ: activeOffsetZ,
@@ -1938,8 +1950,12 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                                           heightScale: activeHeightScale,
                                           thicknessScale: activeThickness,
                                           pointiness: activePointiness,
+                                          tipFlatness: activeTipFlatness,
+                                          rootWidthScale: activeRootWidthScale,
+                                          tipWidthScale: activeTipWidthScale,
                                           gapSpacing: activeGapSpacing,
                                           curveMatch: activeCurveMatch,
+                                          verticalCurve: activeVerticalCurve,
                                           offsetX: activeOffsetX,
                                           offsetY: activeOffsetY,
                                           offsetZ: activeOffsetZ,
@@ -1960,8 +1976,12 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                                     if (patch.heightScale !== undefined) basePatch.heightScale = patch.heightScale;
                                     if (patch.thicknessScale !== undefined) basePatch.thickness = patch.thicknessScale;
                                     if (patch.pointiness !== undefined) basePatch.pointiness = patch.pointiness;
+                                    if (patch.tipFlatness !== undefined) basePatch.tipFlatness = patch.tipFlatness;
+                                    if (patch.rootWidthScale !== undefined) basePatch.rootWidthScale = patch.rootWidthScale;
+                                    if (patch.tipWidthScale !== undefined) basePatch.tipWidthScale = patch.tipWidthScale;
                                     if (patch.gapSpacing !== undefined) basePatch.gapSpacing = patch.gapSpacing;
                                     if (patch.curveMatch !== undefined) basePatch.curveMatch = patch.curveMatch;
+                                    if (patch.verticalCurve !== undefined) basePatch.verticalCurve = patch.verticalCurve;
                                     if (patch.offsetX !== undefined) basePatch.offsetX = patch.offsetX;
                                     if (patch.offsetY !== undefined) basePatch.offsetY = patch.offsetY;
                                     if (patch.offsetZ !== undefined) basePatch.offsetZ = patch.offsetZ;
@@ -2150,6 +2170,57 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                                       )}
                                       {activeStyle !== 'smoothArch' &&
                                         renderSliderRow(
+                                          activeStyle === 'buck' ? 'Buck End Flatness' : 'Flat Tooth Ends',
+                                          activeTipFlatness,
+                                          0,
+                                          1.0,
+                                          0.02,
+                                          (val) => patchActiveRow({ tipFlatness: val })
+                                        )}
+                                      {activeStyle !== 'smoothArch' &&
+                                        renderSliderRow(
+                                          effectiveRowTarget === 'lower'
+                                            ? 'Tooth Top (Tip) Width'
+                                            : effectiveRowTarget === 'upper'
+                                              ? 'Tooth Top Width'
+                                              : 'Tooth Root Width',
+                                          effectiveRowTarget === 'lower'
+                                            ? activeTipWidthScale
+                                            : activeRootWidthScale,
+                                          0.35,
+                                          2.2,
+                                          0.03,
+                                          (val) =>
+                                            patchActiveRow(
+                                              effectiveRowTarget === 'lower'
+                                                ? { tipWidthScale: val }
+                                                : { rootWidthScale: val }
+                                            ),
+                                          '×'
+                                        )}
+                                      {activeStyle !== 'smoothArch' &&
+                                        renderSliderRow(
+                                          effectiveRowTarget === 'lower'
+                                            ? 'Tooth Bottom (Root) Width'
+                                            : effectiveRowTarget === 'upper'
+                                              ? 'Tooth Bottom Width'
+                                              : 'Tooth Tip Width',
+                                          effectiveRowTarget === 'lower'
+                                            ? activeRootWidthScale
+                                            : activeTipWidthScale,
+                                          0.35,
+                                          2.2,
+                                          0.03,
+                                          (val) =>
+                                            patchActiveRow(
+                                              effectiveRowTarget === 'lower'
+                                                ? { rootWidthScale: val }
+                                                : { tipWidthScale: val }
+                                            ),
+                                          '×'
+                                        )}
+                                      {activeStyle !== 'smoothArch' &&
+                                        renderSliderRow(
                                           'Gap Between Teeth',
                                           activeGapSpacing,
                                           0,
@@ -2164,6 +2235,14 @@ export const EyesFaceTab: React.FC<EyesFaceTabProps> = ({
                                         1.3,
                                         0.03,
                                         (val) => patchActiveRow({ curveMatch: val })
+                                      )}
+                                      {renderSliderRow(
+                                        'Lip Curve (Flat ↔ Curved)',
+                                        activeVerticalCurve,
+                                        0,
+                                        1.4,
+                                        0.02,
+                                        (val) => patchActiveRow({ verticalCurve: val })
                                       )}
                                     </div>
 

@@ -38,17 +38,21 @@ export const CHARACTER_PART_INDEX: Record<CharacterBodyPartKey, number> = {
   extraLeg: 14,
 };
 
-export type SdfPrimitiveKind = 'capsule' | 'ellipsoid' | 'roundedBox';
+export type SdfPrimitiveKind = 'capsule' | 'ellipsoid' | 'roundedBox' | 'muzzleLoft';
 
 export interface SdfPrimitive {
   kind: SdfPrimitiveKind;
   op?: 'add' | 'sub';
   /** Start point (or center for ellipsoid / roundedBox) */
   a: [number, number, number];
-  /** End point (for capsule) or half-extents [rx, ry, rz] (for ellipsoid / roundedBox) */
+  /** End point (for capsule / muzzleLoft) or half-extents [rx, ry, rz] (for ellipsoid / roundedBox) */
   b: [number, number, number];
   /** Optional local X/Z ovalness for capsules [scaleX, scaleZ] */
   oval?: [number, number];
+  /** Optional 5-station elliptical cross-section [rx, ry] pairs along 'muzzleLoft' axis a -> b */
+  loftRadii?: Array<[number, number]>;
+  /** Optional 5-station local Y centerline offsets (m) along 'muzzleLoft' axis a -> b */
+  loftCenterY?: number[];
   /** Optional orientation axes (flattened 3x3 column-major basis or unit quaternion [x,y,z,w]) */
   quat?: [number, number, number, number];
   /** Radial profile along capsule t in [0..1] */
@@ -109,12 +113,20 @@ interface CompiledPrimitive {
   abLenSq: number;
   ovalX: number;
   ovalZ: number;
-  // Inverse quaternion for ellipsoid/box local space
+  // Inverse quaternion for ellipsoid/box/muzzleLoft local space
   iqx: number;
   iqy: number;
   iqz: number;
   iqw: number;
   hasQuat: boolean;
+  // 5-station PCHIP loft data for muzzleLoft
+  loftLen: number;
+  loftRx?: Float64Array;
+  loftRxM?: Float64Array;
+  loftRy?: Float64Array;
+  loftRyM?: Float64Array;
+  loftCy?: Float64Array;
+  loftCyM?: Float64Array;
   startR: number;
   midR: number;
   endR: number;
@@ -179,6 +191,33 @@ function evalProfileRadius(
   return Math.max(0.004, baseR + bow);
 }
 
+function computePchip5Tangents(y: Float64Array): Float64Array {
+  const m = new Float64Array(5);
+  const d0 = (y[1] - y[0]) * 4;
+  const d1 = (y[2] - y[1]) * 4;
+  const d2 = (y[3] - y[2]) * 4;
+  const d3 = (y[4] - y[3]) * 4;
+  m[0] = d0 * 0.72;
+  m[1] = d0 * d1 > 0 ? (2 * d0 * d1) / (d0 + d1) : 0;
+  m[2] = d1 * d2 > 0 ? (2 * d1 * d2) / (d1 + d2) : 0;
+  m[3] = d2 * d3 > 0 ? (2 * d2 * d3) / (d2 + d3) : 0;
+  m[4] = d3 * 0.38;
+  return m;
+}
+
+function evalPchip5(u: number, y: Float64Array, m: Float64Array): number {
+  const scaled = u <= 0 ? 0 : u >= 1 ? 4 : u * 4;
+  const seg = scaled < 1 ? 0 : scaled < 2 ? 1 : scaled < 3 ? 2 : 3;
+  const t = scaled - seg;
+  const t2 = t * t;
+  const t3 = t2 * t;
+  const h00 = 2 * t3 - 3 * t2 + 1;
+  const h10 = t3 - 2 * t2 + t;
+  const h01 = -2 * t3 + 3 * t2;
+  const h11 = t3 - t2;
+  return h00 * y[seg] + h10 * 0.25 * m[seg] + h01 * y[seg + 1] + h11 * 0.25 * m[seg + 1];
+}
+
 function evalPrimitiveDist(
   prim: CompiledPrimitive,
   px: number,
@@ -222,6 +261,29 @@ function evalPrimitiveDist(
     lx = ix * qw + iw * -qx + iy * -qz - iz * -qy;
     ly = iy * qw + iw * -qy + iz * -qx - ix * -qz;
     lz = iz * qw + iw * -qz + ix * -qy - iy * -qx;
+  }
+
+  if (prim.kind === 'muzzleLoft' && prim.loftRx && prim.loftRxM && prim.loftRy && prim.loftRyM) {
+    const L = Math.max(0.01, prim.loftLen);
+    const u = lz <= 0 ? 0 : lz >= L ? 1 : lz / L;
+    const rx = Math.max(0.008, evalPchip5(u, prim.loftRx, prim.loftRxM));
+    const ry = Math.max(0.008, evalPchip5(u, prim.loftRy, prim.loftRyM));
+    const cy = prim.loftCy && prim.loftCyM ? evalPchip5(u, prim.loftCy, prim.loftCyM) : 0;
+    const dy = ly - cy;
+    const dzCap = lz < 0 ? -lz : lz > L ? lz - L : 0;
+    const rCapZ = Math.max(0.008, Math.min(rx, ry) * 0.85);
+    const qx = lx / rx;
+    const qy = dy / ry;
+    const qz = dzCap / rCapZ;
+    const k0 = Math.sqrt(qx * qx + qy * qy + qz * qz);
+    if (k0 < 1e-6) {
+      return { d: -Math.min(rx, ry, rCapZ), t: u };
+    }
+    const px2 = lx / (rx * rx);
+    const py2 = dy / (ry * ry);
+    const pz2 = dzCap / (rCapZ * rCapZ);
+    const k1 = Math.sqrt(px2 * px2 + py2 * py2 + pz2 * pz2);
+    return { d: (k0 * (k0 - 1)) / Math.max(1e-6, k1), t: u };
   }
 
   if (prim.kind === 'ellipsoid') {
@@ -322,6 +384,14 @@ function compilePrimitives(
     let maxY = p.a[1];
     let maxZ = p.a[2];
 
+    let loftLen = 0.01;
+    let loftRx: Float64Array | undefined;
+    let loftRxM: Float64Array | undefined;
+    let loftRy: Float64Array | undefined;
+    let loftRyM: Float64Array | undefined;
+    let loftCy: Float64Array | undefined;
+    let loftCyM: Float64Array | undefined;
+
     if (p.kind === 'capsule') {
       minX = Math.min(p.a[0], p.b[0]) - maxR;
       minY = Math.min(p.a[1], p.b[1]) - maxR;
@@ -329,6 +399,35 @@ function compilePrimitives(
       maxX = Math.max(p.a[0], p.b[0]) + maxR;
       maxY = Math.max(p.a[1], p.b[1]) + maxR;
       maxZ = Math.max(p.a[2], p.b[2]) + maxR;
+    } else if (p.kind === 'muzzleLoft') {
+      loftRx = new Float64Array(5);
+      loftRy = new Float64Array(5);
+      loftCy = new Float64Array(5);
+      let maxLoftR = maxR;
+      let maxAbsCy = 0;
+      for (let k = 0; k < 5; k++) {
+        const pair = p.loftRadii?.[k];
+        const rxk = pair ? Math.max(0.008, pair[0]) : Math.max(0.008, p.midRadius);
+        const ryk = pair ? Math.max(0.008, pair[1]) : Math.max(0.008, p.midRadius);
+        const cyk = p.loftCenterY?.[k] ?? 0;
+        loftRx[k] = rxk;
+        loftRy[k] = ryk;
+        loftCy[k] = cyk;
+        if (rxk > maxLoftR) maxLoftR = rxk;
+        if (ryk > maxLoftR) maxLoftR = ryk;
+        if (Math.abs(cyk) > maxAbsCy) maxAbsCy = Math.abs(cyk);
+      }
+      loftRxM = computePchip5Tangents(loftRx);
+      loftRyM = computePchip5Tangents(loftRy);
+      loftCyM = computePchip5Tangents(loftCy);
+      loftLen = Math.max(0.01, Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1], p.b[2] - p.a[2]));
+      const loftPad = maxLoftR + maxAbsCy + 0.02;
+      minX = Math.min(p.a[0], p.b[0]) - loftPad;
+      minY = Math.min(p.a[1], p.b[1]) - loftPad;
+      minZ = Math.min(p.a[2], p.b[2]) - loftPad;
+      maxX = Math.max(p.a[0], p.b[0]) + loftPad;
+      maxY = Math.max(p.a[1], p.b[1]) + loftPad;
+      maxZ = Math.max(p.a[2], p.b[2]) + loftPad;
     } else {
       const ext = Math.max(p.b[0], p.b[1], p.b[2]) * 1.15;
       minX = p.a[0] - ext;
@@ -396,6 +495,13 @@ function compilePrimitives(
       iqz,
       iqw,
       hasQuat,
+      loftLen,
+      loftRx,
+      loftRxM,
+      loftRy,
+      loftRyM,
+      loftCy,
+      loftCyM,
       startR: p.startRadius,
       midR: p.midRadius,
       endR: p.endRadius,
@@ -1643,6 +1749,287 @@ export function polygonizeSdfToGeometry(
     seamZones: seamZonesList ? new Int16Array(seamZonesList) : undefined,
     seamGaps: seamGapsList ? new Float32Array(seamGapsList) : undefined,
   };
+}
+
+export interface HeadRefineOptions {
+  headBoneIndex: number;
+  neckBoneIndex: number;
+  minY: number;
+  frontMinY: number;
+  frontMinZ: number;
+  passes: number;
+  snapBaseVertices?: boolean;
+}
+
+/**
+ * Conformally subdivides the head/face/muzzle region (1->4 interior, 1->2/1->3 border, zero T-junctions)
+ * and projects vertices directly onto the exact analytic SDF d=0 isosurface. Gives ultra-smooth
+ * face/muzzle resolution even at interactive drag grid sizes without slowing down body/limb voxels.
+ */
+export function refineHeadRegionOnSdf(
+  result: SdfMarchingCubesResult,
+  evaluator: SdfFieldEvaluator,
+  boneCount: number,
+  options: HeadRefineOptions
+): void {
+  const geo = result.geometry;
+  const posAttr = geo.getAttribute('position') as THREE.BufferAttribute | undefined;
+  const normAttr = geo.getAttribute('normal') as THREE.BufferAttribute | undefined;
+  const uvAttr = geo.getAttribute('uv') as THREE.BufferAttribute | undefined;
+  const colAttr = geo.getAttribute('color') as THREE.BufferAttribute | undefined;
+  const skinIdxAttr = geo.getAttribute('skinIndex') as THREE.BufferAttribute | undefined;
+  const skinWtAttr = geo.getAttribute('skinWeight') as THREE.BufferAttribute | undefined;
+  const indexAttr = geo.getIndex();
+  if (!posAttr || !normAttr || !uvAttr || !colAttr || !skinIdxAttr || !skinWtAttr || !indexAttr) {
+    return;
+  }
+
+  const passes = Math.max(0, Math.min(2, Math.round(options.passes)));
+  if (passes === 0) return;
+
+  const positions = Array.from(posAttr.array as Float32Array);
+  const normals = Array.from(normAttr.array as Float32Array);
+  const uvs = Array.from(uvAttr.array as Float32Array);
+  const colors = Array.from(colAttr.array as Float32Array);
+  const skinIndices = Array.from(skinIdxAttr.array as Uint16Array);
+  const skinWeights = Array.from(skinWtAttr.array as Float32Array);
+  let tris: number[] = Array.from(indexAttr.array as ArrayLike<number>);
+  const partWeights = result.partWeights ? Array.from(result.partWeights) : null;
+  const seamZones = result.seamZones ? Array.from(result.seamZones) : null;
+  const seamGaps = result.seamGaps ? Array.from(result.seamGaps) : null;
+  const hasPartMasks = Boolean(partWeights && seamZones && seamGaps);
+  const pCount = CHARACTER_PART_KEYS.length;
+  const scratchPartW = hasPartMasks ? new Uint8Array(pCount) : undefined;
+  const tmpColor = new THREE.Color();
+  const minBoundY = result.bounds.min.y;
+  const gradEps = 0.0032;
+
+  const snapAndSampleAt = (
+    px0: number,
+    py0: number,
+    pz0: number,
+    maxSnapDist: number,
+    targetIdx: number
+  ) => {
+    let px = px0;
+    let py = py0;
+    let pz = pz0;
+    let totalMoveSq = 0;
+    for (let s = 0; s < 3; s++) {
+      const d = evaluator.evaluateGroup(px, py, pz, 0);
+      if (Math.abs(d) < 0.00035) break;
+      const [gnx, gny, gnz] = evaluator.evaluateGroupNormal(px, py, pz, gradEps, 0);
+      const step = THREE.MathUtils.clamp(-d * 0.85, -maxSnapDist, maxSnapDist);
+      const dx = gnx * step;
+      const dy = gny * step;
+      const dz = gnz * step;
+      const nextMoveSq =
+        (px + dx - px0) * (px + dx - px0) +
+        (py + dy - py0) * (py + dy - py0) +
+        (pz + dz - pz0) * (pz + dz - pz0);
+      if (nextMoveSq > maxSnapDist * maxSnapDist) break;
+      px += dx;
+      py += dy;
+      pz += dz;
+      totalMoveSq = nextMoveSq;
+    }
+    void totalMoveSq;
+
+    const [nxv, nyv, nzv] = evaluator.evaluateGroupNormal(px, py, pz, gradEps, 0);
+    const {
+      color,
+      skinIndices: si,
+      skinWeights: sw,
+      seamZone,
+      seamGap,
+    } = evaluator.evaluateColorAndWeights(px, py, pz, boneCount, scratchPartW, 0, 0);
+
+    const p3 = targetIdx * 3;
+    const p2 = targetIdx * 2;
+    const p4 = targetIdx * 4;
+    positions[p3] = px;
+    positions[p3 + 1] = py;
+    positions[p3 + 2] = pz;
+    normals[p3] = nxv;
+    normals[p3 + 1] = nyv;
+    normals[p3 + 2] = nzv;
+
+    const radialXZ = Math.hypot(px, pz);
+    const uAz = Math.abs(Math.atan2(px, pz)) / Math.PI;
+    const uPlanar = 0.5 + THREE.MathUtils.clamp(px * 1.8, -0.5, 0.5);
+    const poleBlend = THREE.MathUtils.smoothstep(radialXZ, 0.015, 0.08);
+    uvs[p2] = THREE.MathUtils.lerp(uPlanar, uAz, poleBlend);
+    uvs[p2 + 1] = (py - minBoundY) * 1.35 + (1 - poleBlend) * Math.abs(pz) * 0.6;
+
+    tmpColor.setRGB(color[0], color[1], color[2], THREE.SRGBColorSpace);
+    colors[p3] = tmpColor.r;
+    colors[p3 + 1] = tmpColor.g;
+    colors[p3 + 2] = tmpColor.b;
+
+    skinIndices[p4] = si[0];
+    skinIndices[p4 + 1] = si[1];
+    skinIndices[p4 + 2] = si[2];
+    skinIndices[p4 + 3] = si[3];
+    skinWeights[p4] = sw[0];
+    skinWeights[p4 + 1] = sw[1];
+    skinWeights[p4 + 2] = sw[2];
+    skinWeights[p4 + 3] = sw[3];
+
+    if (partWeights && scratchPartW && seamZones && seamGaps) {
+      const pp = targetIdx * pCount;
+      for (let k = 0; k < pCount; k++) partWeights[pp + k] = scratchPartW[k];
+      seamZones[targetIdx] = seamZone;
+      seamGaps[targetIdx] = seamGap;
+    }
+  };
+
+  const isHeadOrNeckVert = (vi: number): boolean => {
+    const dom = skinIndices[vi * 4];
+    return dom === options.headBoneIndex || dom === options.neckBoneIndex;
+  };
+
+  if (options.snapBaseVertices) {
+    const vCnt = positions.length / 3;
+    for (let vi = 0; vi < vCnt; vi++) {
+      if (!isHeadOrNeckVert(vi)) continue;
+      const p3 = vi * 3;
+      if (positions[p3 + 1] < options.minY + 0.02) continue;
+      snapAndSampleAt(positions[p3], positions[p3 + 1], positions[p3 + 2], 0.008, vi);
+    }
+  }
+
+  for (let pass = 0; pass < passes; pass++) {
+    const triCount = Math.floor(tris.length / 3);
+    const triMarked = new Uint8Array(triCount);
+    const edgeMid = new Map<string, number>();
+
+    const isMarkedVertex = (vi: number): boolean => {
+      if (!isHeadOrNeckVert(vi)) return false;
+      const p3 = vi * 3;
+      const py = positions[p3 + 1];
+      if (pass === 0) return py >= options.minY;
+      return py >= options.frontMinY && positions[p3 + 2] >= options.frontMinZ;
+    };
+
+    for (let t = 0; t < triCount; t++) {
+      const i0 = tris[t * 3];
+      const i1 = tris[t * 3 + 1];
+      const i2 = tris[t * 3 + 2];
+      if (isMarkedVertex(i0) || isMarkedVertex(i1) || isMarkedVertex(i2)) {
+        triMarked[t] = 1;
+      }
+    }
+
+    const markedEdges = new Set<string>();
+    for (let t = 0; t < triCount; t++) {
+      if (!triMarked[t]) continue;
+      const a = tris[t * 3];
+      const b = tris[t * 3 + 1];
+      const c = tris[t * 3 + 2];
+      markedEdges.add(a < b ? `${a}_${b}` : `${b}_${a}`);
+      markedEdges.add(b < c ? `${b}_${c}` : `${c}_${b}`);
+      markedEdges.add(c < a ? `${c}_${a}` : `${a}_${c}`);
+    }
+    if (markedEdges.size === 0) break;
+
+    const getMidVertex = (a: number, b: number): number => {
+      const lo = a < b ? a : b;
+      const hi = a < b ? b : a;
+      const key = `${lo}_${hi}`;
+      const existing = edgeMid.get(key);
+      if (existing !== undefined) return existing;
+      const idx = positions.length / 3;
+      const a3 = lo * 3;
+      const b3 = hi * 3;
+      const mx = (positions[a3] + positions[b3]) * 0.5;
+      const my = (positions[a3 + 1] + positions[b3 + 1]) * 0.5;
+      const mz = (positions[a3 + 2] + positions[b3 + 2]) * 0.5;
+      positions.push(mx, my, mz);
+      normals.push(0, 1, 0);
+      uvs.push(0, 0);
+      colors.push(0, 0, 0);
+      skinIndices.push(0, 0, 0, 0);
+      skinWeights.push(1, 0, 0, 0);
+      if (partWeights && seamZones && seamGaps) {
+        for (let k = 0; k < pCount; k++) partWeights.push(0);
+        seamZones.push(-1);
+        seamGaps.push(0);
+      }
+      snapAndSampleAt(mx, my, mz, pass === 0 ? 0.022 : 0.012, idx);
+      edgeMid.set(key, idx);
+      return idx;
+    };
+
+    const nextTris: number[] = [];
+    for (let t = 0; t < triCount; t++) {
+      const i0 = tris[t * 3];
+      const i1 = tris[t * 3 + 1];
+      const i2 = tris[t * 3 + 2];
+      const e01 = markedEdges.has(i0 < i1 ? `${i0}_${i1}` : `${i1}_${i0}`);
+      const e12 = markedEdges.has(i1 < i2 ? `${i1}_${i2}` : `${i2}_${i1}`);
+      const e20 = markedEdges.has(i2 < i0 ? `${i2}_${i0}` : `${i0}_${i2}`);
+
+      if (!e01 && !e12 && !e20) {
+        nextTris.push(i0, i1, i2);
+      } else if (e01 && e12 && e20) {
+        const m01 = getMidVertex(i0, i1);
+        const m12 = getMidVertex(i1, i2);
+        const m20 = getMidVertex(i2, i0);
+        nextTris.push(i0, m01, m20, m01, i1, m12, m20, m12, i2, m01, m12, m20);
+      } else if ((e01 && e12) || (e12 && e20) || (e20 && e01)) {
+        let a = i0;
+        let b = i1;
+        let c = i2;
+        if (e01 && e12) {
+          a = i1;
+          b = i2;
+          c = i0;
+        } else if (e12 && e20) {
+          a = i2;
+          b = i0;
+          c = i1;
+        }
+        const mab = getMidVertex(a, b);
+        const mca = getMidVertex(c, a);
+        nextTris.push(a, mab, mca, mab, b, c, mab, c, mca);
+      } else {
+        let a = i0;
+        let b = i1;
+        let c = i2;
+        if (e12) {
+          a = i1;
+          b = i2;
+          c = i0;
+        } else if (e20) {
+          a = i2;
+          b = i0;
+          c = i1;
+        }
+        const mab = getMidVertex(a, b);
+        nextTris.push(a, mab, c, mab, b, c);
+      }
+    }
+    tris = nextTris;
+  }
+
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
+  geo.setIndex(tris);
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+
+  result.vertexCount = positions.length / 3;
+  result.triangleCount = tris.length / 3;
+  if (geo.boundingBox) result.bounds = geo.boundingBox.clone();
+  if (partWeights && seamZones && seamGaps) {
+    result.partWeights = new Uint8Array(partWeights);
+    result.seamZones = new Int16Array(seamZones);
+    result.seamGaps = new Float32Array(seamGaps);
+  }
 }
 
 /**

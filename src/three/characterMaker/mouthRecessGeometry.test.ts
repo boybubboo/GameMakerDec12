@@ -10,6 +10,7 @@ import {
   createDefaultMouthTongueConfig,
 } from '../characterMakerBuilder';
 import { MOUTH_CAVITY_SEAM_ZONE } from './mouthRecessGeometry';
+import { NOSTRIL_CAVITY_SEAM_ZONE } from './nostrilRecessGeometry';
 
 function assertClosedIndexedGeometry(geo: THREE.BufferGeometry, label: string, checkSkin = false): void {
   const pos = geo.getAttribute('position') as THREE.BufferAttribute;
@@ -244,7 +245,7 @@ test('storyHorse has crisp localized beige muzzle pad, furry chestnut bridge, an
       padCnt++;
       padFurSum += fur.getX(i);
     }
-    if (z > 0.334 && zones[i] !== MOUTH_CAVITY_SEAM_ZONE && y > 1.38) {
+    if (z > 0.334 && zones[i] !== MOUTH_CAVITY_SEAM_ZONE && zones[i] !== NOSTRIL_CAVITY_SEAM_ZONE && y > 1.38) {
       tipTotalCnt++;
       if (col.getY(i) > 0.25) tipBeigeCnt++;
     }
@@ -265,4 +266,133 @@ test('storyHorse has crisp localized beige muzzle pad, furry chestnut bridge, an
   assert.ok((lowerTeeth.geometry.morphAttributes.position?.length ?? 0) >= 8, 'Lower teeth must have speech morph targets');
 });
 
+test('teeth verticalCurve flattens lower teeth arc across roundedTeeth and smoothArch while staying watertight', () => {
+  for (const style of ['roundedTeeth', 'smoothArch'] as const) {
+    const curvedDoc = createCharacterPresetDoc('storyHorse');
+    curvedDoc.mouthRecess = {
+      ...curvedDoc.mouthRecess!,
+      enabled: true,
+      teeth: {
+        ...curvedDoc.mouthRecess!.teeth!,
+        enabled: true,
+        style,
+        archMode: 'both',
+        lower: {
+          ...(curvedDoc.mouthRecess!.teeth?.lower ?? {}),
+          style,
+          widthScale: 1.0,
+          verticalCurve: 1.0,
+        },
+      },
+    };
+
+    const flatDoc = createCharacterPresetDoc('storyHorse');
+    flatDoc.mouthRecess = {
+      ...flatDoc.mouthRecess!,
+      enabled: true,
+      teeth: {
+        ...flatDoc.mouthRecess!.teeth!,
+        enabled: true,
+        style,
+        archMode: 'both',
+        lower: {
+          ...(flatDoc.mouthRecess!.teeth?.lower ?? {}),
+          style,
+          widthScale: 1.0,
+          verticalCurve: 0,
+        },
+      },
+    };
+
+    const curvedBuilt = buildCharacterRigAndMesh(curvedDoc, 32, false);
+    const flatBuilt = buildCharacterRigAndMesh(flatDoc, 32, false);
+
+    const curvedLower = curvedBuilt.bonesByName.Head.getObjectByName('Mouth3DLowerTeeth') as THREE.Mesh;
+    const flatLower = flatBuilt.bonesByName.Head.getObjectByName('Mouth3DLowerTeeth') as THREE.Mesh;
+    assert.ok(curvedLower && flatLower, `${style}: expected Mouth3DLowerTeeth mesh`);
+    assertClosedIndexedGeometry(flatLower.geometry, `flatLower-${style}`);
+    assert.ok((flatLower.geometry.morphAttributes.position?.length ?? 0) >= 8, `${style}: flat lower teeth keep morphs`);
+
+    const curvedSpanY = curvedLower.geometry.boundingBox!.max.y - curvedLower.geometry.boundingBox!.min.y;
+    const flatSpanY = flatLower.geometry.boundingBox!.max.y - flatLower.geometry.boundingBox!.min.y;
+    assert.ok(
+      flatSpanY < curvedSpanY * 0.72,
+      `${style}: expected verticalCurve=0 to noticeably flatten vertical Y span (curved=${curvedSpanY.toFixed(4)}, flat=${flatSpanY.toFixed(4)})`
+    );
+  }
+});
+
+test('buck teeth tipFlatness flattens biting ends and rootWidthScale/tipWidthScale widen top & bottom cleanly', () => {
+  const baseDoc = createCharacterPresetDoc('storyHorse');
+  baseDoc.mouthRecess = {
+    ...baseDoc.mouthRecess!,
+    enabled: true,
+    teeth: {
+      ...baseDoc.mouthRecess!.teeth!,
+      enabled: true,
+      archMode: 'both',
+      upper: {
+        style: 'buck',
+        tipFlatness: 0,
+        rootWidthScale: 1.0,
+        tipWidthScale: 1.0,
+      },
+    },
+  };
+
+  const flatWideDoc = createCharacterPresetDoc('storyHorse');
+  flatWideDoc.mouthRecess = {
+    ...flatWideDoc.mouthRecess!,
+    enabled: true,
+    teeth: {
+      ...flatWideDoc.mouthRecess!.teeth!,
+      enabled: true,
+      archMode: 'both',
+      upper: {
+        style: 'buck',
+        tipFlatness: 1.0,
+        rootWidthScale: 1.65,
+        tipWidthScale: 1.75,
+      },
+    },
+  };
+
+  const baseBuilt = buildCharacterRigAndMesh(baseDoc, 32, false);
+  const flatWideBuilt = buildCharacterRigAndMesh(flatWideDoc, 32, false);
+
+  const baseUpper = baseBuilt.bonesByName.Head.getObjectByName('Mouth3DUpperTeeth') as THREE.Mesh;
+  const flatWideUpper = flatWideBuilt.bonesByName.Head.getObjectByName('Mouth3DUpperTeeth') as THREE.Mesh;
+  assert.ok(baseUpper && flatWideUpper, 'Expected Mouth3DUpperTeeth meshes for buck comparison');
+  assertClosedIndexedGeometry(baseUpper.geometry, 'buck-base');
+  assertClosedIndexedGeometry(flatWideUpper.geometry, 'buck-flat-wide');
+  assert.ok((flatWideUpper.geometry.morphAttributes.position?.length ?? 0) >= 8, 'Wide flat buck teeth keep morphs');
+
+  const baseSpanX = baseUpper.geometry.boundingBox!.max.x - baseUpper.geometry.boundingBox!.min.x;
+  const wideSpanX = flatWideUpper.geometry.boundingBox!.max.x - flatWideUpper.geometry.boundingBox!.min.x;
+  assert.ok(wideSpanX > baseSpanX * 1.4, `Expected widened buck teeth X span (${wideSpanX.toFixed(4)} > ${baseSpanX.toFixed(4)})`);
+
+  // Verify the tip ring itself stays wide at the bottom biting edge when tipFlatness=1 vs rounded tipFlatness=0
+  const measureBottomRightWidth = (geo: THREE.BufferGeometry): number => {
+    const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+    const minY = geo.boundingBox!.min.y;
+    let minTipX = Infinity;
+    let maxTipX = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      if (x > 0 && y <= minY + 0.0018) {
+        if (x < minTipX) minTipX = x;
+        if (x > maxTipX) maxTipX = x;
+      }
+    }
+    return maxTipX - minTipX;
+  };
+
+  const baseTipW = measureBottomRightWidth(baseUpper.geometry);
+  const flatWideTipW = measureBottomRightWidth(flatWideUpper.geometry);
+  assert.ok(
+    flatWideTipW > baseTipW * 2.0,
+    `Expected flat + wide tip ring to be substantially wider at biting end (${flatWideTipW.toFixed(4)} vs ${baseTipW.toFixed(4)})`
+  );
+});
 

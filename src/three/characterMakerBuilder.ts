@@ -10,6 +10,7 @@ import { buildFacialHairGroup } from './characters/facialHairBuilder';
 import { applyMonsterSculptData } from './characters/creatureSculptEngine';
 import {
   polygonizeSdfToGeometry,
+  refineHeadRegionOnSdf,
   SdfFieldEvaluator,
   type SdfPrimitive,
 } from './world/sdfMarchingCubes';
@@ -878,6 +879,13 @@ export function buildCharacterRigAndMesh(
     });
   }
 
+  const muzzleCfg = ext.muzzle;
+  const hasMuzzle = muzzleCfg.preset !== 'none' && muzzleCfg.length > 0.012;
+  const isHorseMuzzle =
+    hasMuzzle &&
+    (muzzleCfg.preset === 'horseMuzzle' ||
+      (doc.presetId === 'storyHorse' && muzzleCfg.preset === 'custom'));
+
   // Neck (dedicated vertical span between collarbone & skull base; omitted when zero-length or tucked into chest)
   const effectiveNeckSpan = neckTopY - neckBaseY;
   const neckMinR = Math.min(doc.neck.startRadius, doc.neck.midRadius, doc.neck.endRadius);
@@ -891,7 +899,8 @@ export function buildCharacterRigAndMesh(
       ? Math.min(0.014, doc.neck.startRadius * 0.28)
       : Math.min(0.028, doc.neck.startRadius * 0.45));
   const neckHeadAnchorY = neckTopY + Math.min(0.026, doc.head.startRadius * 0.2);
-  const neckTopZ = doc.headForwardTilt * 0.85 - Math.min(0.026, doc.head.startRadius * 0.18);
+  const neckTopZ =
+    doc.headForwardTilt * 0.85 - Math.min(0.026, doc.head.startRadius * 0.18);
   if (effectiveNeckSpan > 0.004) {
     prims.push({
       kind: 'capsule',
@@ -948,11 +957,20 @@ export function buildCharacterRigAndMesh(
   });
 
   // Head Segment 3: Lower Jaw / Chin / Jowl Sculpt
+  // For horses, headJaw forms the strong rounded cheek/masseter and sweeps smoothly forward into the lower snout
   const jawProf = ext.headJaw;
-  const jawStartY = headBotY + jawProf.offsetY;
-  const jawEndY = jawStartY - jawProf.length * 0.68;
-  const jawStartZ = doc.headForwardTilt + jawProf.offsetZ;
-  const jawEndZ = jawStartZ + jawProf.length * 0.48;
+  const jawStartY = isHorseMuzzle
+    ? headBotY + jawProf.offsetY * 0.5
+    : headBotY + jawProf.offsetY;
+  const jawEndY = isHorseMuzzle
+    ? jawStartY + Math.max(0.022, jawProf.length * 0.32)
+    : jawStartY - jawProf.length * 0.68;
+  const jawStartZ = isHorseMuzzle
+    ? doc.headForwardTilt + jawProf.offsetZ * 0.5
+    : doc.headForwardTilt + jawProf.offsetZ;
+  const jawEndZ = isHorseMuzzle
+    ? jawStartZ + Math.max(0.075, jawProf.length * 0.90)
+    : jawStartZ + jawProf.length * 0.48;
   prims.push({
     kind: 'capsule',
     a: [0, jawStartY, jawStartZ],
@@ -962,7 +980,7 @@ export function buildCharacterRigAndMesh(
     midRadius: jawProf.midRadius,
     endRadius: jawProf.endRadius,
     curvature: jawProf.curvature,
-    blendScale: jawProf.blendScale,
+    blendScale: isHorseMuzzle ? 0.68 : jawProf.blendScale,
     color: hexToRgbTuple(jawProf.color || doc.head.color),
     boneA: headB.index,
     partKey: 'headJaw',
@@ -974,13 +992,18 @@ export function buildCharacterRigAndMesh(
     const headRx = Math.max(0.06, doc.head.midRadius * (doc.head.squashX ?? 1.0));
     const headRz = Math.max(0.06, doc.head.midRadius * (doc.head.squashZ ?? 1.04));
     const lowerHeadBaseY = headBotY + (headCenterY - headBotY) * 0.42;
-    const cheekY = lowerHeadBaseY + ext.cheekPosY;
-    const insetScale = THREE.MathUtils.lerp(0.54, 0.72, Math.min(1.0, puffT));
+    const cheekY = lowerHeadBaseY + (isHorseMuzzle ? 0.014 : 0) + ext.cheekPosY;
+    const insetScale = isHorseMuzzle
+      ? THREE.MathUtils.lerp(0.56, 0.76, Math.min(1.0, puffT))
+      : THREE.MathUtils.lerp(0.54, 0.72, Math.min(1.0, puffT));
     const cheekX = headRx * insetScale + ext.cheekPosX;
     const depthFalloff = Math.min(0.28, Math.abs(ext.cheekPosX) * 1.4);
     const cheekZ =
       doc.headForwardTilt +
-      headRz * (THREE.MathUtils.lerp(0.46, 0.66, Math.min(1.0, puffT)) - depthFalloff) +
+      headRz *
+        (isHorseMuzzle
+          ? THREE.MathUtils.lerp(0.18, 0.34, Math.min(1.0, puffT)) - depthFalloff * 0.65
+          : THREE.MathUtils.lerp(0.46, 0.66, Math.min(1.0, puffT)) - depthFalloff) +
       ext.cheekPosZ;
     const cheekRx = headRx * THREE.MathUtils.lerp(0.24, 0.52, puffT);
     const cheekRy = headRx * THREE.MathUtils.lerp(0.28, 0.56, puffT);
@@ -1007,18 +1030,39 @@ export function buildCharacterRigAndMesh(
     });
   }
 
-  // 5-Segment Sculpted Muzzle geometry & anchors (referenced for head & brow bridge)
-  const muzzleCfg = ext.muzzle;
-  const hasMuzzle = muzzleCfg.preset !== 'none' && muzzleCfg.length > 0.012;
+  // 5-Segment Continuous Lofted Muzzle geometry & anchors (referenced for head & brow bridge)
+  const headRzM = doc.head.midRadius * (doc.head.squashZ ?? 1);
   const muzzleStartPt = new THREE.Vector3(
     0,
-    headCenterY - doc.head.midRadius * 0.16 + muzzleCfg.yOffset,
-    doc.headForwardTilt + doc.head.midRadius * (doc.head.squashZ ?? 1) * 0.54
+    headCenterY - doc.head.midRadius * (isHorseMuzzle ? 0.12 : 0.16) + muzzleCfg.yOffset,
+    doc.headForwardTilt + headRzM * (isHorseMuzzle ? 0.44 : 0.54)
   );
   const muzzleTiltRad = THREE.MathUtils.degToRad(muzzleCfg.tiltDeg);
   const muzzleDir = new THREE.Vector3(0, -Math.sin(muzzleTiltRad), Math.cos(muzzleTiltRad)).normalize();
-  const muzzleEndPt = muzzleStartPt.clone().addScaledVector(muzzleDir, hasMuzzle ? muzzleCfg.length : 0);
+  const muzzleUp = new THREE.Vector3(0, Math.cos(muzzleTiltRad), Math.sin(muzzleTiltRad)).normalize();
+  const rawMuzzleEndPt = muzzleStartPt.clone().addScaledVector(muzzleDir, hasMuzzle ? muzzleCfg.length : 0);
+  const horseLenScale = THREE.MathUtils.clamp(muzzleCfg.length / 0.215, 0.55, 1.35);
+  const loftCenterY = isHorseMuzzle
+    ? [
+        0,
+        0.005 * horseLenScale,
+        0.004 * horseLenScale,
+        0.001 * horseLenScale,
+        -0.002 * horseLenScale,
+      ]
+    : [0, 0, 0, 0, 0];
   const muzzlePts: THREE.Vector3[] = [];
+  if (hasMuzzle) {
+    for (let i = 0; i < 5; i++) {
+      muzzlePts.push(
+        muzzleStartPt
+          .clone()
+          .addScaledVector(muzzleDir, muzzleCfg.length * (i / 4))
+          .addScaledVector(muzzleUp, loftCenterY[i])
+      );
+    }
+  }
+  const muzzleEndPt = hasMuzzle ? muzzlePts[4].clone() : rawMuzzleEndPt.clone();
 
   // Sculpted Brow Ridges are built after Marching Cubes as high-resolution,
   // eye-contour-following, skull-conformed meshes per eye slot (zero voxel blobs).
@@ -1027,111 +1071,160 @@ export function buildCharacterRigAndMesh(
 
   if (hasMuzzle) {
     const mCol = hexToRgbTuple(muzzleCfg.color);
-    const isHorseMuzzle = muzzleCfg.preset === 'horseMuzzle';
     const bridgeCol = isHorseMuzzle ? hexToRgbTuple(doc.head.color) : mCol;
     const segs = muzzleCfg.segments;
-    for (let i = 0; i < 5; i++) {
-      muzzlePts.push(muzzleStartPt.clone().addScaledVector(muzzleDir, muzzleCfg.length * (i / 4)));
-    }
-    for (let i = 0; i < 4; i++) {
-      const sA = segs[i];
-      const sB = segs[i + 1];
-      const avgOvalX = ((sA.rx / Math.max(0.01, sA.ry)) + (sB.rx / Math.max(0.01, sB.ry))) * 0.5;
-      prims.push({
-        kind: 'capsule',
-        a: tupleVec(muzzlePts[i]),
-        b: tupleVec(muzzlePts[i + 1]),
-        oval: [THREE.MathUtils.clamp(avgOvalX, 0.45, 2.2), 1.0],
-        startRadius: sA.ry,
-        midRadius: (sA.ry + sB.ry) * 0.5,
-        endRadius: sB.ry,
-        curvature: 0.08,
-        blendScale: 0.44,
-        color: bridgeCol,
-        boneA: headB.index,
-        partKey: 'muzzle',
-        seamZone: isHorseMuzzle ? 98 : 100 + i,
-      });
-    }
+    const qMuzzleLoft = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 0, 1),
+      muzzleDir
+    );
+    prims.push({
+      kind: 'muzzleLoft',
+      a: tupleVec(muzzleStartPt),
+      b: tupleVec(rawMuzzleEndPt),
+      quat: [qMuzzleLoft.x, qMuzzleLoft.y, qMuzzleLoft.z, qMuzzleLoft.w],
+      loftRadii: segs.map((s) => [s.rx, s.ry] as [number, number]),
+      loftCenterY,
+      startRadius: segs[0].ry,
+      midRadius: segs[2].ry,
+      endRadius: segs[4].ry,
+      curvature: 0,
+      blendScale: isHorseMuzzle ? 0.52 : 0.44,
+      color: bridgeCol,
+      boneA: headB.index,
+      partKey: 'muzzle',
+      seamZone: isHorseMuzzle ? 98 : 101,
+    });
 
     if (isHorseMuzzle) {
       const endSeg = segs[4];
       const padSeg = segs[3];
-      const upperPadCenter = muzzlePts[3].clone().lerp(muzzlePts[4], 0.62);
+      const endSegRyEff = Math.min(0.068, endSeg.ry);
+      const chinScale = THREE.MathUtils.clamp(muzzleCfg.chinSize ?? 1.14, 0.5, 1.6);
+
+      // Smooth diagonal nasal bridge ramp from between the lower eyes down into the mid-bridge
+      prims.push({
+        kind: 'capsule',
+        a: [0, headCenterY + 0.015, doc.headForwardTilt + headRzM * 0.28],
+        b: [0, muzzlePts[2].y + 0.006, muzzlePts[2].z],
+        oval: [1.0, 0.88],
+        startRadius: Math.max(0.040, segs[0].rx * 0.90),
+        midRadius: Math.max(0.038, (segs[0].rx + segs[1].rx) * 0.46),
+        endRadius: Math.max(0.035, segs[2].rx * 0.88),
+        curvature: -0.04,
+        blendScale: 0.50,
+        color: bridgeCol,
+        boneA: headB.index,
+        partKey: 'muzzle',
+        seamZone: 98,
+      });
+
+      const upperPadCenter = muzzlePts[3].clone().lerp(muzzlePts[4], 0.65);
       const qPad = new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(muzzleTiltRad * 0.65, 0, 0)
+        new THREE.Euler(muzzleTiltRad * 0.55, 0, 0)
       );
       // Plump rounded upper snout pad so front profile overhangs slightly over lower lip
       prims.push({
         kind: 'ellipsoid',
-        a: [upperPadCenter.x, upperPadCenter.y + 0.002, upperPadCenter.z + 0.006],
-        b: [padSeg.rx * 1.04, padSeg.ry * 0.90, 0.054],
+        a: [upperPadCenter.x, upperPadCenter.y + 0.003, upperPadCenter.z + 0.006],
+        b: [padSeg.rx * 1.05, Math.min(0.072, padSeg.ry) * 0.92, 0.054],
         quat: [qPad.x, qPad.y, qPad.z, qPad.w],
-        startRadius: padSeg.ry * 0.90,
-        midRadius: padSeg.ry * 0.90,
-        endRadius: padSeg.ry * 0.90,
+        startRadius: padSeg.ry * 0.92,
+        midRadius: padSeg.ry * 0.92,
+        endRadius: padSeg.ry * 0.92,
         curvature: 0,
-        blendScale: 0.34,
+        blendScale: 0.38,
         color: bridgeCol,
         boneA: headB.index,
         partKey: 'muzzle',
         seamZone: 98,
       });
 
-      // Sleek equine lower jaw / chin tucked slightly underneath the overhanging upper lip
-      const jawBack = muzzlePts[1].clone().add(new THREE.Vector3(0, -0.042, -0.014));
-      const jawFront = muzzlePts[4].clone().add(new THREE.Vector3(0, -0.050, -0.022));
+      // Solid continuous equine lower jaw from cheek/throat meeting chin cradle smoothly
+      const lowerJawStart = new THREE.Vector3(
+        0,
+        jawStartY + Math.max(0.018, jawProf.length * 0.26),
+        jawStartZ + Math.max(0.055, jawProf.length * 0.70)
+      );
+      const chinCenter = muzzlePts[3]
+        .clone()
+        .lerp(muzzlePts[4], 0.72)
+        .add(new THREE.Vector3(0, -endSegRyEff * 0.68 - 0.006 * chinScale, -0.012));
+      const chinRx = Math.max(0.056, endSeg.rx * 0.86) * (0.68 + 0.32 * chinScale);
+      const chinRy = Math.max(0.040, endSegRyEff * 0.66) * (0.65 + 0.35 * chinScale);
+      const chinRz = Math.max(0.048, endSegRyEff * 0.74) * (0.70 + 0.30 * chinScale);
+
       prims.push({
         kind: 'capsule',
-        a: tupleVec(jawBack),
-        b: tupleVec(jawFront),
+        a: tupleVec(lowerJawStart),
+        b: tupleVec(chinCenter),
         oval: [1.14, 1.0],
-        startRadius: 0.046,
-        midRadius: 0.042,
-        endRadius: Math.max(0.034, endSeg.ry * 0.68),
-        curvature: 0.06,
-        blendScale: 0.36,
+        startRadius: Math.max(0.042, jawProf.endRadius * 0.92),
+        midRadius: Math.max(0.038, chinRy * 0.90),
+        endRadius: Math.max(0.038, chinRy * 0.92),
+        curvature: 0.04,
+        blendScale: 0.50,
         color: bridgeCol,
         boneA: headB.index,
         partKey: 'muzzle',
         seamZone: 98,
       });
 
-      // Crisp localized beige muzzle pad paint (covers 100% of nose tip & upper lip, stops behind nostrils)
-      const qPaint = new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(muzzleTiltRad * 0.55 - 0.14, 0, 0)
+      // Fuller rounded lower chin cradle directly beneath the lower teeth & lip
+      const qChin = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(muzzleTiltRad * 0.25 - 0.08, 0, 0)
       );
-      const paintUpperPt = muzzlePts[3].clone().lerp(muzzlePts[4], 0.84);
       prims.push({
         kind: 'ellipsoid',
-        colorOnly: true,
-        a: [paintUpperPt.x, paintUpperPt.y - 0.004, paintUpperPt.z + 0.010],
-        b: [padSeg.rx * 1.24, padSeg.ry * 1.22, 0.068],
-        quat: [qPaint.x, qPaint.y, qPaint.z, qPaint.w],
-        startRadius: padSeg.ry * 1.22,
-        midRadius: padSeg.ry * 1.22,
-        endRadius: padSeg.ry * 1.22,
+        a: tupleVec(chinCenter),
+        b: [chinRx, chinRy, chinRz],
+        quat: [qChin.x, qChin.y, qChin.z, qChin.w],
+        startRadius: chinRy,
+        midRadius: chinRy,
+        endRadius: chinRy,
         curvature: 0,
-        blendScale: 0.14,
-        paintFeather: 0.0042,
+        blendScale: 0.38,
         color: mCol,
         boneA: headB.index,
         partKey: 'muzzle',
         seamZone: 103,
       });
 
-      // Crisp beige paint on rounded lower lip & front chin cushion
+      // Crisp localized beige muzzle pad paint (covers 100% of nose tip & upper lip, stops behind nostrils)
+      const qPaint = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(muzzleTiltRad * 0.50 - 0.10, 0, 0)
+      );
+      const paintUpperPt = muzzlePts[3].clone().lerp(muzzlePts[4], 0.72);
       prims.push({
         kind: 'ellipsoid',
         colorOnly: true,
-        a: [jawFront.x, jawFront.y + 0.004, jawFront.z + 0.010],
-        b: [0.072, 0.052, 0.058],
-        startRadius: 0.052,
-        midRadius: 0.052,
-        endRadius: 0.052,
+        a: [paintUpperPt.x, paintUpperPt.y - 0.002, paintUpperPt.z + 0.008],
+        b: [padSeg.rx * 1.25, Math.min(0.072, padSeg.ry) * 1.22, 0.076],
+        quat: [qPaint.x, qPaint.y, qPaint.z, qPaint.w],
+        startRadius: padSeg.ry * 1.22,
+        midRadius: padSeg.ry * 1.22,
+        endRadius: padSeg.ry * 1.22,
         curvature: 0,
-        blendScale: 0.14,
-        paintFeather: 0.0042,
+        blendScale: 0.16,
+        paintFeather: 0.006,
+        color: mCol,
+        boneA: headB.index,
+        partKey: 'muzzle',
+        seamZone: 103,
+      });
+
+      // Crisp beige paint wrapping cleanly across the rounded lower lip & front chin cradle
+      prims.push({
+        kind: 'ellipsoid',
+        colorOnly: true,
+        a: [chinCenter.x, chinCenter.y + 0.004, chinCenter.z + 0.008],
+        b: [chinRx * 1.18, chinRy * 1.20, chinRz * 1.18],
+        quat: [qChin.x, qChin.y, qChin.z, qChin.w],
+        startRadius: chinRy * 1.20,
+        midRadius: chinRy * 1.20,
+        endRadius: chinRy * 1.20,
+        curvature: 0,
+        blendScale: 0.16,
+        paintFeather: 0.006,
         color: mCol,
         boneA: headB.index,
         partKey: 'muzzle',
@@ -2814,13 +2907,16 @@ export function buildCharacterRigAndMesh(
           ? rightMPre.openAmount
           : ext.mouthOpenAmount;
 
+  const mouthEndRyEff = isHorseMuzzle
+    ? Math.min(0.068, muzzleCfg.segments[4].ry)
+    : muzzleCfg.segments[4].ry;
   const baseHeadDepthZ = doc.headForwardTilt + doc.head.midRadius * (doc.head.squashZ ?? 1);
-  const tipSkinPad = hasMuzzle ? Math.max(0.14, muzzleCfg.segments[4].ry + 0.12) : 0.14;
+  const tipSkinPad = hasMuzzle ? Math.max(0.14, mouthEndRyEff + 0.12) : 0.14;
   const mouthAnchorY =
-    (hasMuzzle ? muzzleEndPt.y - muzzleCfg.segments[4].ry * 0.42 : headCenterY - doc.head.midRadius * 0.34) +
+    (hasMuzzle ? muzzleEndPt.y - mouthEndRyEff * 0.42 : headCenterY - doc.head.midRadius * 0.34) +
     avgMouthPreOffsetY;
   const mouthAnchorZ =
-    hasMuzzle ? muzzleEndPt.z + muzzleCfg.segments[4].ry * 0.55 : baseHeadDepthZ * 0.92;
+    hasMuzzle ? muzzleEndPt.z + mouthEndRyEff * 0.55 : baseHeadDepthZ * 0.92;
 
   // Contour-following hourglass Belly Patch extension (chest -> tapers through neck -> widens under chin/muzzle, stopping below mouth)
   const bellyTopReach = THREE.MathUtils.clamp(doc.bellyPatchTopReach ?? 0, 0, 1);
@@ -3023,6 +3119,17 @@ export function buildCharacterRigAndMesh(
   const isFurCoat = ext.surfaceCoat.mode.startsWith('fur');
   const needPartMasks = includeEditorGuides || isFurCoat || isFeatherCoat;
   const mcResult = polygonizeSdfToGeometry(evaluator, bones.length, resolution, needPartMasks);
+  if (!doc.sculptData?.enabled) {
+    refineHeadRegionOnSdf(mcResult, evaluator, bones.length, {
+      headBoneIndex: headB.index,
+      neckBoneIndex: neckB.index,
+      minY: neckTopY - 0.05,
+      frontMinY: hasMuzzle ? Math.min(headBotY - 0.05, muzzleEndPt.y - 0.14) : headBotY - 0.04,
+      frontMinZ: doc.headForwardTilt - 0.02,
+      passes: resolution < 58 ? 2 : 1,
+      snapBaseVertices: true,
+    });
+  }
   if (doc.sculptData && doc.sculptData.enabled) {
     applyMonsterSculptData(mcResult.geometry, doc.sculptData, resolution);
     if (doc.sculptData.boneOffsets && doc.sculptData.boneOffsets.length > 0) {
@@ -3160,10 +3267,15 @@ export function buildCharacterRigAndMesh(
     const absX = Math.abs(px);
     const signX = absX < 1e-6 ? 0 : px > 0 ? 1 : -1;
     const relZ = pz - headCenterZRef;
+    // Protect protruding muzzles/snouts from cheek-width or chin-flatten distortion so slider edits stay angular-free
+    const muzzleDeformGuard =
+      hasMuzzle && muzzleCfg.length > 0.10
+        ? 1 - THREE.MathUtils.smoothstep(relZ, headRzRef * 0.16, headRzRef * 0.62)
+        : 1.0;
 
     // 1. Lower Face Width (Narrow <-> Wide): C2 monotonic flow from wide lower cheeks up into temples/crown
-    if (Math.abs(ext.faceLowerWidth) > 0.005) {
-      const lw = ext.faceLowerWidth;
+    if (Math.abs(ext.faceLowerWidth) > 0.005 && muzzleDeformGuard > 1e-4) {
+      const lw = ext.faceLowerWidth * muzzleDeformGuard;
       const flowEnv = Math.pow(1 - THREE.MathUtils.smoothstep(v, 0.06, 0.98), 1.18);
       out.x += px * (lw * 0.40 * flowEnv);
 
@@ -3177,8 +3289,8 @@ export function buildCharacterRigAndMesh(
     }
 
     // 2. Lower Face Curved-Rectangle Shaping (Oval <-> Curved Rect): soft bottom-heavy squircle fullness, zero sharp corners
-    if (ext.faceLowerSquareness > 0.005) {
-      const sq = ext.faceLowerSquareness;
+    if (ext.faceLowerSquareness > 0.005 && muzzleDeformGuard > 1e-4) {
+      const sq = ext.faceLowerSquareness * muzzleDeformGuard;
       const jawPivotY = headBottomEdgeY + headSpanY * 0.48;
       const nyLow = Math.max(0, (jawPivotY - py) / (headSpanY * 0.48));
       const ax = Math.min(1.4, absX / headRxRef);
@@ -3209,8 +3321,8 @@ export function buildCharacterRigAndMesh(
     }
 
     // 3. Chin / Base Flatness: monotone circle-to-squircle bottom blend -> horizontal base with soft rounded square corners
-    if (Math.abs(ext.faceChinFlatten) > 0.005) {
-      const cf = ext.faceChinFlatten;
+    if (Math.abs(ext.faceChinFlatten) > 0.005 && muzzleDeformGuard > 1e-4) {
+      const cf = ext.faceChinFlatten * muzzleDeformGuard * (isHorseMuzzle ? 0.35 : 1.0);
       const cx = absX / headRxRef;
       const cz = Math.abs(relZ) / (headRzRef * 1.12);
       const rH = Math.sqrt(cx * cx + cz * cz);

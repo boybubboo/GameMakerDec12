@@ -170,3 +170,35 @@ test('legacy saved characters (armRelaxAutoVersion < 5) automatically upgrade to
     `Expected upgraded idleArmSpreadAngle (${upgraded.idleArmSpreadAngle}) > legacy (${legacySavedRig.idleArmSpreadAngle})`
   );
 });
+
+test('hoof mitten and non-sculpted characters capture independent left and right hand bases with natural wrist rotation during walk', () => {
+  const doc = createCharacterPresetDoc('storyHorse');
+  const built = buildCharacterRigAndMesh(doc, 24, false);
+  const info = inspectModelSkeleton(built.root);
+  const baseDefaults = createDefaultRigSettings(info, false);
+  const rigSettings = computeCharacterMakerRigSettings(doc, baseDefaults);
+
+  const charHolder = new THREE.Group();
+  charHolder.add(built.root);
+
+  const rigCtrl = new ProceduralRigController(charHolder, built.root, rigSettings);
+
+  // Left and right hand bases must be distinct instances with opposed basis quaternions
+  const leftHand = built.bonesByName.LeftHand;
+  const rightHand = built.bonesByName.RightHand;
+  assert.ok(leftHand && rightHand, 'storyHorse must have LeftHand and RightHand bones');
+
+  // Step walk animation across a cycle
+  for (let step = 0; step < 10; step++) {
+    rigCtrl.update(0.1, 'walk', 1.0);
+    // Neither hand should have an inverted 180-degree flip (~PI rotation)
+    assert.ok(
+      Math.abs(leftHand.rotation.x) < 1.2 && Math.abs(leftHand.rotation.z) < 1.2,
+      `Left hand rotation must stay natural and non-inverted (got x=${leftHand.rotation.x.toFixed(3)}, z=${leftHand.rotation.z.toFixed(3)})`
+    );
+    assert.ok(
+      Math.abs(rightHand.rotation.x) < 1.2 && Math.abs(rightHand.rotation.z) < 1.2,
+      `Right hand rotation must stay natural and non-inverted (got x=${rightHand.rotation.x.toFixed(3)}, z=${rightHand.rotation.z.toFixed(3)})`
+    );
+  }
+});

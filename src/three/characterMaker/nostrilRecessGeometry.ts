@@ -402,12 +402,31 @@ export function applyNostrilRecessToGeometry(params: {
     return cu * cu + cv * cv <= radius * radius;
   };
 
-  // 2 passes of conformal midpoint subdivision in nostril neighborhood so tiny nostrils get crisp triangles
+  // Up to 2 passes of conformal midpoint subdivision in nostril neighborhood (skip if mesh is already refined <= 4.2mm)
   for (let pass = 0; pass < 2; pass++) {
     const passRadius = pass === 0 ? refineBandR : maxR + clipMargin + 0.012;
     const triCountPass = Math.floor(tris.length / 3);
     const triMarked = new Uint8Array(triCountPass);
     const edgeMid = new Map<string, number>();
+
+    let nearEdgeSum = 0;
+    let nearEdgeCnt = 0;
+    for (let t = 0; t < triCountPass; t++) {
+      const i0 = tris[t * 3];
+      const i1 = tris[t * 3 + 1];
+      const i2 = tris[t * 3 + 2];
+      if (isTriNearNostril(i0, i1, i2, passRadius)) {
+        triMarked[t] = 1;
+        const p0 = i0 * 3;
+        const p1 = i1 * 3;
+        const p2 = i2 * 3;
+        nearEdgeSum +=
+          Math.hypot(buf.positions[p1] - buf.positions[p0], buf.positions[p1 + 1] - buf.positions[p0 + 1], buf.positions[p1 + 2] - buf.positions[p0 + 2]) +
+          Math.hypot(buf.positions[p2] - buf.positions[p1], buf.positions[p2 + 1] - buf.positions[p1 + 1], buf.positions[p2 + 2] - buf.positions[p1 + 2]);
+        nearEdgeCnt += 2;
+      }
+    }
+    if (nearEdgeCnt === 0 || nearEdgeSum / nearEdgeCnt <= 0.0042) break;
 
     const markEdge = (a: number, b: number): number => {
       const lo = a < b ? a : b;
@@ -420,12 +439,6 @@ export function applyNostrilRecessToGeometry(params: {
       }
       return m;
     };
-
-    for (let t = 0; t < triCountPass; t++) {
-      if (isTriNearNostril(tris[t * 3], tris[t * 3 + 1], tris[t * 3 + 2], passRadius)) {
-        triMarked[t] = 1;
-      }
-    }
 
     // Split any edge belonging to a marked triangle cleanly across adjacent triangles (zero T-junctions)
     const markedEdges = new Set<string>();
@@ -623,6 +636,7 @@ export function applyNostrilRecessToGeometry(params: {
   }
 
   let outerCCW: number[] = [];
+  let chosenRawLoop: number[] | null = null;
   if (boundaryLoops.length > 0) {
     let bestArea = -1;
     for (const lp of boundaryLoops) {
@@ -635,11 +649,53 @@ export function applyNostrilRecessToGeometry(params: {
       const score = signedArea2 > 0 ? signedArea2 : Math.abs(signedArea2) * 0.25;
       if (score > bestArea) {
         bestArea = score;
+        chosenRawLoop = lp;
         outerCCW = signedArea2 >= 0 ? lp : lp.slice().reverse();
       }
     }
   }
   if (outerCCW.length < 3) return false;
+
+  // Fan-cap any secondary boundary loops so the clipped shell stays 100% watertight
+  for (const lp of boundaryLoops) {
+    if (lp === chosenRawLoop || lp.length < 3) continue;
+    const nL = lp.length;
+    const cIdx = buf.positions.length / 3;
+    let px = 0, py = 0, pz = 0;
+    let nx = 0, ny = 0, nz = 0;
+    let uSum = 0, vSum = 0;
+    let cr = 0, cg = 0, cb = 0;
+    for (let i = 0; i < nL; i++) {
+      const vi = lp[i];
+      const v3 = vi * 3;
+      const v2 = vi * 2;
+      px += buf.positions[v3]; py += buf.positions[v3 + 1]; pz += buf.positions[v3 + 2];
+      nx += buf.normals[v3]; ny += buf.normals[v3 + 1]; nz += buf.normals[v3 + 2];
+      uSum += buf.uvs[v2]; vSum += buf.uvs[v2 + 1];
+      cr += buf.colors[v3]; cg += buf.colors[v3 + 1]; cb += buf.colors[v3 + 2];
+    }
+    const nLen = Math.hypot(nx, ny, nz) || 1;
+    buf.positions.push(px / nL, py / nL, pz / nL);
+    buf.normals.push(nx / nLen, ny / nLen, nz / nLen);
+    buf.uvs.push(uSum / nL, vSum / nL);
+    buf.colors.push(cr / nL, cg / nL, cb / nL);
+    const s4 = lp[0] * 4;
+    buf.skinIndices.push(buf.skinIndices[s4], buf.skinIndices[s4 + 1], buf.skinIndices[s4 + 2], buf.skinIndices[s4 + 3]);
+    buf.skinWeights.push(buf.skinWeights[s4], buf.skinWeights[s4 + 1], buf.skinWeights[s4 + 2], buf.skinWeights[s4 + 3]);
+    if (buf.partWeights) {
+      const pCountL = CHARACTER_PART_KEYS.length;
+      const baseP = lp[0] * pCountL;
+      for (let k = 0; k < pCountL; k++) buf.partWeights.push(buf.partWeights[baseP + k]);
+    }
+    if (buf.seamZones && buf.seamGaps) {
+      buf.seamZones.push(buf.seamZones[lp[0]]);
+      buf.seamGaps.push(buf.seamGaps[lp[0]]);
+    }
+    for (const mp of buf.morphPositions) mp.data.push(0, 0, 0);
+    for (let i = 0; i < nL; i++) {
+      keptTris.push(cIdx, lp[i], lp[(i + 1) % nL]);
+    }
+  }
 
   // Project perimeter samples on SDF muzzle
   const pCount = CHARACTER_PART_KEYS.length;

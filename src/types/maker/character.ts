@@ -75,6 +75,8 @@ export interface CharacterMuzzleConfig {
   tiltDeg: number;
   /** 0 = unified snout, 0.1..1.0 = dual oval sphere whisker pads with center cleft */
   splitCleft: number;
+  /** Lower chin cushion scale cradling lower mouth/lip (0.5..1.6, default 1.0) */
+  chinSize?: number;
   /** 5 segments from head root -> upper bridge -> mid -> pre-tip -> nose/lip tip */
   segments: [
     CharacterMuzzleSegment,
@@ -975,10 +977,18 @@ export interface CharacterMouthTeethRowConfig {
   thicknessScale?: number;
   /** Crown tip pointiness (0 = flat/rounded, 1 = sharp cone) */
   pointiness?: number;
+  /** Tooth biting-end flatness (0 = rounded crown tip, 1 = flat squared chisel end) */
+  tipFlatness?: number;
+  /** Tooth root/gum-end width scale (0.35..2.2) */
+  rootWidthScale?: number;
+  /** Tooth biting-tip width scale (0.35..2.2) */
+  tipWidthScale?: number;
   /** Spacing gap ratio between individual teeth (0..0.65) */
   gapSpacing?: number;
   /** Curved horseshoe dental arch wrap depth (0..1.3) */
   curveMatch?: number;
+  /** Vertical lip-contour curve factor (0 = flat straight row, 1 = full lip U/smile contour, up to 1.4) */
+  verticalCurve?: number;
   /** Left/right placement offset (m) */
   offsetX?: number;
   /** Up/down placement offset (m) */
@@ -1007,10 +1017,18 @@ export interface CharacterMouthTeethConfig {
   thickness: number;
   /** Crown tip pointiness (0 = flat/rounded, 1 = sharp cone) */
   pointiness: number;
+  /** Tooth biting-end flatness (0 = rounded crown tip, 1 = flat squared chisel end) */
+  tipFlatness?: number;
+  /** Tooth root/gum-end width scale (0.35..2.2) */
+  rootWidthScale?: number;
+  /** Tooth biting-tip width scale (0.35..2.2) */
+  tipWidthScale?: number;
   /** Spacing gap ratio between individual teeth (0..0.65) */
   gapSpacing: number;
   /** Curved horseshoe dental arch wrap depth (0..1.3) */
   curveMatch: number;
+  /** Vertical lip-contour curve factor (0 = flat straight row, 1 = full lip U/smile contour, up to 1.4) */
+  verticalCurve?: number;
   /** Extra vertical bite gap separating upper and lower rows (m) */
   jawGap: number;
   /** Left/right placement offset (m) */

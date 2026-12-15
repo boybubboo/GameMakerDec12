@@ -151,6 +151,15 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                               0.02,
                               (val) => applyMuzzleUpdate((prev) => ({ ...prev, splitCleft: val }))
                             )}
+                            {renderSliderRow(
+                              'Lower Chin Cradle (Slim ↔ Plump)',
+                              ext.muzzle.chinSize ?? (ext.muzzle.preset === 'horseMuzzle' ? 1.14 : 1.0),
+                              0.5,
+                              1.6,
+                              0.02,
+                              (val) => applyMuzzleUpdate((prev) => ({ ...prev, chinSize: val })),
+                              '×'
+                            )}
 
                             <div className="space-y-2 pt-1 border-t border-[#365B43]/60">
                               <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#3C5C47] dark:text-[#9CB0A3]">
@@ -169,7 +178,7 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                                     seg.rx,
                                     0.012,
                                     0.15,
-                                    0.002,
+                                    0.001,
                                     (val) =>
                                       applyMuzzleUpdate((prev) => {
                                         const segs = [...prev.segments] as [
@@ -180,7 +189,11 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                                           CharacterMuzzleSegment
                                         ];
                                         segs[segIdx] = { ...segs[segIdx], rx: val };
-                                        return { ...prev, preset: 'custom', segments: segs };
+                                        return {
+                                          ...prev,
+                                          preset: prev.preset === 'horseMuzzle' ? 'horseMuzzle' : 'custom',
+                                          segments: segs,
+                                        };
                                       }),
                                     'm'
                                   )}
@@ -189,7 +202,7 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                                     seg.ry,
                                     0.012,
                                     0.14,
-                                    0.002,
+                                    0.001,
                                     (val) =>
                                       applyMuzzleUpdate((prev) => {
                                         const segs = [...prev.segments] as [
@@ -200,7 +213,11 @@ export const BodyTab: React.FC<BodyTabProps> = ({
                                           CharacterMuzzleSegment
                                         ];
                                         segs[segIdx] = { ...segs[segIdx], ry: val };
-                                        return { ...prev, preset: 'custom', segments: segs };
+                                        return {
+                                          ...prev,
+                                          preset: prev.preset === 'horseMuzzle' ? 'horseMuzzle' : 'custom',
+                                          segments: segs,
+                                        };
                                       }),
                                     'm'
                                   )}

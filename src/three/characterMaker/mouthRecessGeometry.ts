@@ -31,6 +31,8 @@ export interface MouthMorphMetrics {
   effSmile?: number;
   roundness?: number;
   wrapRadius?: number;
+  upperVerticalCurve?: number;
+  lowerVerticalCurve?: number;
 }
 
 export interface MouthRecessBuildParams {

@@ -285,13 +285,14 @@ interface ToothSpec {
   height: number;
   thickness: number;
   pointiness: number;
+  tipFlatness?: number;
   crownColor: THREE.Color;
   rootColor: THREE.Color;
   isLower: boolean; // false = root at y=0, hangs DOWN (-Y); true = root at y=0, grows UP (+Y)
 }
 
 /**
- * Builds a single watertight, beveled 3D rounded/pointed tooth crown mesh anchored at root y = 0.
+ * Builds a single watertight, beveled 3D rounded/pointed/flat-ended tooth crown mesh anchored at root y = 0.
  */
 function buildSculptedToothGeometry(spec: ToothSpec): THREE.BufferGeometry {
   const {
@@ -304,6 +305,7 @@ function buildSculptedToothGeometry(spec: ToothSpec): THREE.BufferGeometry {
     rootColor,
     isLower,
   } = spec;
+  const tipFlatness = THREE.MathUtils.clamp(spec.tipFlatness ?? 0, 0, 1);
 
   const layers = 7;
   const segs = 16;
@@ -329,31 +331,38 @@ function buildSculptedToothGeometry(spec: ToothSpec): THREE.BufferGeometry {
   for (let l = 0; l <= layers; l++) {
     const t = l / layers; // 0 = root, 1 = tip rim
     const y = dirY * height * t;
-    // Smooth width interpolation from root to crown edge, rounding smoothly near very tip
+    // Smooth width interpolation from root to crown edge, rounding or squaring near tip
+    const roundedEnd = Math.sqrt(Math.max(0.08, 1 - Math.pow(Math.max(0, (t - 0.72) / 0.28), 2)));
+    const flatEnd = Math.sqrt(Math.max(0.84, 1 - Math.pow(Math.max(0, (t - 0.9) / 0.1), 2) * 0.16));
+    const endShape = THREE.MathUtils.lerp(roundedEnd, flatEnd, tipFlatness);
+    const effPointiness = pointiness * (1 - tipFlatness * 0.85);
     const bluntCrown = THREE.MathUtils.lerp(
-      Math.sqrt(Math.max(0.08, 1 - Math.pow(Math.max(0, (t - 0.72) / 0.28), 2))),
+      endShape,
       Math.max(0.08, 1 - Math.pow(t, 1.35) * 0.9),
-      pointiness
+      effPointiness
     );
     const baseW = THREE.MathUtils.lerp(topHalfW, botHalfW, Math.min(1, t * 1.15));
     const wx = Math.max(0.0005, baseW * bluntCrown);
 
     // Thickness tapers cleanly into a gentle biting edge at the crown tip
+    const zRounded = Math.sqrt(Math.max(0.14, 1 - Math.pow(t, 2.2) * 0.85));
+    const zFlat = Math.sqrt(Math.max(0.24, 1 - Math.pow(t, 2.8) * 0.76));
     const zEdgeTaper = THREE.MathUtils.lerp(
-      Math.sqrt(Math.max(0.14, 1 - Math.pow(t, 2.2) * 0.85)),
+      THREE.MathUtils.lerp(zRounded, zFlat, tipFlatness),
       Math.max(0.12, 1 - Math.pow(t, 1.3) * 0.88),
-      pointiness
+      effPointiness
     );
     const wz = Math.max(0.0004, halfT * zEdgeTaper);
 
     const col = rootColor.clone().lerp(crownColor, THREE.MathUtils.smoothstep(t, 0.05, 0.48));
+    const superExp = THREE.MathUtils.lerp(2.4, 3.6, tipFlatness * THREE.MathUtils.smoothstep(t, 0.25, 0.95));
     const row: number[] = [];
     for (let s = 0; s < segs; s++) {
       const a = (s / segs) * Math.PI * 2;
       // Soft rounded-rect superellipse cross-section for plump enamel block silhouette
       const ca = Math.cos(a);
       const sa = Math.sin(a);
-      const superR = Math.pow(Math.pow(Math.abs(ca), 2.5) + Math.pow(Math.abs(sa), 2.3), 1 / 2.4) || 1;
+      const superR = Math.pow(Math.pow(Math.abs(ca), superExp) + Math.pow(Math.abs(sa), superExp), 1 / superExp) || 1;
       const sx = (ca / superR) * wx;
       const sz = (sa / superR) * wz;
       row.push(pushVert(sx, y, sz, col, s / segs, t));
@@ -363,7 +372,8 @@ function buildSculptedToothGeometry(spec: ToothSpec): THREE.BufferGeometry {
 
   // Root cap & tip cap centers for full watertight closure
   const rootCenter = pushVert(0, 0, 0, rootColor, 0.5, 0);
-  const tipCenter = pushVert(0, dirY * height * (isLower ? 1.02 : 1.02), 0, crownColor, 0.5, 1);
+  const tipCapScale = THREE.MathUtils.lerp(1.02, 1.0, tipFlatness);
+  const tipCenter = pushVert(0, dirY * height * tipCapScale, 0, crownColor, 0.5, 1);
 
   for (let l = 0; l < rings.length - 1; l++) {
     const r0 = rings[l];
@@ -414,15 +424,20 @@ function buildSmoothDentalArchGeometry(
     THREE.MathUtils.clamp(teethCfg.heightScale, 0.35, 1.85);
   const thick = Math.max(0.0028, 0.0062 * THREE.MathUtils.clamp(teethCfg.thickness, 0.4, 1.8));
   const curveDepth = 0.011 * THREE.MathUtils.clamp(teethCfg.curveMatch, 0, 1.3);
+  const vCurve = THREE.MathUtils.clamp(teethCfg.verticalCurve ?? 1.0, 0, 1.4);
   const pointiness = THREE.MathUtils.clamp(teethCfg.pointiness, 0, 1);
 
   const evalLipY = (u: number): number => {
     const t = THREE.MathUtils.clamp(u / Math.max(0.01, frame.halfWidth), -1, 1);
     if (!isLower) {
-      return frame.vCorner - frame.effSmile * (1 - t * t) + 0.0018;
+      const yCenter = frame.vCorner - frame.effSmile + 0.0018;
+      const yFull = frame.vCorner - frame.effSmile * (1 - t * t) + 0.0018;
+      return yCenter + (yFull - yCenter) * vCurve;
     }
+    const yCenter = frame.vCorner - frame.dropHeight - 0.0016;
     const drop = frame.dropHeight * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t), frame.roundness)), 1 / frame.roundness);
-    return frame.vCorner - drop - 0.0016;
+    const yFull = frame.vCorner - drop - 0.0016;
+    return yCenter + (yFull - yCenter) * vCurve;
   };
 
   const uSegs = toothCount * 6;
@@ -539,8 +554,12 @@ export interface ResolvedTeethRowSettings {
   heightScale: number;
   thickness: number;
   pointiness: number;
+  tipFlatness: number;
+  rootWidthScale: number;
+  tipWidthScale: number;
   gapSpacing: number;
   curveMatch: number;
+  verticalCurve: number;
   offsetX: number;
   offsetY: number;
   offsetZ: number;
@@ -566,8 +585,12 @@ export function resolveTeethRowSettings(
     heightScale: THREE.MathUtils.clamp(rowOverride?.heightScale ?? teethCfg.heightScale ?? 1.0, 0.35, 1.85),
     thickness: THREE.MathUtils.clamp(rowOverride?.thicknessScale ?? teethCfg.thickness ?? 1.0, 0.4, 1.8),
     pointiness: THREE.MathUtils.clamp(rowOverride?.pointiness ?? teethCfg.pointiness ?? 0.14, 0, 1),
+    tipFlatness: THREE.MathUtils.clamp(rowOverride?.tipFlatness ?? teethCfg.tipFlatness ?? 0, 0, 1),
+    rootWidthScale: THREE.MathUtils.clamp(rowOverride?.rootWidthScale ?? teethCfg.rootWidthScale ?? 1.0, 0.35, 2.2),
+    tipWidthScale: THREE.MathUtils.clamp(rowOverride?.tipWidthScale ?? teethCfg.tipWidthScale ?? 1.0, 0.35, 2.2),
     gapSpacing: THREE.MathUtils.clamp(rowOverride?.gapSpacing ?? teethCfg.gapSpacing ?? 0.14, 0, 0.65),
     curveMatch: THREE.MathUtils.clamp(rowOverride?.curveMatch ?? teethCfg.curveMatch ?? 0.9, 0, 1.3),
+    verticalCurve: THREE.MathUtils.clamp(rowOverride?.verticalCurve ?? teethCfg.verticalCurve ?? 1.0, 0, 1.4),
     offsetX: THREE.MathUtils.clamp(rowOverride?.offsetX ?? 0, -0.04, 0.04),
     offsetY: THREE.MathUtils.clamp(rowOverride?.offsetY ?? 0, -0.04, 0.04),
     offsetZ: THREE.MathUtils.clamp(rowOverride?.offsetZ ?? 0, -0.04, 0.04),
@@ -600,6 +623,7 @@ function build3DTeethRowGeometry(
       pointiness: row.pointiness,
       gapSpacing: row.gapSpacing,
       curveMatch: row.curveMatch,
+      verticalCurve: row.verticalCurve,
       color: row.color,
       gumTintColor: row.gumTintColor,
     };
@@ -612,14 +636,19 @@ function build3DTeethRowGeometry(
   const pointiness = row.pointiness;
   const gapSpacing = row.gapSpacing;
   const curveDepth = 0.011 * row.curveMatch;
+  const vCurve = row.verticalCurve;
 
   const evalLipY = (u: number): number => {
     const t = THREE.MathUtils.clamp(u / Math.max(0.01, frame.halfWidth), -1, 1);
     if (!isLower) {
-      return frame.vCorner - frame.effSmile * (1 - t * t) + 0.0018;
+      const yCenter = frame.vCorner - frame.effSmile + 0.0018;
+      const yFull = frame.vCorner - frame.effSmile * (1 - t * t) + 0.0018;
+      return yCenter + (yFull - yCenter) * vCurve;
     }
+    const yCenter = frame.vCorner - frame.dropHeight - 0.0016;
     const drop = frame.dropHeight * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t), frame.roundness)), 1 / frame.roundness);
-    return frame.vCorner - drop - 0.0016;
+    const yFull = frame.vCorner - drop - 0.0016;
+    return yCenter + (yFull - yCenter) * vCurve;
   };
 
   const archHalfW = frame.halfWidth * (isLower ? 0.66 : 0.82) * widthScale;
@@ -668,17 +697,21 @@ function build3DTeethRowGeometry(
   if (row.style === 'buck') {
     if (!isLower || teethCfg.lower?.style === 'buck') {
       const gap = Math.max(0.0008, frame.halfWidth * 0.032 * (0.4 + gapSpacing * 1.8));
-      const buckHalfW = Math.max(0.0035, frame.halfWidth * 0.16 * widthScale);
+      const buckHalfW = Math.max(0.0035, frame.halfWidth * 0.18 * widthScale);
       const buckH = frame.dropHeight * (isLower ? 0.44 : 0.48) * heightScale;
       const buckPoint = Math.min(0.45, pointiness * 0.65);
+      const buckTopHalfW = buckHalfW * 0.98 * row.rootWidthScale;
+      const buckBotHalfW = buckHalfW * 1.06 * row.tipWidthScale;
+      const buckMaxHalfW = Math.max(buckTopHalfW, buckBotHalfW);
       ([-1, 1] as const).forEach((side) => {
-        const u = side * (gap + buckHalfW * 0.96);
+        const u = side * (gap + buckMaxHalfW * 0.96);
         placeTooth(u, {
-          topHalfW: buckHalfW * 0.92,
-          botHalfW: buckHalfW * 1.04,
+          topHalfW: buckTopHalfW,
+          botHalfW: buckBotHalfW,
           height: buckH,
           thickness: baseThick * 1.05,
           pointiness: buckPoint,
+          tipFlatness: row.tipFlatness,
           crownColor,
           rootColor,
           isLower,
@@ -692,11 +725,12 @@ function build3DTeethRowGeometry(
         const f = ((i + 0.5) / count) * 2 - 1;
         const u = f * archHalfW * 0.56;
         placeTooth(u, {
-          topHalfW: smallHalfW,
-          botHalfW: smallHalfW * 0.9,
+          topHalfW: smallHalfW * row.rootWidthScale,
+          botHalfW: smallHalfW * 0.9 * row.tipWidthScale,
           height: baseToothH * 0.72,
           thickness: baseThick * 0.85,
           pointiness: pointiness * 0.4,
+          tipFlatness: row.tipFlatness,
           crownColor,
           rootColor,
           isLower: true,
@@ -711,11 +745,12 @@ function build3DTeethRowGeometry(
 
     ([-1, 1] as const).forEach((side) => {
       placeTooth(side * fangU, {
-        topHalfW: fangW,
-        botHalfW: fangW * 0.72,
+        topHalfW: fangW * row.rootWidthScale,
+        botHalfW: fangW * 0.72 * row.tipWidthScale,
         height: fangH,
         thickness: baseThick * 1.05,
         pointiness: fangPoint,
+        tipFlatness: row.tipFlatness,
         crownColor,
         rootColor,
         isLower,
@@ -731,11 +766,12 @@ function build3DTeethRowGeometry(
       for (let i = 0; i < innerCount; i++) {
         const f = ((i + 0.5) / innerCount) * 2 - 1;
         placeTooth(f * innerSpan, {
-          topHalfW: hw,
-          botHalfW: hw * 0.92,
+          topHalfW: hw * row.rootWidthScale,
+          botHalfW: hw * 0.92 * row.tipWidthScale,
           height: baseToothH * 0.68,
           thickness: baseThick * 0.84,
           pointiness: pointiness * 0.5,
+          tipFlatness: row.tipFlatness,
           crownColor,
           rootColor,
           isLower,
@@ -751,11 +787,12 @@ function build3DTeethRowGeometry(
         placeTooth(
           side * tuskU,
           {
-            topHalfW: tuskW,
-            botHalfW: tuskW * 0.76,
+            topHalfW: tuskW * row.rootWidthScale,
+            botHalfW: tuskW * 0.76 * row.tipWidthScale,
             height: tuskH,
             thickness: baseThick * 1.15,
             pointiness: Math.max(pointiness, 0.86),
+            tipFlatness: row.tipFlatness,
             crownColor,
             rootColor,
             isLower: true,
@@ -771,11 +808,12 @@ function build3DTeethRowGeometry(
       for (let i = 0; i < innerCount; i++) {
         const f = ((i + 0.5) / innerCount) * 2 - 1;
         placeTooth(f * innerSpan, {
-          topHalfW: hw,
-          botHalfW: hw * 0.9,
+          topHalfW: hw * row.rootWidthScale,
+          botHalfW: hw * 0.9 * row.tipWidthScale,
           height: baseToothH * 0.72,
           thickness: baseThick * 0.85,
           pointiness: Math.max(pointiness, 0.35),
+          tipFlatness: row.tipFlatness,
           crownColor,
           rootColor,
           isLower: false,
@@ -797,11 +835,12 @@ function build3DTeethRowGeometry(
       const u = f * archHalfW * (1 - 0.5 / count);
       const centerEmphasis = 1 - Math.abs(f) * 0.24;
       placeTooth(u, {
-        topHalfW: baseHW * (0.9 + 0.14 * centerEmphasis),
-        botHalfW: baseHW * (0.86 + 0.16 * centerEmphasis),
+        topHalfW: baseHW * (0.9 + 0.14 * centerEmphasis) * row.rootWidthScale,
+        botHalfW: baseHW * (0.86 + 0.16 * centerEmphasis) * row.tipWidthScale,
         height: baseToothH * (0.82 + 0.24 * centerEmphasis),
         thickness: baseThick,
         pointiness: effPoint,
+        tipFlatness: row.tipFlatness,
         crownColor,
         rootColor,
         isLower,
@@ -898,12 +937,16 @@ export function attachTeethSpeechMorphTargets(
 
     const tU = THREE.MathUtils.clamp(u / lipSpanU, -1, 1);
     const absT = Math.abs(tU);
+    const upperVCurve = THREE.MathUtils.clamp(metrics.upperVerticalCurve ?? 1.0, 0, 1.4);
+    const lowerVCurve = THREE.MathUtils.clamp(metrics.lowerVerticalCurve ?? 1.0, 0, 1.4);
     const vTop = vCorner - effSmile * (1 - tU * tU);
-    const vBot =
-      vCorner -
-      metrics.dropHeight * Math.pow(Math.max(0, 1 - Math.pow(absT, roundness)), 1 / roundness);
+    const vTopTeeth = vCorner - effSmile + effSmile * (tU * tU) * upperVCurve;
+    const dropLip = metrics.dropHeight * Math.pow(Math.max(0, 1 - Math.pow(absT, roundness)), 1 / roundness);
+    const vBot = vCorner - dropLip;
+    const vBotTeeth = vCorner - metrics.dropHeight + (metrics.dropHeight - dropLip) * lowerVCurve;
     const localGap = Math.max(0.001, vTop - vBot);
-    const lipRootY = isLower ? vBot - 0.0016 : vTop + 0.0018;
+    const lowerCloseGap = Math.max(localGap, vTop - vBotTeeth);
+    const lipRootY = isLower ? vBotTeeth - 0.0016 : vTopTeeth + 0.0018;
     const vOffset = y - lipRootY; // <= 0 for upper teeth hanging down, >= 0 for lower teeth growing up
 
     const uMaskBroad = 1 - THREE.MathUtils.smoothstep(absU, lipSpanU * 0.72, uLimit);
@@ -990,7 +1033,7 @@ export function attachTeethSpeechMorphTargets(
         dClose,
         idx3,
         0,
-        uMaskLip * (localGap * 0.64 + 0.0012 * archCenter) - vOffset * 0.84,
+        uMaskLip * (lowerCloseGap * 0.64 + 0.0012 * archCenter) - vOffset * 0.84,
         -0.0018,
         sinT,
         cosT
@@ -1202,6 +1245,8 @@ export function buildMouthCavityInternalsGroup(
     effSmile: frame.effSmile,
     roundness: frame.roundness,
     wrapRadius: frame.wrapRadius,
+    upperVerticalCurve: THREE.MathUtils.clamp(teethCfg.upper?.verticalCurve ?? teethCfg.verticalCurve ?? 1.0, 0, 1.4),
+    lowerVerticalCurve: THREE.MathUtils.clamp(teethCfg.lower?.verticalCurve ?? teethCfg.verticalCurve ?? 1.0, 0, 1.4),
   };
   container.userData.mouthMetrics = mouthMetrics;
 

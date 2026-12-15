@@ -1747,7 +1747,7 @@ export class ProceduralRigController {
 
     const basisChar = new THREE.Quaternion().setFromRotationMatrix(_mHandBasis);
     _qHandCharBind.copy(cap.parentCharQuat).multiply(cap.restQuat).invert();
-    const basisQuat = _qHandCharBind.multiply(basisChar).normalize();
+    const basisQuat = _qHandCharBind.clone().multiply(basisChar).normalize();
     return {
       boneName,
       sideSign,
